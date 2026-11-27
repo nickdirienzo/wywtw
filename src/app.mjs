@@ -32,7 +32,7 @@ if (!raw) { try { raw = localStorage.getItem(OLD_KEY); imported = !!raw; } catch
 const C = Computer.loadComputer(raw);
 let ui = {};
 try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) {}
-ui.pop ||= {}; ui.popSeen ||= {}; ui.announced ||= {};
+ui.announced ||= {};
 const saveUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) {} };
 ui.save = saveUi;
 let saving = true;
@@ -81,6 +81,7 @@ async function launch(id, from = null) {
   closeMenus();
   hideTip(true);
   const was = C.focus;
+  if (popOpen) setPop(popOpen, false);
   Computer.launch(C, id);
   const p = page(id); await p.ready;
   if (was !== id) { os.open(); zoom(from, $('apps')); }
@@ -95,6 +96,7 @@ function closeApp() {
   if (!C.focus) return;
   closeMenus(); hideTip(true);
   const icon = document.querySelector(`.icon[data-id="${C.focus}"]`);
+  if (popOpen) setPop(popOpen, false);
   Computer.closeApp(C);
   document.body.dataset.app = 'desktop';
   os.close();
@@ -243,7 +245,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('sysMenu').hidden || !$('switchMenu').hidden) { closeMenus(); return; }
   if (!$('installer').hidden && !installing) { $('installer').hidden = true; return; }
-  if (C.focus && ui.pop[C.focus] && !document.querySelector('dialog[open]')) { setPop(C.focus, false); $(POP[C.focus].btn).focus(); }
+  if (popOpen && !document.querySelector('dialog[open]')) setPop(popOpen, false);
 });
 function renderSwitcher() {
   const m = $('switchMenu'); m.innerHTML = '';
@@ -266,48 +268,67 @@ function tickClock() { const d = new Date(); $('clock').textContent = `${d.getHo
 tickClock(); setInterval(tickClock, 15000);
 Icons.paint($('glyph'), Icons.glyph());
 
-// ---------- Each game's catalogue: a window that pops open from the menu bar ----------
+// ---------- Each game's catalogue: a modal window over the game, opened from the menu bar ----------
+// The scene keeps its full size; the game keeps running behind a dithered shade. The button counts
+// what's affordable and pulses when something new turns up. Esc, the close box, the button again or
+// a click on the shade closes it. It never opens by itself.
 const POP = { wilt: { btn: 'shopBtn', pop: 'cwin' }, tanglewake: { btn: 'tw-shopBtn', pop: 'tw-cwin' } };
 const shopAvail = {};
+let popOpen = null;          // which game's catalogue is open (not saved: a modal starts closed)
 function shopState(id, { open, fresh: isNew = false }) {
   const was = shopAvail[id]; shopAvail[id] = open;
   const btn = $(POP[id].btn);
   btn.hidden = !open;
-  btn.classList.toggle('new', !!isNew && !ui.pop[id]);
-  // The first time a game's catalogue has something in it, open it once (on wide screens).
-  if (open && !was && !ui.popSeen[id]) { ui.popSeen[id] = 1; if (innerWidth > 760) ui.pop[id] = true; saveUi(); }
-  if (open !== was) syncPops();
+  btn.classList.toggle('new', !!isNew && popOpen !== id);
+  if (!open && popOpen === id) setPop(id, false);
+  else if (open !== was) syncPops();
 }
-function setPop(id, on) { ui.pop[id] = on; saveUi(); if (!on) hideTip(true); syncPops(); }
+function setPop(id, on) {
+  const was = popOpen;
+  popOpen = on ? id : null;
+  if (!on) hideTip(true);
+  syncPops();
+  if (on && was !== id) { os.open(); setTimeout(() => $(POP[id].pop).querySelector('button.up, .close')?.focus(), 0); }
+  if (!on && was === id) { os.close(); $(POP[id].btn).focus({ preventScroll: true }); }
+}
 function syncPops() {
   for (const [id, { btn, pop }] of Object.entries(POP)) {
-    const show = id === C.focus && shopAvail[id] && ui.pop[id];
+    const show = id === C.focus && shopAvail[id] && popOpen === id;
     $(pop).hidden = !show; $(btn).setAttribute('aria-expanded', String(!!show));
   }
+  $('shade').hidden = !(popOpen && popOpen === C.focus && shopAvail[popOpen]);
   placePops();
 }
-// Size the scene so the whole game window fits the screen, and dock an open catalogue beside it.
+// Size the scene so the whole game window fits the screen; centre an open catalogue over the game window.
 let chromeWas = 0;
 function placePops() {
-  if (!C.focus) { document.body.classList.remove('pop-open'); return; }
+  if (!C.focus) return;
   const root = document.documentElement.style;
   const stage = $(C.focus === 'tanglewake' ? 'tw-stage' : 'stage'), win = stage.closest('.win');
   const chrome = Math.round($('menubar').offsetHeight + 12 + (win.offsetHeight - stage.offsetHeight) + 30);
   if (Math.abs(chrome - chromeWas) > 2) { chromeWas = chrome; root.setProperty('--chrome', `${chrome}px`); }
-  const open = !$(POP[C.focus].pop).hidden;
-  document.body.classList.toggle('pop-open', open);
-  const r = stage.getBoundingClientRect(), w = win.getBoundingClientRect();
-  const top = Math.max($('menubar').offsetHeight + 6, r.top);
-  root.setProperty('--pop-top', `${Math.round(top)}px`);
-  root.setProperty('--pop-right', `${Math.round(innerWidth - w.right + 6)}px`);
-  root.setProperty('--pop-h', `${Math.round(Math.max(220, r.bottom - top))}px`);
+  if (!popOpen) return;
+  const w = win.getBoundingClientRect(), mb = $('menubar').offsetHeight;
+  const top = Math.max(mb + 6, w.top), bottom = Math.min(innerHeight, w.bottom);
+  root.setProperty('--shade-l', `${Math.round(w.left)}px`); root.setProperty('--shade-t', `${Math.round(top)}px`);
+  root.setProperty('--shade-w', `${Math.round(w.width)}px`); root.setProperty('--shade-h', `${Math.round(Math.max(0, bottom - top))}px`);
+  const width = Math.min(560, w.width - 32);
+  root.setProperty('--pop-w', `${Math.round(width)}px`);
+  root.setProperty('--pop-left', `${Math.round(w.left + (w.width - width) / 2)}px`);
+  root.setProperty('--pop-top', `${Math.round(top + 28)}px`);
+  root.setProperty('--pop-h', `${Math.round(Math.max(200, Math.min(bottom, innerHeight - 12) - top - 40))}px`);
 }
 addEventListener('scroll', placePops, { passive: true });
 addEventListener('resize', placePops);
 for (const [id, { btn, pop }] of Object.entries(POP)) {
-  $(btn).addEventListener('click', () => setPop(id, !ui.pop[id]));
-  $(pop).querySelector('[data-pop-close]').addEventListener('click', () => { setPop(id, false); $(btn).focus(); });
+  $(btn).addEventListener('click', () => setPop(id, popOpen !== id));
+  $(pop).querySelector('[data-pop-close]').addEventListener('click', () => setPop(id, false));
 }
+$('shade').addEventListener('pointerdown', e => { e.preventDefault(); if (popOpen) setPop(popOpen, false); });
+// Any click outside the open catalogue (and outside its button, its tooltip and dialogs) closes it.
+document.addEventListener('pointerdown', e => {
+  if (popOpen && !e.target.closest('.pop, .shopbtn, #tip, dialog, .mbmenu, #shade')) setPop(popOpen, false);
+}, true);
 
 // ---------- Dialogs: sound, save disk, about ----------
 function dlg(btn, d, onOpen) {

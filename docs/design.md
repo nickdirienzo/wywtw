@@ -42,7 +42,10 @@ open:
   the classic dotted zoom outlines; with reduced motion turned on, they don't.
 - **Menu bar**, always in the system's palette:
   - the system glyph opens a menu with About This Computer, Sound, Save Disk and Show Desktop;
-  - next to it, the open game's name and its catalogue button;
+  - next to it, the open game's name and its catalogue button. The catalogue opens as a modal window
+    over the top of the game window. The scene never shrinks for it, and the game keeps running behind
+    a dithered shade. Esc, the close box, the button again or any click outside closes it. It never
+    opens by itself: the button counts what's affordable and pulses when something new turns up;
   - on the right, the application switcher (the Desktop plus every installed game) and a clock.
   Switching games is one click.
 - **Disks and installing**: finishing a game makes the next one available, and a disk turns up on

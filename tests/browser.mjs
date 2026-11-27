@@ -53,13 +53,25 @@ async function journey() {
   if (!(clean > 0.05)) fail(`scratching did nothing (clean ${clean})`);
   const lvl = await musicLevel(page);
   if (!(lvl > 0.01)) fail(`music: nothing on the music bus in the game (peak ${lvl})`);
-  // the whole game window fits, and the catalogue opened by itself the first time
+  // the whole game window fits; the catalogue is a modal over it that never shrinks the scene
   await page.evaluate(() => scrollTo(0, 0));
   await page.evaluate(() => { const S = window.__game.C.apps.wilt; S.kites = Math.max(S.kites, 2); S.cash += 40; });   // a couple of kites in: the catalogue has things
   await page.waitForTimeout(1200);
-  const fit = await page.evaluate(() => ({ log: document.getElementById('log').getBoundingClientRect().bottom <= innerHeight + 1, pop: !document.getElementById('cwin').hidden }));
+  const fit = await page.evaluate(() => ({ log: document.getElementById('log').getBoundingClientRect().bottom <= innerHeight + 1, pop: !document.getElementById('cwin').hidden, btn: !document.getElementById('shopBtn').hidden, w: document.getElementById('stage').getBoundingClientRect().width }));
   if (!fit.log) fail('the game window runs below the fold');
-  if (!fit.pop) fail('the catalogue did not open on its own the first time');
+  if (fit.pop) fail('the catalogue should not open by itself');
+  if (!fit.btn) fail('the catalogue button is missing');
+  await page.click('#shopBtn'); await page.waitForTimeout(200);
+  const opened = await page.evaluate(() => { const p = document.getElementById('cwin').getBoundingClientRect(); return { open: !document.getElementById('cwin').hidden, shade: !document.getElementById('shade').hidden,
+    w: document.getElementById('stage').getBoundingClientRect().width, inView: p.bottom <= innerHeight + 1 && p.top >= 0, cells: document.querySelectorAll('#shop button.up').length }; });
+  if (!opened.open || !opened.shade) fail(`the catalogue did not open as a modal: ${JSON.stringify(opened)}`);
+  if (Math.abs(opened.w - fit.w) > 1) fail(`opening the catalogue resized the scene (${fit.w} → ${opened.w})`);
+  if (!opened.inView) fail('the catalogue runs off the screen');
+  if (!opened.cells) fail('the catalogue is empty');
+  await page.screenshot({ path: `${out}2b-catalogue.png` });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(150);
+  if (!(await page.evaluate(() => document.getElementById('cwin').hidden))) fail('Esc did not close the catalogue');
+  await page.click('#shopBtn'); await page.mouse.click(5, 790); await page.waitForTimeout(150);
   await page.screenshot({ path: `${out}2-wilt.png` });
   // 3. its original ending: a million, cloud-high, the gale, the Tremendous
   await page.evaluate(() => { const S = window.__game.C.apps.wilt; S.earned = 1e6; S.tier = 4; });

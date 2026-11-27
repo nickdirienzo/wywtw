@@ -137,15 +137,16 @@
   </div>
 </div>
 
-<!-- The catalogues: pop-open windows from the menu bar -->
-<div class="win pop" id="cwin" data-for="wilt" role="dialog" aria-labelledby="cwinTitle" hidden>
+<!-- The catalogues: modal windows over the game, opened from the menu bar -->
+<div class="shade" id="shade" hidden></div>
+<div class="win pop" id="cwin" data-for="wilt" role="dialog" aria-modal="true" aria-labelledby="cwinTitle" hidden>
   <div class="bar"><h2 id="cwinTitle">Catalogue</h2></div><button class="close" type="button" data-pop-close aria-label="Close the catalogue">×</button>
   <div class="popbody">
     <div id="shop" class="shop"></div>
     <details id="bought" class="boughtbox" hidden><summary>Bought · <span id="boughtN">0</span></summary><div class="shelf" id="shelf"></div></details>
   </div>
 </div>
-<div class="win pop" id="tw-cwin" data-for="tanglewake" role="dialog" aria-labelledby="tw-cwinTitle" hidden>
+<div class="win pop" id="tw-cwin" data-for="tanglewake" role="dialog" aria-modal="true" aria-labelledby="tw-cwinTitle" hidden>
   <div class="bar"><h2 id="tw-cwinTitle">Chandlery</h2></div><button class="close" type="button" data-pop-close aria-label="Close the chandlery">×</button>
   <div class="popbody">
     <div id="tw-shop" class="shop"></div>
