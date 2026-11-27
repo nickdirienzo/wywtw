@@ -949,7 +949,7 @@ function end(resumed) {
   } else say('The Lowmarsh Kite Club, all of them, in the folding chairs. The seminar is going very well.');
   hud();
 }
-// Same again next year: the hill keeps going, and the coast road opens.
+// Same again next year: the hill keeps going (its postgame).
 $('againBtn').addEventListener('click', () => {
   $('ending').hidden = true; board = null;
   S.post = true; save();

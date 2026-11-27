@@ -122,6 +122,10 @@ async function journey() {
   const k1 = await page.evaluate(() => window.__game.C.apps.wilt.kites);
   if (!(k1 > k0)) fail(`the hill did not work in the background (${k0} → ${k1})`);
   await page.screenshot({ path: `${out}8-desktop-two.png` });
+  // audio: the desktop is quiet (each game plays its own music)
+  await page.waitForTimeout(3500);
+  const quiet = await musicLevel(page);
+  if (quiet > 0.01) fail(`the desktop should be quiet (music peak ${quiet})`);
   // 7. reload: everything as it was
   await openIcon(page, '.icon[data-id="tanglewake"]'); await page.waitForTimeout(300);
   const before = await page.evaluate(() => { window.__game.save(); const C = window.__game.C; return { hill: C.apps.wilt.cash, fish: C.apps.tanglewake.cash, catches: C.apps.tanglewake.catches }; });
@@ -168,6 +172,26 @@ async function migration() {
   await page.goto(url + '?debug'); await ready(page);
   const r = await page.evaluate(() => { const C = window.__game.C; return { app: document.body.dataset.app, installed: C.installed.join(), hill: Math.round(C.apps.wilt.cash), fish: Math.round(C.apps.tanglewake.cash), kites: C.apps.wilt.kites, catches: C.apps.tanglewake.catches }; });
   if (r.app !== 'tanglewake' || r.installed !== 'wilt,tanglewake' || r.hill !== 750 || r.fish !== 250 || r.kites !== 5000 || r.catches !== 300) fail(`migration: ${JSON.stringify(r)}`);
+  await page.close();
+}
+
+// ---------- Time away: every installed game catches up by its own rules, and says so ----------
+async function offline() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  watch(page, 'offline');
+  await page.goto(url + '?debug#skip-to-second-game'); await ready(page);
+  const before = await page.evaluate(() => {
+    const C = window.__game.C; C.apps.wilt.wormN = 30; C.apps.tanglewake.corm = 20;
+    window.__game.save();
+    return { hill: C.apps.wilt.earned, fish: C.apps.tanglewake.earned };
+  });
+  // an hour passes (edited from a page where the game isn't running, so nothing saves over it)
+  await page.goto(url + 'LICENSE');
+  await page.evaluate(() => { const saved = JSON.parse(localStorage.getItem('wywtw:save')); saved.lastSeen = Date.now() - 3600e3; localStorage.setItem('wywtw:save', JSON.stringify(saved)); });
+  await page.goto(url + '?debug'); await ready(page); await page.waitForTimeout(500);
+  const after = await page.evaluate(() => ({ hill: window.__game.C.apps.wilt.earned, fish: window.__game.C.apps.tanglewake.earned, alert: document.getElementById('tw-alert').textContent }));
+  if (!(after.hill > before.hill) || !(after.fish > before.fish)) fail(`offline: ${JSON.stringify({ before, after })}`);
+  if (!/While you were away/.test(after.alert) || !/Tumble Hill/.test(after.alert)) fail(`offline: no welcome-back note (${after.alert.slice(0, 80)})`);
   await page.close();
 }
 
@@ -222,6 +246,7 @@ async function phone() {
 
 try { await journey(); } catch (e) { fail('journey threw: ' + e.message.split('\n').slice(0, 4).join(' | ')); }
 try { await migration(); } catch (e) { fail('migration threw: ' + e.message.split('\n')[0]); }
+try { await offline(); } catch (e) { fail('offline threw: ' + e.message.split('\n')[0]); }
 try { await touch(); } catch (e) { fail('touch threw: ' + e.message.split('\n')[0]); }
 try { await phone(); } catch (e) { fail('phone threw: ' + e.message.split('\n')[0]); }
 await browser.close(); server.close();
