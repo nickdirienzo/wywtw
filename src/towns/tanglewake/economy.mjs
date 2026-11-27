@@ -350,7 +350,9 @@ export const buoyOpen = S => S.catches >= 2 || S.buoys > 0;
 
 // ---------- The finale: something enormous on the line ----------
 export const ready = S => S.earned >= GOAL && S.tier >= 4 && !S.show && !S.ended;
-export const LEVIATHAN = { w: 40, dist: 900 };
+// It's heavy to pull (pull) but the breakwater hawser takes the strain, so tension builds like an
+// ordinary heavy catch (w) until it surges. About half a minute of holding at full gear.
+export const LEVIATHAN = { w: 8, pull: 30, dist: 1800 };
 export function startShowdown(S) {
   S.cast = null;
   S.show = { dist: LEVIATHAN.dist, tension: 0, grade: 1, t: 0, item: 'leviathan' };
@@ -362,7 +364,7 @@ export function showStep(S, dt, holding, surge = 1) {
   const c = S.show; if (!c) return null;
   c.t += dt;
   const w = LEVIATHAN.w * surge;
-  if (holding) { c.tension += tensionRate(S, w) * dt; c.dist -= pullSpeed(S, LEVIATHAN.w) * dt; }
+  if (holding) { c.tension += tensionRate(S, w) * dt; c.dist -= pullSpeed(S, LEVIATHAN.pull) * dt; }
   else { c.tension = Math.max(0, c.tension - TENSION_DOWN * dt); c.dist = Math.min(LEVIATHAN.dist, c.dist + 6 * dt * surge); }
   if (c.tension > RED) c.grade = Math.max(0.3, c.grade - scrapeCost(S) * 0.4 * dt);
   if (c.tension >= 1) { c.tension = 0.2; c.dist = Math.min(LEVIATHAN.dist, c.dist + 120); S.snaps++; return 'slip'; } // it doesn't snap: the hawser holds, the winch slips

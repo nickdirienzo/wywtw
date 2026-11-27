@@ -773,7 +773,7 @@ function drawFrame(t, dt) {
   const c = S.show || S.cast, ten = c && !flight ? Math.min(1, c.tension) : 0;
   $('tw-gaugeFill').style.width = `${ten * 100}%`;
   $('tw-gauge').classList.toggle('hot', ten > T.RED);
-  $('tw-gaugeWord').textContent = !c || flight ? 'slack' : ten > 0.92 ? 'snap!' : ten > T.RED ? 'scraping' : ten > 0.6 ? 'singing' : holding() ? 'reeling' : 'easy';
+  $('tw-gaugeWord').textContent = !c || flight ? 'slack' : ten > 0.92 ? (S.show ? 'slipping!' : 'snap!') : ten > T.RED ? 'scraping' : ten > 0.6 ? 'singing' : holding() ? 'reeling' : 'easy';
 }
 function drawEngineShadow(g, h, t) {
   g.fillStyle = dither(10, INK, null);

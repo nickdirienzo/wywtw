@@ -67,6 +67,64 @@ async function run(viewport, tag) {
   if (hscroll) errors.push(`${tag}: horizontal scroll`);
   await page.close();
 }
+// The story beats: both finales, the endings, the road opening, music, and a reload.
+async function story() {
+  const tag = 'story';
+  const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  page.on('pageerror', e => errors.push(`${tag} pageerror: ${e.message}`));
+  page.on('console', m => { if (m.type() === 'error') errors.push(`${tag} console: ${m.text()}`); });
+  await page.goto(url + '?debug'); await page.waitForFunction(() => window.__game);
+  await page.click('#stage');   // a gesture: audio unlocks, music starts
+  // Lowmarsh: a million, cloud-high, the gale, the Tremendous
+  await page.evaluate(() => { const L = window.__game.W.towns.lowmarsh; L.earned = 1e6; L.tier = 4; });
+  await page.waitForSelector('#faceBtn:not([hidden])', { timeout: 5000 });
+  await page.click('#faceBtn');
+  await page.click('#alert .mac');
+  await page.waitForTimeout(600);
+  await page.evaluate(() => { window.__game.W.towns.lowmarsh.show.clean = 0.97; });
+  await page.waitForSelector('#ending:not([hidden])', { timeout: 5000 });
+  await page.screenshot({ path: `${out}story-lowmarsh-ending.png`, fullPage: true });
+  await page.click('#againBtn');
+  await page.waitForSelector('.town[data-id="tanglewake"]');
+  const post = await page.evaluate(() => window.__game.W.towns.lowmarsh.post);
+  if (!post) errors.push('story: Lowmarsh did not continue after the ending');
+  await page.click('.town[data-id="tanglewake"]');
+  await page.waitForTimeout(2500);
+  const m = await page.evaluate(() => { const mu = window.__game.music(); return mu ? { playing: mu.playing } : null; });
+  console.log('music', JSON.stringify(m));
+  // every phase of both soundtracks evaluates
+  const bad = await page.evaluate(async () => {
+    const out = [];
+    const mu = window.__game.music(); if (!mu) return ['no music'];
+    const lm = (await import('./src/towns/lowmarsh/music.mjs')).createSoundtrack(mu.strudel);
+    const tw = (await import('./src/towns/tanglewake/music.mjs')).createSoundtrack(mu.strudel);
+    for (const [st, keys] of [[lm, ['hill0', 'hill1', 'hill2', 'hill3', 'gale', 'ending']], [tw, ['tw-harbour0', 'tw-harbour1', 'tw-harbour2', 'tw-harbour3', 'tw-leviathan', 'tw-ending']]])
+      for (const k of keys) { try { const [, pat] = st(k); const ev = pat.queryArc(0, 33); if (!ev.length) out.push(k + ': silent'); } catch (e) { out.push(k + ': ' + e.message); } }
+    return out;
+  });
+  for (const b of bad) errors.push('music ' + b);
+  // Tanglewake: nine figures, a breakwater, something enormous
+  await page.evaluate(() => { const T = window.__game.W.towns.tanglewake; T.earned = 1e8; T.tier = 4; });
+  await page.waitForSelector('#tw-faceBtn:not([hidden])', { timeout: 5000 });
+  await page.click('#tw-faceBtn');
+  await page.click('#tw-alert .mac');
+  const tb = await page.locator('#tw-stage').boundingBox();
+  await page.mouse.move(tb.x + 200, tb.y + 200); await page.mouse.down();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${out}story-leviathan.png` });
+  await page.evaluate(() => { window.__game.W.towns.tanglewake.show.dist = 2; });
+  await page.waitForTimeout(400); await page.mouse.up();
+  await page.waitForSelector('#tw-ending:not([hidden])', { timeout: 5000 });
+  await page.screenshot({ path: `${out}story-tanglewake-ending.png`, fullPage: true });
+  await page.click('#tw-againBtn');
+  // reload: the same town, the same state
+  await page.evaluate(() => window.__game.save());
+  await page.reload(); await page.waitForFunction(() => window.__game);
+  const r = await page.evaluate(() => ({ at: document.body.dataset.town, post: window.__game.W.towns.tanglewake.post, lpost: window.__game.W.towns.lowmarsh.post }));
+  if (r.at !== 'tanglewake' || !r.post || !r.lpost) errors.push('story: reload lost state ' + JSON.stringify(r));
+  await page.close();
+}
+await story();
 await run({ width: 1280, height: 800 }, 'desktop');
 await run({ width: 390, height: 844 }, 'phone');
 await browser.close(); server.close();
