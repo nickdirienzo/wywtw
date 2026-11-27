@@ -1,0 +1,162 @@
+  0:26 snag line
+  1:49   ~ Gust
+  2:40 === STALK 1 (waist-high) ===
+  3:20 snag line
+  3:47   ~ Rumour (bamboo)
+  3:53 snag line
+  4:00 Affirmation Mirror
+  4:00 worm
+  4:13 worm
+  4:27 snag line
+  4:55 worm
+  5:00     [5:00] earned $347 cash $1.00 kites 46 worms 3 lines 4 queue 5 inc $4.38/s inv paper:4 string:13 silk:35 sat 0.99 0.99 1.00 0.99
+  5:09 snag line
+  5:37 worm
+  6:13 Scraper 1
+  6:32   ~ Fireball
+  6:35 worm
+  7:33 snag line
+  7:33 worm
+  7:33 worm
+  7:33 snag line
+  7:33 worm
+  7:33 Ticker Tape
+  7:33 worm
+  7:33 snag line
+  7:33 Steady Stem 1
+  7:33 worm
+  7:33 snag line
+  7:50 worm
+  7:50 worm
+  8:48   ~ Heavy Dew
+  9:00 snag line
+  9:00 worm
+  9:00 worm
+  9:00 snag line
+  9:00 worm
+  9:19 worm
+  9:28 snag line
+ 10:30 worm
+ 10:37 snag line
+ 10:55 worm
+ 10:55 Patch Kit
+ 10:55 worm
+ 11:13 snag line
+ 12:26   ~ Drizzle
+ 12:30 worm
+ 12:30 worm
+ 13:27 Advertise 1
+ 15:00     [15:00] earned $6,737 cash $2,352 kites 320 worms 21 lines 14 queue 4 inc $24.5/s inv paper:4 bamboo:10 sat 0.96 0.92 0.92 0.99
+ 15:17 === STALK 2 (head-high) ===
+ 15:26 snag line
+ 15:36 worm
+ 15:45 worm
+ 15:54 snag line
+ 15:54 worm
+ 16:12 Sail Press
+ 16:12 snag line
+ 16:31 worm
+ 16:38   ~ Rumour (string)
+ 16:50 worm
+ 17:08 snag line
+ 17:08 worm
+ 17:27 worm
+ 17:47 snag line
+ 18:25 worm
+ 18:54 Worm Testimonial
+ 19:23 worm
+ 19:23 snag line
+ 19:23 Scraper 2
+ 20:12 worm
+ 20:35   ~ Fireball
+ 21:42 worm
+ 21:42 snag line
+ 22:02 Worm Hotel
+ 22:15 worm
+ 22:15 snag line
+ 22:15 worm
+ 22:28 Steady Stem 2
+ 23:00 worm
+ 23:09 snag line
+ 23:23 worm
+ 23:46   ~ Glut (string)
+ 23:50 worm
+ 24:33 snag line
+ 25:01 Bamboo Splitter
+ 26:00 worm
+ 26:40 worm
+ 27:08 snag line
+ 28:43   ~ Rumour (string)
+ 30:35 --- away 1h: 247 kites, +$13,227 ---
+ 30:36 === STALK 3 (lamp-post-high) ===
+ 30:36 worm
+ 30:53 snag line
+ 31:08 worm
+ 31:22 worm
+ 31:52 snag line
+ 32:08 worm
+ 32:23 worm
+ 32:54 snag line
+ 33:09 Vision Board
+ 33:40 Advertise 2
+ 33:55 worm
+ 34:27 worm
+ 34:57 snag line
+ 35:08   ~ Fireball
+ 35:29 Magpie Broker
+ 37:48 worm
+ 37:48 snag line
+ 37:48 worm
+ 38:04 Silk Iron
+ 40:23   ~ Rumour (bamboo)
+ 43:00 worm
+ 43:00 Weathervane
+ 43:00 Scraper 3
+ 43:00 snag line
+ 43:00 worm
+ 43:00 worm
+ 43:00 snag line
+ 43:27 worm
+ 44:29 worm
+ 45:00     [45:00] earned $276,047 cash $7,305 kites 2178 worms 53 lines 32 queue 19 inc $644/s inv paper:27 string:99 silk:14 bamboo:82 ripstop:49 sat 0.94 0.91 0.94 0.86 0.87
+ 45:31 snag line
+ 46:33 Steady Stem 3
+ 47:22   ~ Fireball
+ 47:30 worm
+ 48:49 snag line
+ 50:27 worm
+ 51:32   ~ Glut (ripstop)
+ 52:00 VIP Lanyard
+ 53:42 worm
+ 54:18 snag line
+ 55:00     [55:00] earned $427,418 cash $11,974 kites 2808 worms 56 lines 35 queue 20 inc $1,354/s inv string:15 silk:229 bamboo:11 ripstop:7 sat 0.92 0.87 0.98 0.82 0.77
+ 56:32   ~ Heavy Dew
+ 59:30 worm
+ 59:30 Detective Snail
+ 59:30 worm
+ 60:27 snag line
+ 61:34   ~ Glut (bamboo)
+ 62:30 worm
+ 64:18 Compost Heap
+ 65:54 worm
+ 67:54   ~ Fireball
+ 68:07 snag line
+ 70:30 Ripstop Shears
+ 72:30 worm
+ 74:09   ~ Heavy Dew
+ 74:30 snag line
+ 76:34 worm
+ 78:42 worm
+ 80:10   ~ Gust
+ 81:30 Advertise 3
+ 83:30 snag line
+ 85:36 worm
+ 87:23   ~ Fireball
+ 88:34 worm
+ 91:18 snag line
+ 93:37   ~ Gust
+ 94:19 --- away 1h: 738 kites, +$189,746 ---
+ 94:20 === STALK 4 (cloud-high) ===
+ 94:20 *** $1M earned: the Tremendous (showdown) ***
+
+ended=true played 96:20 in 3 sittings · 6419 kites · 129 purchases · worms 65 · lines 40 · median gap 18.8s · 90th 124s · max 312s · events 20

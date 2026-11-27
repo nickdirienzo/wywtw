@@ -1,0 +1,49 @@
+  1:49   ~ Gust
+  2:40 === STALK 1 (waist-high) ===
+  3:47   ~ Rumour (bamboo)
+  4:00 Affirmation Mirror
+  6:13 Scraper 1
+  6:32   ~ Fireball
+  7:33 Ticker Tape
+  7:33 Steady Stem 1
+  8:48   ~ Heavy Dew
+ 10:55 Patch Kit
+ 12:26   ~ Drizzle
+ 13:27 Advertise 1
+ 15:17 === STALK 2 (head-high) ===
+ 16:12 Sail Press
+ 16:38   ~ Rumour (string)
+ 18:54 Worm Testimonial
+ 19:23 Scraper 2
+ 20:35   ~ Fireball
+ 22:02 Worm Hotel
+ 22:28 Steady Stem 2
+ 23:46   ~ Glut (string)
+ 25:01 Bamboo Splitter
+ 28:43   ~ Rumour (string)
+ 32:33 === STALK 3 (lamp-post-high) ===
+ 34:55   ~ Heavy Dew
+ 35:16 Vision Board
+ 35:31 Advertise 2
+ 38:07 Magpie Broker
+ 40:08 Silk Iron
+ 41:23   ~ Rumour (bamboo)
+ 41:28 Weathervane
+ 42:15 Scraper 3
+ 45:35   ~ Fireball
+ 48:33   ~ Glut (paper)
+ 53:15   ~ Drizzle
+ 54:00 Steady Stem 3
+ 55:46 VIP Lanyard
+ 56:57 --- away 3h: 673 kites, +$129,768 ---
+ 59:11   ~ Fireball
+ 60:23 === STALK 4 (cloud-high) ===
+ 63:02   ~ Glut (silk)
+ 63:13 Detective Snail
+ 68:19   ~ Drizzle
+ 68:34 Compost Heap
+ 73:15 Ripstop Shears
+ 77:12   ~ Rumour (bamboo)
+ 77:19 *** $1M earned: the Tremendous (showdown) ***
+
+ended=true played 79:19 in 2 sittings · 4806 kites · 122 purchases · worms 61 · lines 38 · median gap 18.8s · 90th 85s · max 369s · events 18
