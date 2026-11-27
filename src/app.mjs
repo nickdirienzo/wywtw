@@ -15,8 +15,10 @@ import { GAMES } from './games.mjs';
 
 const $ = id => document.getElementById(id);
 const DEBUG = new URLSearchParams(location.search).has('debug') || location.hash === '#debug';
-// Playtest link: finishes Wilt Your Way to Wealth, installs the fishing game and opens it.
-const JUMP = location.hash === '#skip-to-second-game' || location.hash === '#jump-to-tanglewake';
+// Playtest links: finish every game before the target, install the target and open it.
+const SKIPS = { '#skip-to-second-game': 'tanglewake', '#jump-to-tanglewake': 'tanglewake', '#skip-to-reel': 'tanglewake',
+  '#skip-to-scrap': 'tinspar', '#skip-to-polish': 'pearlwick', '#skip-to-sink': 'cove' };
+const JUMP = SKIPS[location.hash] || null;
 const KEY = 'wywtw:save', UI_KEY = 'wywtw:ui', OLD_KEY = 'di:15:save';
 const iconOf = id => GAMES[id].icon();
 const title = id => APPS[id].title;
@@ -473,10 +475,15 @@ async function start() {
   const booting = boot();
   for (const id of C.installed) page(id);
   await Promise.all(Object.values(pages).map(p => p.ready));
-  if (JUMP && !Computer.isInstalled(C, 'tanglewake')) {
-    const S = C.apps.wilt; S.ended = true; S.post = true; S.tier = 4; S.earned = Math.max(S.earned, 1e6); S.wormN = Math.max(S.wormN, 20);
-    Computer.tick(C, 0, null); ui.announced.tanglewake = 1; Computer.install(C, 'tanglewake'); C.focus = 'tanglewake';
-    page('tanglewake'); await pages.tanglewake.ready;
+  if (JUMP && !Computer.isInstalled(C, JUMP)) {
+    for (let id = 'wilt'; id && id !== JUMP; id = APPS[id].unlocks) {
+      if (!Computer.isInstalled(C, id)) { ui.announced[id] = 1; Computer.install(C, id); }
+      const S = C.apps[id]; S.ended = true; S.post = true; S.earned = Math.max(S.earned, APPS[id].E.GOAL || 0);
+      if (id === 'wilt') { S.tier = 4; S.wormN = Math.max(S.wormN, 20); }
+      Computer.tick(C, 0, null);
+    }
+    ui.announced[JUMP] = 1; Computer.install(C, JUMP); C.focus = JUMP;
+    page(JUMP); await pages[JUMP].ready;
   }
   for (const id of C.available) diskArrived(id);
   // Time away, every game at once

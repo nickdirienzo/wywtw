@@ -13,7 +13,7 @@ Static files, no build step, works offline:
 npm run serve          # http://localhost:8080/
 ```
 
-Debug: add `?debug` to the URL for `window.__game` (`__game.finish('wilt')` finishes a game). `#skip-to-second-game` finishes the first game, installs the second and opens it.
+Debug: add `?debug` to the URL for `window.__game` (`__game.finish('wilt')` finishes a game). Playtest links: `#skip-to-reel`, `#skip-to-scrap`, `#skip-to-polish`, `#skip-to-sink` finish every game before the target, install it and open it (`#skip-to-second-game` still works).
 
 ## Check
 
