@@ -58,10 +58,19 @@ async function run(viewport, tag) {
   await page.click('.town[data-id="lowmarsh"]');
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${out}${tag}-back.png` });
-  // the column must not run below the fold on desktop
+  // on desktop the whole play window (scene, status, market, meter, log) fits on screen, and so does an open catalogue
   if (viewport.width > 760) {
-    const side = await page.evaluate(() => { const r = document.getElementById('side').getBoundingClientRect(); return r.bottom <= innerHeight + 1; });
-    if (!side) errors.push(`${tag}: the column runs below the fold`);
+    await page.evaluate(() => scrollTo(0, 0));
+    const fit = await page.evaluate(() => {
+      const log = document.getElementById('log').getBoundingClientRect(), pop = document.getElementById('cwin');
+      return { log: log.bottom <= innerHeight + 1, pop: pop.hidden || pop.getBoundingClientRect().bottom <= innerHeight + 1, popOpen: !pop.hidden };
+    });
+    if (!fit.log) errors.push(`${tag}: the play window runs below the fold`);
+    if (!fit.pop) errors.push(`${tag}: the catalogue runs below the fold`);
+    if (!fit.popOpen) errors.push(`${tag}: the catalogue didn't open on its own the first time`);
+    await page.click('#shopBtn');
+    if (!(await page.evaluate(() => document.getElementById('cwin').hidden))) errors.push(`${tag}: the catalogue button didn't close it`);
+    await page.click('#shopBtn');
   }
   const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
   if (hscroll) errors.push(`${tag}: horizontal scroll`);
@@ -124,7 +133,7 @@ async function story() {
   if (r.at !== 'tanglewake' || !r.post || !r.lpost) errors.push('story: reload lost state ' + JSON.stringify(r));
   await page.close();
 }
-await story();
+try { await story(); } catch (e) { console.error(errors.join("\n")); throw e; }
 await run({ width: 1280, height: 800 }, 'desktop');
 await run({ width: 390, height: 844 }, 'phone');
 await browser.close(); server.close();

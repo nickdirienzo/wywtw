@@ -25,6 +25,8 @@
       <nav class="menubar" aria-label="The coast road">
         <div class="road" id="road"></div>
         <span class="wallet" id="wallet" title="One wallet for every town">$0</span>
+        <button type="button" class="menu shopbtn" id="shopBtn" data-for="lowmarsh" data-pop="cwin" aria-expanded="false" aria-controls="cwin" hidden>Catalogue <span id="afford"></span></button>
+        <button type="button" class="menu shopbtn" id="tw-shopBtn" data-for="tanglewake" data-pop="tw-cwin" aria-expanded="false" aria-controls="tw-cwin" hidden>Chandlery <span id="tw-afford"></span></button>
         <span class="menus">
           <button type="button" class="menu" id="soundBtn" aria-haspopup="dialog">♪ Sound</button>
           <button type="button" class="menu" id="saveBtn" aria-haspopup="dialog">Save</button>
@@ -48,6 +50,10 @@
             <span class="tipped gauge" id="gauge" tabindex="0" aria-describedby="tip"><span>scratch</span><i><b id="gaugeFill"></b></i><em id="gaugeWord">steady</em></span>
             <span class="tipped" id="queueBox" tabindex="0" aria-describedby="tip">🪁 <b id="queueN">1</b> waiting · <span id="queueRate">1 / 6.5s</span></span>
             <span class="tipped" id="wormBox" tabindex="0" aria-describedby="tip" hidden>🪱 <b id="wormN">0</b> · <span id="wormRate">0</span>/min</span>
+          </div>
+          <div class="market" id="xwin" hidden>
+            <div class="mhead"><b>Scrap Exchange</b><span class="xnote" id="xnote"></span></div>
+            <div class="xrows" id="xrows"></div>
           </div>
           <div class="meter" id="meter" tabindex="0" aria-describedby="tip">
             <div class="lbl"><span>Seven figures: <b id="earned">$0</b> of $1,000,000 earned</span><span id="incRate"></span></div>
@@ -86,6 +92,11 @@
             <span class="tipped" id="tw-glintBox" tabindex="0" aria-describedby="tip">✦ <b id="tw-glintN">3</b> glinting · <span id="tw-glintRate">1 / 6.5s</span></span>
             <span class="tipped" id="tw-cormBox" tabindex="0" aria-describedby="tip" hidden>🐦‍⬛ <b id="tw-cormN">0</b> · <span id="tw-cormRate">0</span> dives/min</span>
           </div>
+          <div class="market" id="tw-xwin" hidden>
+            <div class="mhead"><b>Harbour Auction</b><span class="xnote" id="tw-xnote"></span></div>
+            <div class="xrows" id="tw-xrows"></div>
+            <div class="stock" id="tw-stock"></div>
+          </div>
           <div class="meter" id="tw-meter" tabindex="0" aria-describedby="tip">
             <div class="lbl"><span>Nine figures: <b id="tw-earned">$0</b> of $100,000,000 at auction</span><span id="tw-incRate"></span></div>
             <div class="track"><b id="tw-meterFill"></b></div>
@@ -109,38 +120,25 @@
       </section>
     </main>
 
-    <aside id="side">
-      <!-- Lowmarsh column -->
-      <div data-for="lowmarsh">
-        <div class="win" id="xwin" hidden>
-          <div class="bar"><h2>Scrap Exchange</h2><span class="bar-r" id="cash">$0</span></div>
-          <div class="xrows" id="xrows"></div>
-          <div class="xnote" id="xnote"></div>
-        </div>
-        <div class="win" id="cwin">
-          <div class="bar"><h2>Catalogue <span id="afford"></span></h2></div>
-          <div id="shop" class="shop"></div>
-          <details id="bought" class="boughtbox" hidden><summary>Bought · <span id="boughtN">0</span></summary><div class="shelf" id="shelf"></div></details>
-        </div>
-      </div>
-      <!-- Tanglewake column -->
-      <div data-for="tanglewake">
-        <div class="win" id="tw-xwin" hidden>
-          <div class="bar"><h2>Harbour Auction</h2><span class="bar-r" id="tw-cash">$0</span></div>
-          <div class="xrows" id="tw-xrows"></div>
-          <div class="xnote" id="tw-xnote"></div>
-          <div class="stock" id="tw-stock"></div>
-        </div>
-        <div class="win" id="tw-cwin">
-          <div class="bar"><h2>Chandlery <span id="tw-afford"></span></h2></div>
-          <div id="tw-shop" class="shop"></div>
-          <details id="tw-bought" class="boughtbox" hidden><summary>Bought · <span id="tw-boughtN">0</span></summary><div class="shelf" id="tw-shelf"></div></details>
-        </div>
-      </div>
-      <div id="tip" role="tooltip" hidden></div>
-    </aside>
   </div>
 </div>
+
+<!-- The catalogues: pop-open windows from the menu bar -->
+<div class="win pop" id="cwin" data-for="lowmarsh" role="dialog" aria-labelledby="cwinTitle" hidden>
+  <div class="bar"><h2 id="cwinTitle">Catalogue</h2></div><button class="close" type="button" data-pop-close aria-label="Close the catalogue">×</button>
+  <div class="popbody">
+    <div id="shop" class="shop"></div>
+    <details id="bought" class="boughtbox" hidden><summary>Bought · <span id="boughtN">0</span></summary><div class="shelf" id="shelf"></div></details>
+  </div>
+</div>
+<div class="win pop" id="tw-cwin" data-for="tanglewake" role="dialog" aria-labelledby="tw-cwinTitle" hidden>
+  <div class="bar"><h2 id="tw-cwinTitle">Chandlery</h2></div><button class="close" type="button" data-pop-close aria-label="Close the chandlery">×</button>
+  <div class="popbody">
+    <div id="tw-shop" class="shop"></div>
+    <details id="tw-bought" class="boughtbox" hidden><summary>Bought · <span id="tw-boughtN">0</span></summary><div class="shelf" id="tw-shelf"></div></details>
+  </div>
+</div>
+<div id="tip" role="tooltip" hidden></div>
 
 <dialog class="win" id="soundDlg" aria-labelledby="soundTitle">
   <div class="bar"><h2 id="soundTitle">Sound</h2></div><button class="close" type="button" data-close>×</button>

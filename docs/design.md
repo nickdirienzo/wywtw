@@ -82,6 +82,13 @@ Each town keeps the 1-bit classic Mac language (striped title bars, alert boxes,
 Bresenham lines) in its own five colours: Tumble Hill keeps Blessing (purple on cream); the harbour
 is navy ink on sea-foam paper with coral, sea green and fog. The page re-themes when you travel.
 
+Layout: one wide scene, sized so the whole play window (scene, status, market, meter, log) fits the
+screen. The market (Scrap Exchange, Harbour Auction) is a strip under the scene, because selling is
+pressed every few seconds. The catalogue is a window that pops open from the menu bar: its button
+counts what's affordable and pulses when something new turns up, it opens by itself the first time
+there's something in it, and on wide screens it docks beside the scene rather than over it (on
+phones it's a sheet over the bottom of the screen). Its open or closed state is remembered per town.
+
 Characters: the flower speaks only in rhyme; the heron speaks only in shipping forecasts
 ("Tanglewake, pier head. Westerly, four. Bicycle. Good."). Silly buys draw something: a sou'wester
 on the heron, a tiny lighthouse, forty deck chairs on the breakwater, a postcard pinned to a post.

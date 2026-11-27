@@ -40,6 +40,7 @@ const app = {
   finished: (town, lines) => { (W.finished ||= {})[town] = { at: Date.now(), lines }; save(); },
   openRoad: () => { World.openRoad(W); ensurePage('tanglewake'); save(); renderRoad(); flashTown('tanglewake'); },
   renderRoad: () => renderRoad(),
+  shopState: (town, st) => shopState(town, st),
 };
 function song() {
   const p = page();
@@ -98,10 +99,59 @@ async function travel(id) {
   const p = ensurePage(id); await p.ready;
   document.body.dataset.town = id;
   p.show();
+  syncPops();
   music?.update();
   save(); renderRoad();
   if (!reduced) scrollTo({ top: 0 });
 }
+
+// ---------- The catalogues: pop-open windows from the menu bar ----------
+// Each town's catalogue opens from its menu-bar button (which counts what's affordable and pulses when
+// something new turns up). It stays open while you play, until you close it; that choice is saved.
+const POP = { lowmarsh: { btn: 'shopBtn', pop: 'cwin' }, tanglewake: { btn: 'tw-shopBtn', pop: 'tw-cwin' } };
+const shopAvail = {};
+ui.pop ||= {}; ui.popSeen ||= {};
+function shopState(town, { open, fresh = false }) {
+  const was = shopAvail[town]; shopAvail[town] = open;
+  const btn = $(POP[town].btn);
+  btn.hidden = !open;
+  btn.classList.toggle('new', !!fresh && !ui.pop[town]);
+  // The first time a town's catalogue has something in it, open it once (on wide screens), so nobody misses it.
+  if (open && !was && !ui.popSeen[town]) { ui.popSeen[town] = 1; if (innerWidth > 760) ui.pop[town] = true; saveUi(); }
+  if (open !== was) syncPops();
+}
+function setPop(town, on) { ui.pop[town] = on; saveUi(); if (!on) hideTip(true); syncPops(); }
+function syncPops() {
+  for (const [town, { btn, pop }] of Object.entries(POP)) {
+    const show = town === W.at && shopAvail[town] && ui.pop[town];
+    $(pop).hidden = !show; $(btn).setAttribute('aria-expanded', String(!!show));
+  }
+  placePops();
+}
+// Size the scene so the whole play window fits the screen, and dock an open catalogue in the space
+// beside it (on phones it's a sheet over the bottom of the screen instead).
+let chromeWas = 0;
+function placePops() {
+  const root = document.documentElement.style;
+  const stage = $(W.at === 'tanglewake' ? 'tw-stage' : 'stage'), win = stage.closest('.win');
+  const header = document.querySelector('header');
+  const chrome = Math.round(header.offsetHeight + 12 + 14 + (win.offsetHeight - stage.offsetHeight) + 10);
+  if (Math.abs(chrome - chromeWas) > 2) { chromeWas = chrome; root.setProperty('--chrome', `${chrome}px`); }
+  const open = !$(POP[W.at]?.pop || 'cwin').hidden;
+  document.body.classList.toggle('pop-open', open);
+  const r = stage.getBoundingClientRect(), w = win.getBoundingClientRect();
+  const top = Math.max(8, r.top);
+  root.setProperty('--pop-top', `${Math.round(top)}px`);
+  root.setProperty('--pop-right', `${Math.round(innerWidth - w.right + 6)}px`);
+  root.setProperty('--pop-h', `${Math.round(Math.max(220, r.bottom - top))}px`);
+}
+addEventListener('scroll', placePops, { passive: true });
+addEventListener('resize', placePops);
+for (const [town, { btn, pop }] of Object.entries(POP)) {
+  $(btn).addEventListener('click', () => setPop(town, !ui.pop[town]));
+  $(pop).querySelector('[data-pop-close]').addEventListener('click', () => { setPop(town, false); $(btn).focus(); });
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.pop[W.at] && !document.querySelector('dialog[open]')) { setPop(W.at, false); $(POP[W.at].btn).focus(); } });
 
 // ---------- Menus: sound, save, about ----------
 function dlg(btn, d, onOpen) {
@@ -153,7 +203,7 @@ function frame(now) {
   World.tick(W, dt, W.at);
   p.draw(now / 1000, dt);
   saveT += dt; if (saveT > 4) { saveT = 0; save(); }
-  roadT += dt; if (roadT > 0.5) { roadT = 0; renderRoad(); }
+  roadT += dt; if (roadT > 0.5) { roadT = 0; renderRoad(); placePops(); }
   requestAnimationFrame(frame);
 }
 // A hidden tab gets no frames: catch the world up when it comes back (as time away).
@@ -183,6 +233,7 @@ async function start() {
     if (secs > 60) welcomeBack(World.away(W, secs), secs);
   }
   page().show();
+  syncPops();
   renderRoad(); save();
   if (DEBUG) window.__game = { W, A, World, pages, travel, save, music: () => music,
     sfx: () => page().debug.sfx, long: () => page().debug.long,

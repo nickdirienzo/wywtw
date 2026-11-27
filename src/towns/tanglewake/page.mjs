@@ -516,7 +516,6 @@ function renderExchange(full) {
   $('tw-xwin').hidden = !show || over();
   if (!show || over()) return;
   buildExchange();
-  $('tw-cash').textContent = money(S.cash);
   for (const m of T.unlockedMats(S)) {
     const el = xEls[m], f = T.fair(S, m), base = T.MATS[m].base;
     el.held.textContent = `${fmt(S.inv[m])} ${T.MATS[m].unit}`;
@@ -610,7 +609,7 @@ const shop = createShop({
   boughtTip: u => ({ id: 'bought:' + u.id, name: u.name, desc: u.desc, joke: BUY_LINES[u.id] ? `“${BUY_LINES[u.id]}”` : '', foot: u.kind === 'odd' ? 'Bought · did very little' : 'Bought', inline: true }),
   ui: app.ui, uiKey: 'twBought', emptyText: () => S.catches > 0 ? 'Nothing yet. Keep fishing, keep selling.' : '', money,
 });
-function renderShop() { const n = shop.render(); $('tw-cwin').hidden = over() || (!cells().length && S.catches === 0); return n; }
+function renderShop() { const n = shop.render(); app.shopState('tanglewake', { open: !(over() || (!cells().length && S.catches === 0)), fresh: shop.hasNew(), n }); return n; }
 function buyRep(k) {
   const ok = k === 'corm' ? T.buyCorm(S) : T.buyBuoy(S);
   if (!ok) { sfx.deny(); return; }
@@ -664,7 +663,7 @@ function finishShowdown() {
 // ---------- Ending ----------
 function end(resumed) {
   S.ended = true; S.show = null; save();
-  $('tw-ending').hidden = false; $('tw-cwin').hidden = true; $('tw-xwin').hidden = true; alert.hide();
+  $('tw-ending').hidden = false; app.shopState('tanglewake', { open: false }); $('tw-xwin').hidden = true; alert.hide();
   const grade = Math.round((S.grade ?? 1) * 100);
   $('tw-endStats').textContent = `${clock(S.t || 0)} on the pier · ${fmt(S.catches)} things fished out · ${money(Math.max(S.earned, T.GOAL))} at auction · the traction engine at ${grade}% grade`;
   if (!resumed) {

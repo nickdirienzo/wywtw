@@ -600,7 +600,6 @@ function renderExchange(full) {
   $('xwin').hidden = !show || over();
   if (!show || over()) return;
   buildExchange();
-  $('cash').textContent = money(S.cash);
   for (const m of E.unlockedMats(S)) {
     const el = xEls[m], f = E.fair(S, m), base = E.MATS[m].base;
     el.held.textContent = `${fmt(S.inv[m])} ${E.MATS[m].unit}`;
@@ -747,8 +746,8 @@ function renderShop() {
     if (isNew && !tag) { tag = document.createElement('i'); tag.className = 'tag'; tag.textContent = 'new'; b.append(tag); }
     if (!isNew && tag) tag.remove();
   }
-  $('afford').textContent = n ? `· ${n} affordable` : '';
-  $('cwin').hidden = over() || (!all.length && S.kites === 0);
+  $('afford').textContent = n ? `· ${n}` : '';
+  app.shopState('lowmarsh', { open: !(over() || (!all.length && S.kites === 0)), fresh: Object.values(newUntil).some(v => v > now), n });
   if (tipOpenFor() && !tipOpenFor().startsWith('bought:') && !tipOpenFor().startsWith('sell:')) { const b = [...shop.querySelectorAll('button.up')].find(b => b._c.id === tipOpenFor()); if (b) showTip(b, b._c.tip()); }
   renderShelf();
 }
@@ -929,7 +928,7 @@ function drawEnding(g, t) {
 let endKite = null;
 function end(resumed) {
   S.ended = true; S.show = null; save();
-  $('ending').hidden = false; $('cwin').hidden = true; $('xwin').hidden = true; alertEl.hidden = true;
+  $('ending').hidden = false; app.shopState('lowmarsh', { open: false }); $('xwin').hidden = true; alertEl.hidden = true;
   $('chairWord').textContent = S.up.chairs ? 'the forty folding chairs' : 'chairs they brought themselves';
   const mins = Math.floor((S.t || 0) / 60);
   const time = mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}m` : `${mins}m`;

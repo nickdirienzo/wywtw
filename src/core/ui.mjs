@@ -40,9 +40,11 @@ export function showTip(b, it, shelfEl = b.closest('details')) {
   tip.hidden = false;
   if (inline) { tip.style.left = tip.style.top = ''; tip.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }); return; }
   const r = b.getBoundingClientRect(), t = tip.getBoundingClientRect();
-  if (b.closest('aside') && innerWidth > 760) {
-    const col = $('side').getBoundingClientRect();
-    tip.style.left = `${col.left - t.width - 12}px`;
+  const pop = b.closest('.pop');
+  if (pop && innerWidth > 760) {
+    // beside the open catalogue, never over the other upgrades
+    const col = pop.getBoundingClientRect();
+    tip.style.left = `${col.left - t.width - 12 >= 8 ? col.left - t.width - 12 : Math.min(innerWidth - t.width - 8, col.right + 12)}px`;
     tip.style.top = `${Math.max(8, Math.min(innerHeight - t.height - 8, r.top + r.height / 2 - t.height / 2))}px`;
   } else {
     let left = r.left, top = r.bottom + 8;
@@ -59,7 +61,7 @@ export function hideTip(force) {
 }
 addEventListener('scroll', () => { if (performance.now() - tipMoved > 400) hideTip(); }, true);
 addEventListener('resize', () => { if (innerWidth > 760) hideTip(true); });
-document.addEventListener('pointerdown', e => { if (!e.target.closest('.up, .tipped, .bought, .sell, .meter, .town')) hideTip(); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.up, .tipped, .bought, .sell, .meter, .town, .shopbtn')) hideTip(); });
 
 // ---------- The log line ----------
 export function createLog(el, mark) {
@@ -144,7 +146,7 @@ export function createShop({ shopEl, affordEl, shelfEl, shelfList, shelfCount, c
       if (isNew && !tag) { tag = document.createElement('i'); tag.className = 'tag'; tag.textContent = 'new'; b.append(tag); }
       if (!isNew && tag) tag.remove();
     }
-    affordEl.textContent = n ? `· ${n} affordable` : '';
+    affordEl.textContent = n ? `· ${n}` : '';
     if (tipFor && !tipFor.startsWith('bought:') && !tipFor.startsWith('sell:')) { const b = [...shopEl.querySelectorAll('button.up')].find(b => b._c.id === tipFor); if (b) showTip(b, b._c.tip()); }
     renderShelf();
     return n;
@@ -169,7 +171,7 @@ export function createShop({ shopEl, affordEl, shelfEl, shelfList, shelfCount, c
       return b;
     }));
   }
-  return { render, forget: id => delete newUntil[id], reset: () => { sig = null; shelfSig = null; } };
+  return { render, forget: id => delete newUntil[id], reset: () => { sig = null; shelfSig = null; }, hasNew: () => Object.values(newUntil).some(v => v > performance.now()) };
 }
 
 // ---------- Exchange rows (one per material: holding, price, chart, Sell) ----------
