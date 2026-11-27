@@ -2,7 +2,7 @@
 
 A cozy incremental game about finding value in forgotten things, played on a little fictional
 computer. It boots with one game installed, *Wilt Your Way to Wealth*. Finish it and a disk turns up
-with another. Each game has its own world, money and ending, and installed games keep running while
+with another, and so on through five. Each game has its own world, money and ending, and installed games keep running while
 you play something else. See [docs/design.md](docs/design.md).
 
 ## Play
@@ -30,6 +30,9 @@ node sim/tanglewake.mjs 30 3 -v     # the fishing game alone: [sitting minutes] 
 - `src/apps.mjs`: the software library; `src/computer.mjs`: installs, completions, saves, migration
 - `src/towns/lowmarsh/`: *Wilt Your Way to Wealth* (the original game's economy, page, music and art)
 - `src/towns/tanglewake/`: *Reel Your Way to Riches* (Tanglewake)
+- `src/towns/tinspar/`: *Scrap Your Way to Success*; `src/towns/pearlwick/`: *Polish Your Way to
+  Prosperity*; `src/towns/cove/`: *Sink Your Way to the Top*
+- `src/games.mjs`: the browser side of the library; `docs/game-contract.md`: how to add a game
 - `src/core/`: shared primitives (seeded RNG, commodity market, formatting, 1-bit drawing kit,
   tweens/particles/rope, tooltips/shop/alerts); `src/os/`: the computer's icons
 - `sim/`, `tests/`: seeded sims, golden output, tests

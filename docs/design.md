@@ -123,12 +123,73 @@ engine.
 It's economically self-contained. Gear costs only money, and nothing comes from any other game.
 Without the first game's money behind it, its early prices were halved; the late game is unchanged.
 
+### Scrap Your Way to Success (Tinspar)
+
+- **Protagonist:** the Foreman of Tinspar Works, a mole in a flat cap who speaks only in numbered
+  steps ("Step 1. Do not panic. Step 2. That was the panic.").
+- **The verb:** a machine on the bench is a stack of layered parts, read straight off the picture.
+  - Hold a reachable screw to turn it out; lift the part once it's free.
+  - Forcing a part that's still screwed down bends it; forcing one trapped behind another cracks it.
+  - Lifting a part that others rest on drops them in a collapse.
+- **Economy:** an orders board with named customers, deadlines and prices brings in about 70% of
+  income. Parts nobody ordered go to a scrap merchant whose prices sag if you sell a lot at once.
+  The goal is $150,000.
+- **Automation:** dormouse apprentices strip easy machines; a hedgehog clerk fills orders; a
+  rag-and-bone cart takes the scrap.
+- **Finale:** the 22-part Great Engine. Inside its boiler is the Founder's first manual.
+- **Look:** soot and rust.
+
+### Polish Your Way to Prosperity (Pearlwick)
+
+- **Protagonist:** an elderly tortoise antiques dealer who speaks in catalogue lot descriptions
+  ("Lot 12. A teapot. Chipped. Charming. Provenance: optimistic.").
+- **The verb:**
+  - Turn each object over to read its marks: maker, era, rare, fake or silver plate.
+  - Restore or recycle.
+  - Fit the shards back into its outline.
+  - Hold to polish, and stop at the patina sweet spot. Past it, the piece is worth less than if you
+    hadn't polished at all.
+- **Economy:** counted in guineas, aiming for a quarter of a million.
+  - Every piece is unique.
+  - Collectors make one-off offers marked generous, fair or mean, which expire.
+  - A full set roughly doubles a piece's value.
+  - Your reputation lifts the offers you get.
+- **Automation:** apprentices in flat caps restore the simple pieces; an evening auction sells off
+  the oldest stock on the shelf.
+- **Finale:** the Pier Ballroom's great mirror in 14 shards.
+- **Look:** walnut, ivory, brass and baize.
+
+### Sink Your Way to the Top (the cove)
+
+- **Protagonist:** a crab estate agent who speaks only in listing copy ("Charming bathroom suite.
+  Inverted. Viewing recommended.").
+- **The verb:**
+  - Aim the barge and sink bathtubs, pianos, tramcars and lighthouse lamps.
+  - A ghost shows where each one will settle and what it adds.
+  - The physics is deterministic, on a grid. The current pushes light things sideways, and things
+    with too little support slide off an edge.
+  - Overhangs make nooks, and fish move into them.
+- **Economy:** long-term yield.
+  - Life grows on open surfaces, and visitors (snorkellers, glass-bottom tours, divers) pay for the
+    reef's appeal.
+  - Permits set how wide and high the reef may grow, and each permit adds a fee on every drop.
+- **Automation:** crew barges, tour boats and dive boats.
+- **Finale:** at a spring low tide, granite keystones break the surface. The cove gets a tiny new
+  island: "Island. Never been lived on. Motivated seller."
+- **Look:** deep teal, sand, coral and sun-gold.
+
 ### Subtle seeds already in place (not exposition)
 
 These are small, unexplained things that a later game, or Mail, can pay off. None of them says
 anything outright.
 
 - The heron wears a pink lanyard it never mentions.
+- A traction engine sits under a tarpaulin in the Tinspar yard, flecked with dried kelp.
+- A Pearlwick house clearance holds "an unopened reel of very good string". It sits on the shop's
+  windowsill.
+- Among the cove's things to sink: "a large festival kite frame, very well cleaned".
+- The Tanglewake bottles are signed by a Foreman; the Tinspar game's protagonist is the Foreman of
+  Tinspar Works.
 - Kelp comes up with everything and piles up on the pier: "no bidders".
 - Bottles from a Tinspar Works foreman; a collector from Pearlwick; the traction engine's brass plate.
 - On the hill, someone tall in waders at the back of the seminar.
@@ -148,13 +209,16 @@ reveal: a letter from the Lowmarsh Kite Club asking after materials only Tanglew
 
 ## Pacing (seeded sims, an efficient bot; people take longer)
 
-| | sim minutes | notes |
-|---|---|---|
-| Wilt Your Way to Wealth | ~79 | the original's numbers, untouched |
-| the fishing game, alone | ~93–112 (seeds 11–14) | first purchase inside a minute; longest wait ~9 min, before a pier |
-| both, back to back | ~3 h 10 m | the hill earns ~$1.4k/s in the background, its own money |
+| | sim minutes | scale | notes |
+|---|---|---|---|
+| Wilt Your Way to Wealth | ~79 | $1M | the original's numbers, untouched |
+| Reel Your Way to Riches | ~93–112 | $100M | first purchase inside a minute; longest wait ~9 min, before a pier |
+| Scrap Your Way to Success | ~76–86 | $150,000 | orders ~70% of income; apprentices at ~a fifth of the way in |
+| Polish Your Way to Prosperity | ~76–93 | 250,000 gns | apprentices ~13 min, the evening auction ~18 min |
+| Sink Your Way to the Top | ~57–77 | 18 fathoms (~$1M earned) | crews ~10–13 min |
+| all five, back to back | ~6 h 50 m | | every finished game keeps running in the background on its own money |
 
-`npm run sim` plays the two back to back on the computer model.
+`npm run sim` plays the whole series on the computer model.
 
 ## Code
 
@@ -164,7 +228,11 @@ reveal: a letter from the Lowmarsh Kite Club asking after materials only Tanglew
   background ticks, offline catch-up, save migration. Headless.
 - `src/app.mjs`: the shell (boot, desktop, menu bar, windows, installer, audio, frame loop).
   `src/os/icons.mjs`: the computer's pixel icons.
-- `src/towns/<town>/`: a game's economy (rules, no DOM), page, music and art. Games stay
+- `src/games.mjs`: the browser side of the library: each game's page, music, icon, catalogue name,
+  installer files, and whether the shell builds its window. `docs/game-contract.md` says what a game
+  must provide.
+- `src/towns/<town>/`: a game's economy (rules, no DOM), page, music and art (`tinspar`, `pearlwick`
+  and `cove` also have `icon.mjs`; `cove` has its reef physics in `reef.mjs`). Games stay
   independently developable and testable; they share only `src/core/` (seeded RNG, market,
   formatting, the 1-bit drawing kit, tweens/particles/rope, tooltips/shop/alerts) and the vendored
   audio, music and sprite kit.
