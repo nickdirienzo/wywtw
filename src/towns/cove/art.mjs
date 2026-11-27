@@ -116,19 +116,17 @@ export const FISH = [
     k.ww.`, { k: INK, w: PAPER })),
 ];
 export const FISH_L = FISH.map(f => { const c = Sprites.canvas(f.width, f.height), g = c.getContext('2d'); g.translate(f.width, 0); g.scale(-1, 1); g.drawImage(f, 0, 0); return c; });
-export const SNORKELLER = Sprites.register('snorkeller', Sprites.pixel(`
-  ...k
-  .ppk
-  pppk
-  .pp.`, { k: INK, p: PINK }));
-export const TOURBOAT = Sprites.register('glass-bottom boat', Sprites.pixel(`
-  ...yyyyyyyyyyyyyyyy...
-  ...k..k..k..k..k..k...
-  ...k..k..k..k..k..k...
-  kkkkkkkkkkkkkkkkkkkkkk
-  .kwwwwwwwwwwwwwwwwwwk.
-  ..kwbbbbbbbbbbbbbbwk..
-  ...kkkkkkkkkkkkkkkk...`, { k: INK, w: PAPER, y: MINT, b: THISTLE }));
+export const DINGHY = Sprites.register('harvest dinghy', Sprites.pixel(`
+  .....k......
+  ....kkk.....
+  ...k.k.k....
+  kkkkkkkkkkkk
+  .kwwwwwwwwk.
+  ..kkkkkkkk..`, { k: INK, w: PAPER }));
+export const BASKET = Sprites.register('basket of mussels', Sprites.pixel(`
+  kpkpk
+  kkkkk
+  .kkk.`, { k: INK, p: MINT }));
 export const DIVEBOAT = Sprites.register('dive boat', Sprites.pixel(`
   .........k.......
   .........kppp....

@@ -7,9 +7,15 @@
 // let go. It sinks, drifts on the current, and settles (src/towns/cove/reef.mjs has the physics).
 //
 // Life moves in slowly. Every surface open to the water grows a crust of weed and coral; every nook
-// (an open cell with something close over it) fills with fish as the reef around it matures. Visitors
-// pay to look: snorkellers from the beach, glass-bottom tour boats, dive boats. Income grows with the
-// reef's quality (surface, shelter, variety, height) and with its age: it pays slowly and compounds.
+// (an open cell with something close over it) fills with tenants as the reef around it matures. The
+// tenants pay rent in kind, and the crab sells it at the quayside fish market (the series' bulk
+// market: you are the only seller, each sale sags the price and it climbs back with time):
+//   - surfaces grow mussels, and sponges on the stranger, more charming things;
+//   - nooks hold lobsters;
+//   - the sunlit shallows grow sea urchins (height pays);
+//   - variety grows coral worth cutting;
+//   - old, fully grown things make pearls.
+// What the reef yields grows with what you built and with its age: it pays slowly and compounds.
 //
 // The goal is the top: the reef breaking the surface. The Harbour Board's permits set the plot (how far
 // along the cove the barge may drop) and how close to the surface the reef may come; each one raises
@@ -18,8 +24,10 @@
 //
 // Number scale: the goal is a height, not a sum. Eighteen fathoms (two rows of cells each) from the
 // seabed to the surface. Money starts small on purpose (a bathtub is six dollars) and ends around a
-// million earned from visitors over the whole game.
-import { R, pickWeighted } from '../../core/rng.mjs';
+// million earned at the fish market over the whole game.
+import { R } from '../../core/rng.mjs';
+import { createMarket } from '../../core/market.mjs';
+import { autoSell, priceEvent, endPriceEvent, awaySales } from '../../core/exchange.mjs';
 import * as Reef from './reef.mjs';
 
 export const { CELL, COLS, ROWS, GR, BED_Y, SURF_Y, ZL, ZR, ROCK } = Reef;
@@ -85,7 +93,9 @@ export const shapeOf = k => Reef.shape(KINDS[k].mask);
 // Permits: the plot (how far either side of the middle the barge may drop) and how close to the
 // surface the reef may come (the top row it may reach). Cranes: how heavy a thing the barge can take.
 export const LINES = {
-  permit: { name: 'Permit', costs: [260, 8000, 80000, 170000], clear: [12, 18, 24, 29, ROWS - TIDE], plot: [14, 19, 25, 31, 31],
+  buyers: { name: 'More Buyers', costs: [350, 6000, 50000, 200000], depth: [1, 2.5, 6, 15, 40],
+            levels: ['Chalkboard on the Quay', 'Restaurant Round', 'Fish Van', 'Ferry Freight'] },
+  permit: { name: 'Permit', costs: [260, 9000, 130000, 520000], clear: [12, 18, 24, 29, ROWS - TIDE], plot: [14, 19, 25, 31, 31],
             levels: ['Seabed Licence', 'Reef Permit', 'Extended Reef Permit', 'Shallows Permit', 'Island Permit'] },
   crane:  { name: 'Crane', costs: [150, 2500, 20000], levels: ['Barge Winch', 'Derrick', 'Steam Crane', 'Floating Sheerlegs'] },
 };
@@ -99,53 +109,69 @@ export const CONTRACTS = {
 };
 export const CON_IDS = Object.keys(CONTRACTS);
 
+// ---------- What the reef yields, and the quayside fish market ----------
+// tier: the permit that opens it to the market. from: the reef feature it comes from.
+export const RECOVER = 25;
+export const MATS = {
+  mussels:  { name: 'Mussels',        unit: 'sacks',    base: 1,   depth: 150, tier: 0, from: 'surfaces' },
+  lobsters: { name: 'Lobsters',       unit: 'lobsters', base: 6,   depth: 60,  tier: 0, from: 'nooks' },
+  sponges:  { name: 'Sponges',        unit: 'sponges',  base: 4,   depth: 80,  tier: 1, from: 'charming surfaces' },
+  urchins:  { name: 'Sea urchins',    unit: 'trays',    base: 15,  depth: 40,  tier: 2, from: 'the sunlit shallows' },
+  coral:    { name: 'Coral cuttings', unit: 'cuttings', base: 60,  depth: 15,  tier: 2, from: 'variety' },
+  pearls:   { name: 'Pearls',         unit: 'pearls',   base: 500, depth: 3,   tier: 3, from: 'age' },
+};
+export const MAT_IDS = Object.keys(MATS);
+
 // One-time upgrades. kind: 'odd' does very little. need: permit level to show.
 export const UP = {
-  hardhat:   { name: 'Hard Hat (Crab Size)', cost: 10, kind: 'odd', need: 0,
+  hardhat:   { name: 'Hard Hat (Crab Size)', cost: 6, kind: 'odd', need: 0,
                desc: 'Yellow, with a tiny brim. Site safety is very important to the agent. Does nothing.' },
   shotline:  { name: 'Shot Line', cost: 45, need: 0,
                desc: 'A weighted line hung from the barge to the seabed. Things follow it down: the current moves them half as far.' },
-  snorkel:   { name: 'Snorkel Trail', cost: 90, need: 0,
-               desc: 'Numbered posts on the seabed and a laminated map at the beach hut. Snorkellers pay half as much again.' },
+  slate:     { name: 'Quayside Slate', cost: 90, need: 0,
+               desc: 'A slate on the fish market wall, chalked up every few minutes. Every material gets a two-minute price chart, so you can sell at the top.' },
+  otter:     { name: 'Otter Fishmonger', cost: 1800, need: 1,
+               desc: 'An otter in a striped apron, behind the fish market counter. Every few seconds it sells the easy part of anything trading at or above its usual price, and keeps going while you are away.' },
   sold:      { name: '“SOLD” Sign', cost: 420, kind: 'odd', need: 1,
                desc: 'On a buoy over the reef. Sold to whom is not stated. Does nothing.' },
   spat:      { name: 'Oyster Spat', cost: 900, need: 1,
-               desc: 'Baby oysters by the bucket, sprinkled over the reef. Life covers new surfaces 60% faster.' },
+               desc: 'Baby oysters by the bucket, sprinkled over the reef. Life covers new surfaces 60% faster, and the old oysters make twice the pearls.' },
   diveshop:  { name: 'Dive Shop', cost: 2500, need: 1,
-               desc: 'A hut on the beach with tanks and wetsuits for hire. Dive boats can run from it, and divers pay for fish. Keeps going while you’re away.' },
+               desc: 'A hut on the beach with tanks and wetsuits. The divers bring up half as many lobsters and urchins again, and dive boats can run from it.' },
   echo:      { name: 'Echo Sounder', cost: 4000, need: 1,
-               desc: 'Pings the reef and shows every nook on the scene. Tenants feel noticed: each nook holds 30% more fish.' },
+               desc: 'Pings the reef and shows every nook on the scene. Tenants feel noticed: each nook holds 30% more of them.' },
   brochure:  { name: '“View Home” Brochure Stand', cost: 6000, kind: 'odd', need: 2,
                desc: 'On the beach, full of glossy brochures of the reef, printed on waterproof card. Does nothing.' },
   seagrass:  { name: 'Seagrass Meadow', cost: 12000, need: 2,
-               desc: 'Planted on the sand around the reef: a nursery for little fish. 30% more fish in every nook.' },
+               desc: 'Planted on the sand around the reef: a nursery for little creatures. 30% more tenants in every nook.' },
   guide:     { name: 'Field Guide', cost: 20000, need: 2,
-               desc: 'A slim book of everything on the reef, with pictures. Visitors care twice as much about variety.' },
+               desc: 'A slim book of everything on the reef, with pictures. Every kind of thing sunk adds twice as much to what the reef yields.' },
   doormat:   { name: 'Welcome Mat', cost: 25000, kind: 'odd', need: 2,
                desc: 'Coir, weighted, on the seabed in front of the wreck. WELCOME, it says, to the fish. Does nothing.' },
   lanterns:  { name: 'Reef Lanterns', cost: 70000, need: 3,
-               desc: 'Sealed lamps among the nooks for night dives. Divers pay half as much again; tours a quarter more.' },
+               desc: 'Sealed lamps among the nooks for night harvests. Lobsters and urchins half as many again.' },
   doorbell:  { name: 'Brass Doorbell', cost: 90000, kind: 'odd', need: 3,
                desc: 'Screwed to the old wreck. Underwater, it makes no sound at all. Does nothing.' },
 };
 export const UP_IDS = Object.keys(UP);
 
 export const EVENTS = {
-  storm:  { name: 'Storm', secs: 30 },          // a hard current; unstable things shift; visitors stay in
-  whale:  { name: 'Whale', secs: 40 },          // everyone comes to look: income ×2.5
-  film:   { name: 'Film Crew', secs: 45 },      // a nature documentary: income ×2
-  spawn:  { name: 'Spawning Night', secs: 40 }, // life grows four times as fast; fish move in fast
-  bloom:  { name: 'Plankton Bloom', secs: 40 }, // murky water: visitors earn half; life grows twice as fast
+  storm:  { name: 'Storm', secs: 30 },          // a hard current; unstable things shift; half the harvest
+  whale:  { name: 'Whale', secs: 40 },          // the whole town comes to the quay to look: every price recovers
+  spawn:  { name: 'Spawning Night', secs: 40 }, // life grows four times as fast; tenants move in fast
+  bloom:  { name: 'Plankton Bloom', secs: 40 }, // murky water: half the harvest; life grows twice as fast
+  rumour: { name: 'Restaurant Critic', secs: 45 }, // one material ×1.8
+  glut:   { name: 'Trawler Glut', secs: 45 },   // one material ×0.55
 };
 
 // ---------- State ----------
 export function newState() {
   const S = {
     t: 0, cash: 0, earned: 0, sold: 0, seen: [], up: {}, ended: false, post: false, show: null,
-    lv: { permit: 0, crane: 0 }, con: {}, n: {}, objs: [], nextId: 1, rev: 0, free: 3, sel: 'bathtub', aim: 40,
+    lv: { permit: 0, crane: 0, buyers: 0 }, con: {}, n: {}, objs: [], nextId: 1, rev: 0, free: 3, sel: 'bathtub', aim: 40,
     fish: 0, crews: 0, boats: 0, divers: 0, crewT: 0, drops: 0, crewDrops: 0,
     cur: 1, curT: 30, ev: null, nextEv: 100, evN: 0, evCount: {}, lastEv: null,
-    hist: { snork: [], tours: [], dives: [] }, histT: 0, island: null,
+    inv: Object.fromEntries(MAT_IDS.map(m => [m, 0])), mk: market.newBook(), histT: 0, brokerT: 0, island: null,
     lastSeen: Date.now(),
   };
   // The old wreck: here before anyone, half-grown already.
@@ -200,43 +226,56 @@ export const growthRate = S => (S.up.spat ? 1.6 : 1) * (S.ev?.id === 'spawn' ? 4
 export const fishPerNook = S => 0.5 * (S.up.echo ? 1.3 : 1) * (S.up.seagrass ? 1.3 : 1);
 export const fishTarget = S => grid(S).nookN * fishPerNook(S) * lifeAvg(S);
 export const varietyK = S => S.up.guide ? 0.24 : 0.12;
-export const appeal = S => (crust(S) + 2 * S.fish) * (1 + varietyK(S) * Math.max(0, grid(S).kinds - 1));
-export const evMult = (S, ch) => {
-  const id = S.ev?.id;
-  if (id === 'whale') return 2.5;
-  if (id === 'film') return 2;
-  if (id === 'storm') return ch === 'dives' ? 0.3 : 0.5;
-  if (id === 'bloom') return 0.5;
-  return 1;
-};
-export const PER_HEAD = { snork: 0.04, tours: 0.12, dives: 0.3 };   // dollars a second each visitor brings
-export const SNORK = 0.014, TOUR = 0.006, DIVE = 0.03;
-// Boats share the same visitors: each one adds less than the last (at most four boats' worth).
+export const vmult = S => 1 + varietyK(S) * Math.max(0, grid(S).kinds - 1);
+// Boats share the reef: each one adds less than the last (at most four boats' worth).
 export const fleet = n => (1 - Math.pow(0.75, n)) / 0.25;
-// Income per second, by channel. calm: without the current event.
-export function income(S, calm = false) {
-  const A = appeal(S), q = grid(S), m = ch => calm ? 1 : evMult(S, ch);
-  const hk = 0.35 + 0.65 * Math.min(1, q.top / ROWS);
-  const snork = A * SNORK * hk * (S.up.snorkel ? 1.5 : 1) * m('snork');
-  const tours = fleet(S.boats) * A * TOUR * (S.up.lanterns ? 1.25 : 1) * m('tours');
-  const dives = S.up.diveshop ? fleet(S.divers) * (S.fish * 1.2 + q.nookN * 0.3) * DIVE * (S.up.lanterns ? 1.5 : 1) * m('dives') : 0;
-  return { snork, tours, dives, total: snork + tours + dives };
+export const pick = S => 1 + 0.75 * fleet(S.boats);                                    // harvest dinghies: surfaces
+export const dive = S => (S.up.diveshop ? 1.5 : 1) + 0.75 * fleet(S.divers);           // divers: nooks and shallows
+export const SUN = ROWS - 14;                     // the sunlit shallows: the top seven fathoms
+export const unlockedMats = S => MAT_IDS.filter(m => MATS[m].tier <= (S.ended || S.post ? 4 : S.lv.permit));
+// The reef's features, read off the grid: plain surface, charm-weighted surface, sunlit surface, old cells.
+export function features(S) {
+  const q = grid(S); let C = 0, Ch = 0, sun = 0, old = 0;
+  S.objs.forEach((o, i) => {
+    const lf = life(o), e = q.exp[i] * lf; C += e; Ch += e * KINDS[o.k].ch;
+    if (o.r + E_h(o) > SUN) sun += e;
+    if (lf > 0.9) old += shapeOf(o.k).n;
+  });
+  return { C, Ch, sun, old };
 }
-// What a placement adds once grown: its own surface (times its charm) and the fish in its new nooks,
-// times what visitors pay for appeal now; and a new kind lifts the whole reef's variety.
-export function perAppeal(S) {
-  const hk = 0.35 + 0.65 * Math.min(1, grid(S).top / ROWS);
-  return SNORK * hk * (S.up.snorkel ? 1.5 : 1) + fleet(S.boats) * TOUR * (S.up.lanterns ? 1.25 : 1);
+const E_h = o => shapeOf(o.k).h;
+export const RATE = { mussels: 0.016, sponges: 0.004, lobsters: 0.004, urchins: 0.005, coral: 0.00005, pearls: 0.00003 };
+// Units a second of each material, from a set of features (so a placement's preview can use it too).
+export function yieldsOf(S, f, fish, calm = false) {
+  const q = grid(S), vm = vmult(S), kinds = Math.max(0, q.kinds - 1);
+  const ev = calm ? 1 : S.ev?.id === 'storm' || S.ev?.id === 'bloom' ? 0.5 : 1;
+  const night = S.up.lanterns ? 1.5 : 1, open = unlockedMats(S);
+  const per = {
+    mussels: f.C * RATE.mussels * pick(S),
+    sponges: Math.max(0, f.Ch - f.C) * RATE.sponges * pick(S),
+    lobsters: fish * RATE.lobsters * dive(S) * night,
+    urchins: f.sun * RATE.urchins * dive(S) * night,
+    coral: f.Ch * kinds * RATE.coral * pick(S),
+    pearls: f.old * RATE.pearls * (S.up.spat ? 2 : 1),
+  };
+  for (const m of MAT_IDS) per[m] = open.includes(m) ? per[m] * (m === 'coral' ? 1 : vm) * ev : 0;
+  return per;
 }
+export const yields = (S, calm = false) => yieldsOf(S, features(S), S.fish, calm);
+// What the yield is worth a second at usual prices (the page's "rent roll").
+export const rentValue = per => MAT_IDS.reduce((a, m) => a + per[m] * MATS[m].base, 0);
+// What a placement adds once grown: its own surface (times its charm, sunlit or not) and the tenants in
+// its new nooks; and a new kind lifts the whole reef's variety. Dollars a second at usual prices.
 export function gain(S, k, p) {
-  const q = grid(S), vm = 1 + varietyK(S) * Math.max(0, q.kinds - 1);
-  const dFish = p.dNooks * fishPerNook(S);
-  let dA = (p.surface * KINDS[k].ch + 2 * dFish) * vm;
-  if (p.newKind) dA += varietyK(S) * (crust(S) + 2 * S.fish);
-  const dives = S.up.diveshop ? fleet(S.divers) * (dFish * 1.2 + p.dNooks * 0.3) * DIVE * (S.up.lanterns ? 1.5 : 1) : 0;
-  return dA * perAppeal(S) + dives;
+  const f0 = features(S), sh = shapeOf(k), add = { C: p.surface, Ch: p.surface * KINDS[k].ch, sun: p.top > SUN ? p.surface : 0, old: 0 };
+  const now = rentValue(yieldsOf(S, f0, S.fish, true));
+  const f1 = { C: f0.C + add.C, Ch: f0.Ch + add.Ch, sun: f0.sun + add.sun, old: f0.old + sh.n };
+  let next = rentValue(yieldsOf(S, f1, S.fish + p.dNooks * fishPerNook(S), true));
+  if (p.newKind) next *= 1 + varietyK(S) / vmult(S);
+  return Math.max(0, next - now);
 }
-export const visitors = (S, inc = income(S)) => ({ snork: Math.round(inc.snork / PER_HEAD.snork), tours: Math.round(inc.tours / PER_HEAD.tours), dives: Math.round(inc.dives / PER_HEAD.dives) });
+export const market = createMarket({ table: MATS, recover: RECOVER, depthMult: S => LINES.buyers.depth[S.lv.buyers || 0] });
+export const { fair, price, depth, quote, sell } = market;
 
 // ---------- Dropping things ----------
 // The plot: the centre columns the barge may drop at. Shapes never start over the cove's rock walls.
@@ -343,19 +382,24 @@ export function storm(S, dir) {
 }
 
 // ---------- Time ----------
-// One tick: life grows, fish move in, visitors pay, the crews work, the current turns, weather.
+// One tick: life grows, tenants move in and pay rent in kind, the market drifts and recovers, the otter
+// sells, the crews work, the current turns, weather.
+export const BROKER_EVERY = 4;
 export function step(S, dt, opts = {}) {
-  const out = { crew: [], ev: null, moved: null, cur: false };
+  const out = { crew: [], ev: null, moved: null, cur: false, broker: null };
   if (S.ended && !S.post) return out;
   S.t += dt;
   const gr = growthRate(S) * dt;
   for (const o of S.objs) o.g += gr;
   const target = fishTarget(S), fr = S.ev?.id === 'spawn' ? 4 : 1;
   S.fish += (target - S.fish) * (1 - Math.exp(-dt * fr / 45));
-  const inc = income(S);
-  S.cash += inc.total * dt; S.earned += inc.total * dt;
-  S.histT += dt;
-  if (S.histT >= 2) { S.histT = 0; for (const ch of ['snork', 'tours', 'dives']) { const h = S.hist[ch]; h.push(+inc[ch].toPrecision(4)); if (h.length > 60) h.shift(); } }
+  const per = yields(S);
+  for (const m of MAT_IDS) S.inv[m] += per[m] * dt;
+  market.step(S, dt);
+  if (S.up.otter) {
+    S.brokerT += dt;
+    if (S.brokerT >= BROKER_EVERY) { S.brokerT = 0; const sold = autoSell(market, S, unlockedMats(S)); if (sold.length) out.broker = sold; }
+  }
   if (S.show) { S.show.t += dt; S.show.tide = Math.min(TIDE, S.show.t / 8 * TIDE); return out; }
   // the current turns now and then
   S.curT -= dt;
@@ -370,22 +414,25 @@ export function step(S, dt, opts = {}) {
 }
 
 export function eventPool(S) {
-  const p = ['spawn'];
+  const p = ['spawn', 'rumour'];
   if (S.drops >= 6) p.push('storm', 'bloom');
   if (S.t > 400) p.push('whale');
-  if (grid(S).kinds >= 5) p.push('film');
+  if (S.lv.permit >= 1) p.push('glut');
   return p;
 }
 export function startEvent(S, id) {
   if (!id) { const pool = eventPool(S), opts = pool.filter(e => e !== S.lastEv); id = opts[Math.floor(R() * opts.length)] || pool[0]; }
-  const ev = { id, until: S.t + EVENTS[id].secs };
+  let ev = { id, until: S.t + EVENTS[id].secs };
   let moved = null;
+  if (id === 'rumour' || id === 'glut') ev = priceEvent(S, unlockedMats(S), id, EVENTS[id].secs);
+  if (id === 'whale') for (const m of MAT_IDS) S.mk[m].sat = 1;
   if (id === 'storm') { ev.dir = R() < 0.5 ? -1 : 1; ev.was = S.cur; S.cur = 4 * ev.dir; moved = storm(S, ev.dir); ev.moved = moved.length; }
   S.ev = ev; S.evN++; S.evCount[id] = (S.evCount[id] || 0) + 1; S.lastEv = id;
   return moved;
 }
 export function endEvent(S) {
   if (S.ev?.id === 'storm') { S.cur = S.ev.was ?? 0; S.curT = 20; }
+  endPriceEvent(S, S.ev);
   S.ev = null; S.nextEv = S.t + 80 + R() * 60;
 }
 
@@ -413,10 +460,11 @@ export function buyCon(S, id) {
   const c = CONTRACTS[id]; if (!c || S.con[id] || !conOpen(S, id) || !canAfford(S, c.cost)) return false;
   S.cash -= c.cost; S.con[id] = 1; return true;
 }
-// Repeatables: crew barges (they drop the cheap things for you), tour boats, dive boats.
+// Repeatables: crew barges (they drop the cheap things for you), harvest dinghies (they pick the
+// surfaces: mussels, sponges, coral), dive boats (nooks and shallows: lobsters, urchins).
 export const REPS = {
-  crews:  { name: 'Crew Barge', base: 400, grow: 1.6 },
-  boats:  { name: 'Tour Boat', base: 250, grow: 1.35 },
+  crews:  { name: 'Crew Barge', base: 300, grow: 1.7 },
+  boats:  { name: 'Harvest Dinghy', base: 280, grow: 1.45 },
   divers: { name: 'Dive Boat', base: 3000, grow: 1.35 },
 };
 export const repCost = (S, id) => Math.round(REPS[id].base * Math.pow(REPS[id].grow, S[id]));
@@ -450,20 +498,19 @@ export function finish(S) {
 }
 
 // ---------- Time away ----------
-// Tour boats, the dive shop and the crews keep going for up to two hours, at about a fortieth of an
-// attended cove. Life keeps growing at the same fraction.
-export const AWAY_CAP = 2 * 3600, AWAY_SHARE = 0.025;
+// Up to two hours. The reef keeps paying rent in kind and the fish market takes what it can: half the
+// usual price, or three quarters through the otter (awaySales, the series' rule). The crews keep
+// sinking cheap things, and life keeps growing, at a small share of an attended cove.
+export const AWAY_CAP = 2 * 3600, AWAY_SHARE = 0.03;
 export function offline(S, secs) {
   secs = Math.min(secs, AWAY_CAP);
-  if (secs < 60 || (S.ended && !S.post) || S.show || !(S.boats || S.divers || S.crews)) return null;
+  if (secs < 60 || (S.ended && !S.post) || S.show) return null;
+  const { cash, sold } = awaySales(market, S, yields(S, true), secs, { broker: !!S.up.otter, share: AWAY_SHARE });
   const e = secs * AWAY_SHARE;
-  const inc = income(S, true);
-  const cash = (inc.tours + inc.dives) * e;
-  S.cash += cash; S.earned += cash;
   for (const o of S.objs) o.g += e * (S.up.spat ? 1.6 : 1);
   let drops = 0;
   const n = Math.min(12, Math.floor(e * crewRate(S)));
   for (let i = 0; i < n; i++) if (crewDrop(S)) drops++;
   S.fish = Math.max(S.fish, fishTarget(S) * 0.9);
-  return { secs, cash, drops };
+  return { secs, cash, drops, sold };
 }
