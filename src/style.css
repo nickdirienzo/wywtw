@@ -206,7 +206,7 @@
   dialog.win { margin: auto; }
   @media (max-width: 560px) { #apps .bar .bar-r { display: none; } #apps .bar h2 { max-width: calc(100% - 50px); } }
 
-  /* Games whose window the shell builds (docs/game-contract.md) */
+  /* Pages that build their own panel (the shelved prototypes) */
   [data-for][data-off] { display: none !important; }
   canvas.scene { display: block; width: min(100%, calc((100vh - var(--chrome, 360px)) * 400 / 260)); min-width: min(100%, 400px); height: auto; margin: 0 auto;
     image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
