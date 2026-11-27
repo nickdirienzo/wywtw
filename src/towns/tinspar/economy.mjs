@@ -3,7 +3,7 @@
 //
 // Tinspar is a town of machine yards upriver. The Works' yard is stacked with machines nobody could
 // fix. The Foreman (a mole in a flat cap) takes them apart on the bench, carefully, in the right order,
-// and sells the parts to the people who post orders on the board.
+// and sells what comes out by the pound and by the piece at the Works' own market.
 //
 // The verb is SEQUENCE. A machine on the bench is a stack of parts with depth. A part is held by
 // fasteners, and some parts rest on others:
@@ -14,33 +14,39 @@
 // "Covers" is read straight off the picture (a higher-depth part overlapping a lower one), so the
 // player reads the machine the way the rules do. "Rests on" is written in each template.
 //
-// Money: customers post orders for specific parts with a price and a deadline (the main income).
-// Sound parts nobody ordered sit on the shelf until it overflows; everything else goes to the scrap
-// merchant, whose prices sag when you sell a lot at once (src/core/market.mjs).
-//
+// Money is the series' bulk-commodity economy: every part goes into the stores as so many units of a
+// material (a part's grade scales how many: a cracked gear is fewer gears' worth), and the materials
+// sell on the Works' market (createMarket), where you are the only seller and each sale sags the price.
 // Every number here is this game's own. Nothing comes from any other game.
 import { R, pickWeighted } from '../../core/rng.mjs';
 import { createMarket } from '../../core/market.mjs';
+import { autoSell, priceEvent, endPriceEvent, awaySales } from '../../core/exchange.mjs';
 
-export const GOAL = 150_000;         // six figures: a works counts in plain dollars, and this is a lot of them
+export const GOAL = 400_000;         // six figures: a works counts in plain dollars, and this is a lot of them
 export const W = 400, H = 260;       // the page's canvas
 export const MX = 30, MY = 48;       // where a machine's template (0,0) sits on the bench
-export const SOUND = 0.7;            // grade at or above which a part is good enough for an order
+export const SOUND = 0.7;            // below this grade a part is bent or cracked
 export const MAX_TIER = 5;
 export const RECOVER = 30;
+export const VALUE = 1.6;            // a sound part is worth about VALUE × v at usual prices
 
-// ---------- Scrap metal ----------
+// ---------- Materials: what the Works sells ----------
+// Scrap metal by the pound, small parts by the piece, and later the fine stuff. tier: the bay that
+// brings it in.
 export const MATS = {
-  tin:    { name: 'Tin',    unit: 'lb', base: 0.5, depth: 40, tier: 0 },
-  iron:   { name: 'Iron',   unit: 'lb', base: 0.8, depth: 40, tier: 0 },
-  brass:  { name: 'Brass',  unit: 'lb', base: 3,   depth: 16, tier: 1 },
-  copper: { name: 'Copper', unit: 'lb', base: 5,   depth: 12, tier: 4 },
+  tin:       { name: 'Tin',             unit: 'lb',        base: 0.5,  depth: 40, tier: 0 },
+  iron:      { name: 'Iron',            unit: 'lb',        base: 0.8,  depth: 40, tier: 0 },
+  smalls:    { name: 'Gears & Springs', unit: 'pieces',    base: 1.5,  depth: 20, tier: 0 },
+  brass:     { name: 'Brass',           unit: 'lb',        base: 4,    depth: 14, tier: 1 },
+  clockwork: { name: 'Clockwork',       unit: 'movements', base: 30,   depth: 5,  tier: 3 },
+  copper:    { name: 'Copper Wire',     unit: 'coils',     base: 60,   depth: 4,  tier: 4 },
+  fittings:  { name: 'Steam Fittings',  unit: 'fittings',  base: 200,  depth: 3,  tier: 5 },
 };
 export const MAT_IDS = Object.keys(MATS);
 
 // ---------- Kinds of part ----------
-// v: what one is worth to a customer (orders pay about twice that). Parts without v are structural:
-// nobody orders a frame; they go for scrap. art: how the page draws it.
+// mat: what it goes into the stores as. v: what a sound one is worth, roughly (×VALUE at usual prices).
+// Parts without v are structural (frames, plates, cabinets): their share of the machine's salvage.
 export const KINDS = {
   frame:    { name: 'frame',            pl: 'frames',           mat: 'iron',   art: 'frame' },
   body:     { name: 'cast body',        pl: 'cast bodies',      mat: 'iron',   art: 'body' },
@@ -52,32 +58,33 @@ export const KINDS = {
   rod:      { name: 'connecting rod',   pl: 'connecting rods',  mat: 'iron',   art: 'rail' },
   governor: { name: 'governor',         pl: 'governors',        mat: 'brass',  art: 'governor' },
   tinbox:   { name: 'tin box',          pl: 'tin boxes',        mat: 'tin',    art: 'tinbox' },
-  roller:   { name: 'roller',           pl: 'rollers',          mat: 'iron',   art: 'roller',   v: 1.2,  tier: 0 },
-  crank:    { name: 'crank handle',     pl: 'crank handles',    mat: 'iron',   art: 'crank',    v: 1.4,  tier: 0 },
-  gear:     { name: 'iron gear',        pl: 'iron gears',       mat: 'iron',   art: 'gear',     v: 1.6,  tier: 0 },
-  spring:   { name: 'spring',           pl: 'springs',          mat: 'iron',   art: 'spring',   v: 1.0,  tier: 0 },
-  wheel:    { name: 'handwheel',        pl: 'handwheels',       mat: 'iron',   art: 'wheel',    v: 5,    tier: 1 },
-  needle:   { name: 'needle bar',       pl: 'needle bars',      mat: 'iron',   art: 'needle',   v: 4,    tier: 1 },
-  bobbin:   { name: 'bobbin case',      pl: 'bobbin cases',     mat: 'brass',  art: 'bobbin',   v: 6,    tier: 1 },
-  spool:    { name: 'spool',            pl: 'spools',           mat: 'tin',    art: 'spool',    v: 4,  tier: 1 },
-  bgear:    { name: 'brass gear',       pl: 'brass gears',      mat: 'brass',  art: 'gear',     v: 5,    tier: 1 },
-  keys:     { name: 'key bank',         pl: 'key banks',        mat: 'tin',    art: 'keys',     v: 24,   tier: 2 },
-  typebars: { name: 'set of typebars',  pl: 'sets of typebars', mat: 'iron',   art: 'typebars', v: 18,   tier: 2 },
-  bell:     { name: 'bell',             pl: 'bells',            mat: 'brass',  art: 'bell',     v: 14,   tier: 2 },
-  dial:     { name: 'clock dial',       pl: 'clock dials',      mat: 'brass',  art: 'dial',     v: 45,   tier: 3 },
-  hands:    { name: 'pair of hands',    pl: 'pairs of hands',   mat: 'brass',  art: 'hands',    v: 32,   tier: 3 },
-  mainspring:{ name: 'mainspring',      pl: 'mainsprings',      mat: 'iron',   art: 'mainspring', v: 36, tier: 3 },
-  pendulum: { name: 'pendulum',         pl: 'pendulums',        mat: 'brass',  art: 'pendulum', v: 48,   tier: 3 },
-  coil:     { name: 'copper coil',      pl: 'copper coils',     mat: 'copper', art: 'coil',     v: 110,  tier: 4 },
-  receiver: { name: 'receiver',         pl: 'receivers',        mat: 'copper', art: 'receiver', v: 130,  tier: 4 },
-  rotary:   { name: 'telephone dial',   pl: 'telephone dials',  mat: 'brass',  art: 'rotary',   v: 120,  tier: 4 },
-  gauge:    { name: 'pressure gauge',   pl: 'pressure gauges',  mat: 'brass',  art: 'dial',     v: 400,  tier: 5 },
-  valve:    { name: 'valve',            pl: 'valves',           mat: 'brass',  art: 'valve',    v: 350,  tier: 5 },
-  piston:   { name: 'piston',           pl: 'pistons',          mat: 'iron',   art: 'piston',   v: 470,  tier: 5 },
-  flywheel: { name: 'flywheel',         pl: 'flywheels',        mat: 'iron',   art: 'wheel',    v: 520,  tier: 5 },
+  roller:   { name: 'roller',           pl: 'rollers',          mat: 'iron',      art: 'roller',   v: 1.2,  tier: 0 },
+  crank:    { name: 'crank handle',     pl: 'crank handles',    mat: 'iron',      art: 'crank',    v: 1.4,  tier: 0 },
+  gear:     { name: 'iron gear',        pl: 'iron gears',       mat: 'smalls',    art: 'gear',     v: 1.6,  tier: 0 },
+  spring:   { name: 'spring',           pl: 'springs',          mat: 'smalls',    art: 'spring',   v: 1.0,  tier: 0 },
+  wheel:    { name: 'handwheel',        pl: 'handwheels',       mat: 'iron',      art: 'wheel',    v: 5,    tier: 1 },
+  needle:   { name: 'needle bar',       pl: 'needle bars',      mat: 'smalls',    art: 'needle',   v: 4,    tier: 1 },
+  bobbin:   { name: 'bobbin case',      pl: 'bobbin cases',     mat: 'brass',     art: 'bobbin',   v: 6,    tier: 1 },
+  spool:    { name: 'spool',            pl: 'spools',           mat: 'tin',       art: 'spool',    v: 4,    tier: 1 },
+  bgear:    { name: 'brass gear',       pl: 'brass gears',      mat: 'brass',     art: 'gear',     v: 5,    tier: 1 },
+  keys:     { name: 'key bank',         pl: 'key banks',        mat: 'brass',     art: 'keys',     v: 24,   tier: 2 },
+  typebars: { name: 'set of typebars',  pl: 'sets of typebars', mat: 'brass',     art: 'typebars', v: 18,   tier: 2 },
+  bell:     { name: 'bell',             pl: 'bells',            mat: 'brass',     art: 'bell',     v: 14,   tier: 2 },
+  dial:     { name: 'clock dial',       pl: 'clock dials',      mat: 'clockwork', art: 'dial',     v: 45,   tier: 3 },
+  hands:    { name: 'pair of hands',    pl: 'pairs of hands',   mat: 'clockwork', art: 'hands',    v: 32,   tier: 3 },
+  mainspring:{ name: 'mainspring',      pl: 'mainsprings',      mat: 'clockwork', art: 'mainspring', v: 36, tier: 3 },
+  pendulum: { name: 'pendulum',         pl: 'pendulums',        mat: 'brass',     art: 'pendulum', v: 48,   tier: 3 },
+  coil:     { name: 'copper coil',      pl: 'copper coils',     mat: 'copper',    art: 'coil',     v: 110,  tier: 4 },
+  receiver: { name: 'receiver',         pl: 'receivers',        mat: 'copper',    art: 'receiver', v: 130,  tier: 4 },
+  rotary:   { name: 'telephone dial',   pl: 'telephone dials',  mat: 'clockwork', art: 'rotary',   v: 120,  tier: 4 },
+  gauge:    { name: 'pressure gauge',   pl: 'pressure gauges',  mat: 'fittings',  art: 'dial',     v: 400,  tier: 5 },
+  valve:    { name: 'valve',            pl: 'valves',           mat: 'fittings',  art: 'valve',    v: 350,  tier: 5 },
+  piston:   { name: 'piston',           pl: 'pistons',          mat: 'fittings',  art: 'piston',   v: 470,  tier: 5 },
+  flywheel: { name: 'flywheel',         pl: 'flywheels',        mat: 'iron',      art: 'wheel',    v: 520,  tier: 5 },
 };
 export const KIND_IDS = Object.keys(KINDS);
-export const orderable = k => !!KINDS[k].v;
+export const spare = k => !!KINDS[k].v;          // a proper part, not a frame or a panel
+export const orderable = spare;                  // (old name)
 export const kindName = (k, n = 1) => n === 1 ? KINDS[k].name : KINDS[k].pl;
 
 // ---------- Machines ----------
@@ -220,12 +227,12 @@ export function makeMachine(S, type) {
     idx[sp.n] = p.id; parts.push(p);
   }
   for (const p of parts) p.rests = p.rests.filter(n => n in idx).map(n => idx[n]);
-  // scrap weight: orderable parts carry about a sixth of their value in metal; the structural parts
-  // share the template's salvage by area
-  const struct = parts.filter(p => !orderable(p.k)), area = struct.reduce((a, p) => a + p.w * p.h, 0) || 1;
+  // units of material at full grade: a spare part carries its worth; the structural parts share the
+  // template's salvage by area
+  const struct = parts.filter(p => !spare(p.k)), area = struct.reduce((a, p) => a + p.w * p.h, 0) || 1;
   for (const p of parts) {
     const m = KINDS[p.k].mat;
-    p.s = +(orderable(p.k) ? KINDS[p.k].v * 0.1 / MATS[m].base : tpl.sv * (p.w * p.h / area) / MATS[m].base).toFixed(2);
+    p.s = +((spare(p.k) ? KINDS[p.k].v * VALUE : tpl.sv * (p.w * p.h / area)) / MATS[m].base).toFixed(3);
   }
   return { type, tier: tpl.tier, parts, floor: oy + tpl.h, t: 0, collapses: 0, forced: 0, broke: 0, finale: !!tpl.finale };
 }
@@ -257,17 +264,17 @@ export function reachable(m) {
 }
 export const cur = S => S.show || S.bench;
 
-// ---------- Tools ----------
+// ---------- Tools and the trade ----------
 export const LINES = {
   driver: { name: 'Screwdriver', costs: [6, 70, 420, 2600, 11000], speed: [1, 1.45, 2, 2.7, 3.5, 4.5],
             levels: ['Proper Screwdriver', 'Ratchet Driver', 'Brace and Bit', 'Wheel Brace', 'Steam Driver'] },
-  bay:    { name: 'Clear a Bay', costs: [30, 260, 1200, 5500, 9000] },
-  shelf:  { name: 'Shelving', costs: [45, 520, 3600], cap: [8, 16, 32, 64],
-            levels: ['Second Shelf', 'Shelving Unit', 'Racking'] },
+  bay:    { name: 'Clear a Bay', costs: [30, 260, 1400, 12000, 45000] },
+  // more buyers: every price sags less when you sell a lot at once
+  buyers: { name: 'More Buyers', costs: [40, 600, 5000, 30000], depth: [1, 2.5, 6, 15, 40],
+            levels: ['Card in the Post Office', 'Advert in the Gazette', 'Trade Directory', 'A Telephone Line'] },
 };
 export const BAY_NAMES = ['the kitchen-table end', 'bay two', 'bay three', 'bay four', 'bay five', 'the whole Works'];
 export const driverSpeed = S => LINES.driver.speed[S.lv.driver];
-export const shelfCap = S => LINES.shelf.cap[S.lv.shelf];
 export const lineCostOf = (S, id) => LINES[id].costs[id === 'bay' ? S.tier : S.lv[id]];
 export const lineMax = (S, id) => (id === 'bay' ? S.tier : S.lv[id]) >= LINES[id].costs.length;
 
@@ -279,56 +286,57 @@ export const UP = {
               desc: 'A dented urn on the end of the bench. It is always just about to boil. Does nothing.' },
   lamp:     { name: 'Inspection Lamp', cost: 60, need: 0,
               desc: 'A lamp on a bendy arm. See through cover plates to the fasteners behind them, and which parts rest on which.' },
+  board:    { name: 'Price Board', cost: 90, need: 0,
+              desc: 'A blackboard by the door where the carters chalk up what everything fetched. Every material gets a two-minute price chart.' },
   spanners: { name: 'Spanner Set', cost: 110, need: 1,
               desc: 'Nine spanners in a roll, one missing. Bolts come out as quickly as screws.' },
-  clerk:    { name: 'Order Clerk', cost: 160, need: 1,
-              desc: 'A hedgehog in sleeve garters. Fills any order the shelf can cover, the moment it can, and keeps at it while you are away.' },
+  clerk:    { name: 'Sales Clerk', cost: 220, need: 1,
+              desc: 'A hedgehog in sleeve garters. Every few seconds it sells the easy part of anything at or above its usual price, and keeps at it while you are away.' },
   sign:     { name: '“Days Since Last Collapse” Sign', cost: 120, kind: 'odd', need: 1,
               desc: 'Painted, with a slot for the number. The number is usually 0. Does nothing.' },
   caps:     { name: 'Tiny Flat Caps', cost: 380, kind: 'odd', need: 1,
               desc: 'One for every apprentice, from a hatter on the high street. They will not take them off. Does nothing.' },
   bins:     { name: 'Sorting Bins', cost: 600, need: 2,
-              desc: 'Four bins, labelled. Nothing small goes in the sweepings any more: +30% scrap from everything.' },
-  directory:{ name: 'Trade Directory', cost: 900, need: 2,
-              desc: 'Tinspar Works, listed under M for Machine Parts and, by mistake, under T for Tea. Orders pay 25% more.' },
+              desc: 'Four bins, labelled. Nothing small goes in the sweepings any more: +50% tin and iron from everything.' },
+  polish:   { name: 'Brass Polish', cost: 1100, need: 2,
+              desc: 'A tin of the good stuff. Bright brass fetches more: +50% brass from everything.' },
   manual:   { name: 'Apprentice’s Manual', cost: 1500, need: 2,
               desc: 'Written by the Foreman. Three hundred numbered steps. Apprentices work half again as fast, break half as much, and can take on the next kind of machine up.' },
-  cart:     { name: 'Rag-and-Bone Cart', cost: 2400, need: 3,
-              desc: 'A cart and a patient pony. Sells scrap whenever the price is fair, and while you are away.' },
+  loupe:    { name: 'Watchmaker’s Loupe', cost: 3000, need: 3,
+              desc: 'A little eyeglass for the Foreman. Nothing in a movement gets lost: +50% clockwork from everything.' },
   portrait: { name: 'Portrait of the Founder', cost: 3600, kind: 'odd', need: 3,
               desc: 'A mole in a larger flat cap, in oils, looking at a machine sternly. Hung above the bench. Does nothing.' },
+  stripper: { name: 'Wire Stripper', cost: 7000, need: 4,
+              desc: 'A bench-mounted reel for unwinding coils without kinking them: +50% copper wire from everything.' },
   whistle:  { name: 'Works Whistle', cost: 8000, need: 4,
               desc: 'A steam whistle on the roof. Deliveries come half again as often, because the carters can hear where the yard is.' },
+  crane:    { name: 'Yard Crane', cost: 20000, need: 4,
+              desc: 'A steam crane over the yard. Machines come off the lorries straight onto stands: room for six more, and the apprentices work half again as fast (they ride it).' },
   bunting:  { name: 'Bunting', cost: 12000, kind: 'odd', need: 4,
               desc: 'Forty yards of it, strung across the yard, for no occasion in particular. Does nothing.' },
 };
 export const UP_IDS = Object.keys(UP);
 
 // Repeatables
-export const apprCost = S => Math.round(60 * Math.pow(1.25, S.appr));
-export const pegCost = S => Math.round(12 * Math.pow(1.75, S.pegs));
+export const apprCost = S => Math.round(140 * Math.pow(1.22, S.appr));
 export const yardCost = S => Math.round(10 * Math.pow(1.38, S.yardLv));
-export const PEG_MAX = 5;
-export const apprOpen = S => S.machines >= 10 || S.appr > 0;
-export const pegOpen = S => S.filled >= 1 || S.pegs > 0;
+export const apprOpen = S => S.machines >= 14 || S.appr > 0;
 export const yardOpen = S => S.machines >= 1 || S.yardLv > 0;
 
-// ---------- Market ----------
-export const depthMult = S => [1, 2, 4.5, 10, 24, 60][Math.min(5, S.tier)];
+// ---------- The market ----------
+export const depthMult = S => LINES.buyers.depth[S.lv.buyers];
 export const market = createMarket({ table: MATS, recover: RECOVER, depthMult: S => depthMult(S) });
 export const { fair, price, depth, quote, sell } = market;
-export const unlockedMats = S => MAT_IDS.filter(m => MATS[m].tier <= S.tier || S.inv[m] > 0);
-export const scrapMult = S => S.up.bins ? 1.3 : 1;
+export const unlockedMats = S => MAT_IDS.filter(m => MATS[m].tier <= S.tier || S.inv[m] > 0.05);
+export const yieldMult = (S, m) => ((m === 'tin' || m === 'iron') && S.up.bins) || (m === 'brass' && S.up.polish) || (m === 'clockwork' && S.up.loupe) || (m === 'copper' && S.up.stripper) ? 1.5 : 1;
 
 export function newState() {
   return {
-    t: 0, cash: 0, earned: 0, sold: 0, fromOrders: 0, filled: 0, expired: 0, machines: 0, partsOut: 0, screws: 0,
+    t: 0, cash: 0, earned: 0, sold: 0, machines: 0, partsOut: 0, screws: 0,
     collapses: 0, forced: 0, lastCollapse: 0,
-    tier: 0, lv: { driver: 0, shelf: 0 }, appr: 0, pegs: 0, yardLv: 0,
-    up: {}, inv: Object.fromEntries(MAT_IDS.map(m => [m, 0])), stock: {}, mk: market.newBook(),
-    yard: ['mangle', 'mangle'], deliverT: 0, bench: null,
-    // the first order is on the board already, for what the first machine in the yard has in it
-    orders: [{ id: 1, who: 'Mrs Pell', want: { gear: 2 }, price: 6.4, until: 300, len: 300, rush: false }], orderT: 20, nextOrder: 2, jobs: [], clerkT: 0, cartT: 0,
+    tier: 0, lv: { driver: 0, buyers: 0 }, appr: 0, yardLv: 0,
+    up: {}, inv: Object.fromEntries(MAT_IDS.map(m => [m, 0])), mk: market.newBook(),
+    yard: ['mangle', 'mangle'], deliverT: 0, bench: null, jobs: [], clerkT: 0,
     ev: null, nextEv: 100, evN: 0, evCount: {}, lastEv: null,
     seen: [], show: null, ended: false, post: false, histT: 0,
     lastSeen: Date.now(),
@@ -368,7 +376,7 @@ export function lift(S, pid, { force = false } = {}) {
   const fell = [];
   dropFrom(m, p, fell);
   if (fell.length) { S.collapses++; m.collapses++; S.lastCollapse = S.t; }
-  const res = { part: p, how, fell, tray: toTray(S, m, p) };
+  const res = { part: p, how, fell, tray: toStores(S, m, p) };
   if (!present(m).length) res.done = finishMachine(S, m);
   return res;
 }
@@ -385,35 +393,21 @@ function dropFrom(m, p, fell) {
     dropFrom(m, q, fell);
   }
 }
-// Where a lifted part goes: sound, ordered kinds to the shelf; everything else to the scrap bins.
-export function toTray(S, m, p) {
+// Units of material a part makes, at its grade: careful work pays.
+export const unitsOf = (S, p, k = 1) => p.s * p.grade * k * yieldMult(S, KINDS[p.k].mat);
+// Where a lifted part goes: into the stores, as so many units of its material.
+export function toStores(S, m, p, k = 1) {
   if (m.finale) { m.saved = (m.saved || 0) + (p.grade >= SOUND ? 1 : 0); return { to: 'engine' }; }
-  if (orderable(p.k) && p.grade >= SOUND) { const bumped = addStock(S, p.k); return { to: 'shelf', bumped }; }
-  const mat = KINDS[p.k].mat, q = p.s * Math.max(0.25, p.grade) * scrapMult(S);
+  const mat = KINDS[p.k].mat, q = unitsOf(S, p, k);
   S.inv[mat] += q;
-  return { to: 'scrap', mat, q };
+  return { to: 'stores', mat, q };
 }
-// The shelf holds so many parts; past that, the part nobody's asking for goes to scrap.
-export const stockTotal = S => Object.values(S.stock).reduce((a, n) => a + n, 0);
-export function wanted(S) { const w = {}; for (const o of S.orders) for (const [k, n] of Object.entries(o.want)) w[k] = (w[k] || 0) + n; return w; }
-export function addStock(S, k) {
-  S.stock[k] = (S.stock[k] || 0) + 1;
-  let bumped = null;
-  while (stockTotal(S) > shelfCap(S)) {
-    const w = wanted(S);
-    let worst = null, ws = -Infinity;
-    for (const [j, n] of Object.entries(S.stock)) { if (!n) continue; const sur = n - (w[j] || 0) + (j === k ? -0.5 : 0) - KINDS[j].v / 1e4; if (sur > ws) { ws = sur; worst = j; } }
-    S.stock[worst]--; if (!S.stock[worst]) delete S.stock[worst];
-    const mat = KINDS[worst].mat; S.inv[mat] += KINDS[worst].v * 0.1 / MATS[mat].base * scrapMult(S);
-    bumped = worst;
-  }
-  return bumped;
-}
-// Sweep whatever's left on the bench into the scrap bins (about half the metal, at its grade).
+export const toTray = toStores;
+// Sweep whatever's left on the bench into the bins: about half the metal, at its grade.
 export function binRest(S) {
   const m = S.bench; if (!m || m.finale) return null;
   let n = 0;
-  for (const p of m.parts) if (!p.gone) { p.gone = true; n++; const mat = KINDS[p.k].mat; S.inv[mat] += p.s * 0.55 * Math.max(0.25, p.grade) * scrapMult(S); }
+  for (const p of m.parts) if (!p.gone) { p.gone = true; n++; toStores(S, m, p, 0.5); }
   return { binned: n, done: finishMachine(S, m) };
 }
 function finishMachine(S, m) {
@@ -427,9 +421,15 @@ export function loadMachine(S, i = 0) {
   S.bench = makeMachine(S, type);
   return S.bench;
 }
+// What a machine is worth at usual prices, roughly (sound parts, full yield).
+export function machineValue(S, type) {
+  let v = 0;
+  for (const p of TPL[type].parts) { const kd = KINDS[p.k]; v += (p.opt || 1) * (kd.v ? kd.v * VALUE : TPL[type].sv / TPL[type].parts.filter(q => !KINDS[q.k].v).length) * yieldMult(S, kd.mat); }
+  return v;
+}
 
 // ---------- The yard: deliveries ----------
-export const yardCap = S => 3 + S.yardLv;
+export const yardCap = S => 3 + S.yardLv + (S.up.crane ? 6 : 0);
 export const deliverEvery = S => 15 * Math.pow(0.86, S.yardLv) / (S.up.whistle ? 1.5 : 1);
 export function machineWeights(S) {
   const out = [];
@@ -438,53 +438,11 @@ export function machineWeights(S) {
 }
 export const deliver = S => { const k = pickWeighted(machineWeights(S)); S.yard.push(k); return k; };
 
-// ---------- Orders ----------
-export const slots = S => 2 + S.pegs;
-export const orderEvery = S => 13;
-const WHO = ['Mrs Pell', 'Haberdasher Lune', 'The Signal Box', 'Tinspar Laundry', 'Dr Hobb', 'Mr Quill', 'The Clocktower', 'The Gasworks',
-  'Widow Brannock', 'The Mill on the Weir', 'Pumphouse No. 3', 'The Post Office', 'Ferris & Daughter', 'Mr Odd', 'The Bandstand Committee',
-  'Canon Fettle', 'The Tram Depot', 'Miss Ambry', 'The Lock-keeper', 'Bellweather’s Bakery'];
-// Kinds a customer might ask for: the parts of every machine the Works takes in.
-export function orderWeights(S) {
-  const by = {};
-  for (const k of KIND_IDS) {
-    if (!orderable(k)) continue;
-    const t = KINDS[k].tier; if (t > S.tier) continue;
-    if (!MACHINE_IDS.some(mk => TPL[mk].tier <= S.tier && TPL[mk].parts.some(p => p.k === k))) continue;
-    const g = t === S.tier ? 0 : t === S.tier - 1 ? 1 : 2;
-    (by[g] ||= []).push(k);
-  }
-  // half the orders are for the newest machines' parts, a third for the last lot's, the rest older
-  const share = [0.5, 0.3, 0.2], tot = Object.keys(by).reduce((a, g) => a + share[g], 0), out = [];
-  for (const [g, ks] of Object.entries(by)) for (const k of ks) out.push([k, share[g] / tot / ks.length]);
-  return out;
-}
-export const orderMult = S => S.up.directory ? 1.25 : 1;
-export function newOrder(S, { rush = false } = {}) {
-  const lines = 1 + (R() < 0.45 ? 1 : 0) + (R() < 0.2 ? 1 : 0), want = {}, wts = orderWeights(S);
-  for (let i = 0; i < lines; i++) { const k = pickWeighted(wts); want[k] = (want[k] || 0) + (KINDS[k].v > 100 ? 1 : 1 + Math.floor(R() * 2.2)); }
-  const v = Object.entries(want).reduce((a, [k, n]) => a + KINDS[k].v * n, 0);
-  const price = +(v * (1.7 + R() * 0.6) * orderMult(S) * (rush ? 2.2 : 1)).toFixed(2);
-  const secs = rush ? 75 : 110 + 40 * Object.keys(want).length + R() * 80;
-  const o = { id: S.nextOrder++, who: WHO[Math.floor(R() * WHO.length)], want, price, until: S.t + secs, len: secs, rush };
-  S.orders.push(o);
-  return o;
-}
-export const canFill = (S, o) => Object.entries(o.want).every(([k, n]) => (S.stock[k] || 0) >= n);
-export function fill(S, id) {
-  const o = S.orders.find(o => o.id === id);
-  if (!o || !canFill(S, o) || (S.ended && !S.post)) return null;
-  for (const [k, n] of Object.entries(o.want)) { S.stock[k] -= n; if (!S.stock[k]) delete S.stock[k]; }
-  S.orders = S.orders.filter(x => x !== o);
-  S.cash += o.price; S.earned += o.price; S.fromOrders += o.price; S.filled++;
-  return o;
-}
-
 // ---------- Apprentices: automation ----------
 // Dormice in overalls. Each takes an easy machine from the yard and strips it, slowly, and not
-// perfectly: some parts break. Sound ordered kinds go on the shelf; the rest to scrap.
+// perfectly: some parts break (fewer units). Everything goes into the stores.
 export const easyTier = S => Math.max(0, S.tier - 2) + (S.up.manual ? 1 : 0);
-export const apprSpeed = S => Math.sqrt(driverSpeed(S)) * (S.up.manual ? 1.5 : 1);
+export const apprSpeed = S => Math.sqrt(driverSpeed(S)) * (S.up.manual ? 1.5 : 1) * (S.up.crane ? 1.5 : 1);
 export const breakRate = S => S.up.manual ? 0.1 : 0.2;
 export function apprWork(type) {
   const t = TPL[type]; let f = 0, n = 0;
@@ -492,66 +450,52 @@ export function apprWork(type) {
   return f * 2.6 + n * 1.8;
 }
 export function apprStrip(S, type) {
-  const m = makeMachine(S, type), got = { shelf: 0, scrap: 0, broke: 0 };
+  const m = makeMachine(S, type), got = { broke: 0 };
   for (const p of m.parts) {
     if (R() < breakRate(S)) { p.grade = 0.3 + R() * 0.3; got.broke++; } else p.grade = 0.8 + R() * 0.2;
-    p.gone = true;
-    const r = toTray(S, m, p); got[r.to === 'shelf' ? 'shelf' : 'scrap']++;
+    p.gone = true; toStores(S, m, p);
   }
   S.machines++; S.apprMachines = (S.apprMachines || 0) + 1;
   return got;
 }
 
 // ---------- Events ----------
+// The market's weather (rumour, glut) and the yard's (a lorry-load, a rust storm).
 export const EVENTS = {
-  rush:     { name: 'Rush Order', secs: 20 },
   lorry:    { name: 'A Lorry-load', secs: 12 },
   rust:     { name: 'Rust Storm', secs: 40 },
-  buyer:    { name: 'A Buyer in Town', secs: 45 },
-  foundry:  { name: 'Foundry Glut', secs: 45 },
+  rumour:   { name: 'A Buyer in Town', secs: 45 },
+  glut:     { name: 'Foundry Glut', secs: 45 },
 };
 export const evGap = () => 75 + R() * 55;
 export function eventPool(S) {
-  const p = ['rush', 'lorry', 'rust'];
-  if (S.tier >= 1) p.push('buyer', 'foundry');
+  const p = ['lorry', 'rust', 'rumour'];
+  if (S.tier >= 1) p.push('glut');
   return p;
 }
 export function startEvent(S, id) {
   const pool = eventPool(S);
   if (!id) { const opts = pool.filter(e => e !== S.lastEv); id = opts[Math.floor(R() * opts.length)]; }
-  const ev = { id, until: S.t + EVENTS[id].secs, mat: null };
-  if (id === 'buyer' || id === 'foundry') {
-    const mats = MAT_IDS.filter(m => MATS[m].tier <= S.tier);
-    ev.mat = id === 'buyer' && mats.includes('brass') ? 'brass' : mats[Math.floor(R() * mats.length)];
-    S.mk[ev.mat].shock = id === 'buyer' ? 1.8 : 0.55;
-  }
-  if (id === 'rush') ev.order = newOrder(S, { rush: true }).id;
-  if (id === 'lorry') { const tops = MACHINE_IDS.filter(k => TPL[k].tier === S.tier); for (let i = 0; i < 4; i++) S.yard.push(i === 0 ? tops[0] : deliverPick(S)); }
+  let ev;
+  if (id === 'rumour' || id === 'glut') ev = priceEvent(S, MAT_IDS.filter(m => MATS[m].tier <= S.tier), id, EVENTS[id].secs);
+  else ev = { id, until: S.t + EVENTS[id].secs, mat: null };
+  if (id === 'lorry') { const tops = MACHINE_IDS.filter(k => TPL[k].tier === S.tier); for (let i = 0; i < 4; i++) S.yard.push(i === 0 ? tops[0] : pickWeighted(machineWeights(S))); }
   S.ev = ev; S.evN++; S.evCount[id] = (S.evCount[id] || 0) + 1; S.lastEv = id;
   return ev;
 }
-const deliverPick = S => pickWeighted(machineWeights(S));
-export function endEvent(S) {
-  if (S.ev?.mat) S.mk[S.ev.mat].shock = 1;
-  S.ev = null; S.nextEv = S.t + evGap();
-}
+export function endEvent(S) { endPriceEvent(S, S.ev); S.ev = null; S.nextEv = S.t + evGap(); }
 
 // ---------- Time ----------
-// Deliveries arrive, orders come and go, apprentices strip, the clerk fills, the cart sells, weather.
+// Deliveries arrive, apprentices strip, the clerk sells, the market drifts and recovers, weather.
 // The page (or the sim) does the Foreman's own turning and lifting.
 export function step(S, dt, { background = false } = {}) {
-  const out = { delivered: [], orders: [], expired: [], filled: [], appr: [], cart: null, ev: null };
+  const out = { delivered: [], appr: [], clerk: null, ev: null };
   if (S.ended && !S.post) return out;
   S.t += dt;
   if (!S.show) {
     S.deliverT += dt;
     const every = deliverEvery(S);
     while (S.deliverT >= every) { S.deliverT -= every; if (S.yard.length < yardCap(S)) out.delivered.push(deliver(S)); else { S.deliverT = 0; break; } }
-    S.orderT -= dt;
-    if (S.orderT <= 0) { if (S.orders.filter(o => !o.rush).length < slots(S)) out.orders.push(newOrder(S)); S.orderT = orderEvery(S) * (0.7 + R() * 0.6); }
-    for (const o of S.orders) if (S.t > o.until) out.expired.push(o);
-    if (out.expired.length) { S.orders = S.orders.filter(o => !out.expired.includes(o)); S.expired += out.expired.length; }
-    // apprentices
     while (S.jobs.length < S.appr) S.jobs.push(null);
     for (let i = 0; i < S.jobs.length; i++) {
       let j = S.jobs[i];
@@ -564,26 +508,11 @@ export function step(S, dt, { background = false } = {}) {
       j.left -= dt * apprSpeed(S);
       if (j.left <= 0) { out.appr.push({ type: j.type, i, ...apprStrip(S, j.type) }); S.jobs[i] = null; }
     }
-    if (S.up.clerk) {
-      S.clerkT += dt;
-      if (S.clerkT >= 2.5) {
-        S.clerkT = 0;
-        for (const o of S.orders.slice().sort((a, b) => b.price - a.price)) if (canFill(S, o)) out.filled.push(fill(S, o.id));
-      }
-    }
   }
   market.step(S, dt);
-  if (S.up.cart) {
-    S.cartT += dt;
-    if (S.cartT >= 5) {
-      S.cartT = 0; const sold = [];
-      for (const m of MAT_IDS) {
-        if (S.inv[m] <= 0.05 || fair(S, m) < MATS[m].base * 0.97) continue;
-        const q = Math.min(S.inv[m], market.headroom(S, m, 0.75));
-        if (q > 0.05) sold.push([m, q, sell(S, m, q)]);
-      }
-      if (sold.length) out.cart = sold;
-    }
+  if (S.up.clerk) {
+    S.clerkT += dt;
+    if (S.clerkT >= 4) { S.clerkT = 0; const sold = autoSell(market, S, MAT_IDS); if (sold.length) out.clerk = sold; }
   }
   if (S.ev) { if (S.t >= S.ev.until) { endEvent(S); out.ev = 'end'; } }
   else if (!S.show && S.t >= S.nextEv) { startEvent(S); out.ev = 'start'; }
@@ -600,18 +529,19 @@ export function buy(S, id) {
   S.cash -= u.cost; S.up[id] = 1; return true;
 }
 export function buyLine(S, id) {
-  if (lineMax(S, id)) return false;
+  if (lineMax(S, id) || (id === 'buyers' && S.lv.buyers >= S.tier + 1)) return false;
   const c = lineCostOf(S, id);
   if (!canAfford(S, c)) return false;
   S.cash -= c;
   if (id === 'bay') { S.tier++; S.yard.push(TIER_MACHINE[S.tier]); } else S.lv[id]++;
   return true;
 }
+export const lineOpen = (S, id) => !lineMax(S, id) && !(id === 'buyers' && S.lv.buyers >= S.tier + 1);
 export function buyRep(S, k) {
-  const c = k === 'appr' ? apprCost(S) : k === 'peg' ? pegCost(S) : yardCost(S);
-  if (S.cash < c || (k === 'peg' && S.pegs >= PEG_MAX)) return false;
+  const c = k === 'appr' ? apprCost(S) : yardCost(S);
+  if (S.cash < c) return false;
   S.cash -= c;
-  if (k === 'appr') S.appr++; else if (k === 'peg') S.pegs++; else S.yardLv++;
+  if (k === 'appr') S.appr++; else S.yardLv++;
   return true;
 }
 
@@ -633,42 +563,33 @@ export function finishShowdown(S) {
 }
 
 // ---------- Time away ----------
-// The apprentices keep stripping easy machines for up to two hours; the clerk fills what orders it
-// can from what they make, and the cart sells the scrap (or it waits in the bins). A small share of
-// an attended Works.
-export const AWAY_CAP = 2 * 3600, AWAY_SHARE = 0.05;
-export function awayRates(S) {
+// The apprentices keep stripping easy machines for up to two hours, and what they make is sold at half
+// the usual price, or three quarters through the clerk (src/core/exchange.mjs awaySales).
+export const AWAY_CAP = 2 * 3600, AWAY_SHARE = 0.015;
+export function apprRates(S) {
   const types = MACHINE_IDS.filter(k => TPL[k].tier <= easyTier(S));
   const w = machineWeights(S).filter(([k]) => types.includes(k)), tot = w.reduce((a, [, v]) => a + v, 0) || 1;
-  let work = 0, parts = 0, scrap = 0;
+  let work = 0; const per = Object.fromEntries(MAT_IDS.map(m => [m, 0]));
+  const yieldPer = {};
   for (const [k, v] of w) {
     work += apprWork(k) * v / tot;
+    const st = TPL[k].parts.filter(q => !KINDS[q.k].v).length;
     for (const p of TPL[k].parts) {
-      const o = p.opt || 1, kd = KINDS[p.k];
-      if (kd.v) { parts += o * v / tot; scrap += kd.v * 0.1 * 0.2 * o * v / tot; }
-      else scrap += TPL[k].sv / TPL[k].parts.filter(q => !KINDS[q.k].v).length * o * v / tot;
+      const kd = KINDS[p.k], val = kd.v ? kd.v * VALUE : TPL[k].sv / st;
+      yieldPer[kd.mat] = (yieldPer[kd.mat] || 0) + (p.opt || 1) * val / MATS[kd.mat].base * (1 - breakRate(S) * 0.55) * 0.9 * yieldMult(S, kd.mat) * v / tot;
     }
   }
   const mps = Math.min(S.appr * apprSpeed(S) / (work || 1), w.length ? 1 / deliverEvery(S) : 0);
-  // the clerk can only fill the orders that come in for parts the apprentices make
-  const ow = orderWeights(S), easy = ow.filter(([k]) => KINDS[k].tier <= easyTier(S));
-  const share = easy.reduce((a, [, v]) => a + v, 0), avgV = share ? easy.reduce((a, [k, v]) => a + KINDS[k].v * v, 0) / share : 0;
-  const ops = Math.min(mps * parts * 0.8 / 2.2, share * slots(S) / 160);   // orders a second: parts to fill them, or orders open for them
-  return { mps, ops, order: avgV * 2.2 * 2 * orderMult(S), scrap };
+  for (const m in yieldPer) per[m] = yieldPer[m] * mps;
+  return { mps, per };
 }
 export function offline(S, secs) {
   secs = Math.min(secs, AWAY_CAP);
   if (secs < 60 || (S.ended && !S.post) || S.show || !S.appr) return null;
-  const { mps, ops, order, scrap } = awayRates(S);
-  const n = mps * secs * AWAY_SHARE;
-  let cash = (S.up.clerk ? ops * secs * AWAY_SHARE * order : 0) + (S.up.cart ? n * scrap * scrapMult(S) * 0.75 : 0);
-  if (!S.up.cart) S.inv.iron += n * scrap * scrapMult(S) / MATS.iron.base;
-  cash = +cash.toFixed(2);
-  S.cash += cash; S.earned += cash; if (S.up.clerk) S.fromOrders += cash;
-  const machines = Math.floor(n);
+  const { mps, per } = apprRates(S);
+  const r = awaySales(market, S, per, secs, { broker: !!S.up.clerk, share: AWAY_SHARE });
+  const machines = Math.floor(mps * secs * AWAY_SHARE);
   S.machines += machines; S.apprMachines = (S.apprMachines || 0) + machines;
-  S.orders = S.orders.filter(o => o.until > S.t); for (const o of S.orders) o.until = S.t + o.len;
   while (S.yard.length < yardCap(S)) deliver(S);
-  for (const m of MAT_IDS) S.mk[m].sat = 1;
-  return { secs, machines, cash };
+  return { secs, machines, cash: r.cash };
 }

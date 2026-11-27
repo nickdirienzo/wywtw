@@ -26,7 +26,7 @@ for (const seed of [11, 12, 13, 14]) {
     assert.ok(r.firstBuy < 90, `first purchase at ${r.firstBuy.toFixed(0)}s (want inside a minute and a half)`);
     const f = r.firstAppr / r.played;
     assert.ok(f > 0.1 && f < 0.32, `first apprentice ${(f * 100).toFixed(0)}% of the way in (want about a fifth)`);
-    assert.ok(r.S.fromOrders > r.S.earned * 0.5, 'orders are the main income');
+    assert.equal(r.S.sold, r.S.earned, 'every dollar came from selling materials on the market');
     assert.ok(r.S.collapses > 0 && r.S.forced > 0, 'a human-ish player collapses and bends things now and then');
   });
 }
@@ -36,13 +36,15 @@ test('the sim is deterministic for a seed', () => {
   assert.equal(a.summary, b.summary);
 });
 
-test('a fresh Works has what the computer needs, and the first order matches the first machine', () => {
+test('a fresh Works has what the computer needs, and a market for its materials', () => {
   const S = fresh();
   for (const k of ['t', 'cash', 'earned', 'sold', 'seen', 'up', 'ended', 'post', 'show', 'lastSeen', 'lv', 'inv', 'mk']) assert.ok(k in S, k);
   assert.equal(S.cash, 0);
   assert.deepEqual(S.yard, ['mangle', 'mangle']);
-  assert.deepEqual(S.orders[0].want, { gear: 2 });
-  assert.ok(E.TPL.mangle.parts.filter(p => p.k === 'gear').length >= 2);
+  assert.deepEqual(Object.keys(S.inv), E.MAT_IDS); assert.deepEqual(Object.keys(S.mk), E.MAT_IDS);
+  assert.ok(E.MAT_IDS.length >= 6 && E.MAT_IDS.every(m => E.MATS[m].base > 0 && E.MATS[m].depth > 0));
+  assert.deepEqual(E.unlockedMats(S), ['tin', 'iron', 'smalls'], 'three to start; the rest come with the bays');
+  for (const k of E.KIND_IDS) assert.ok(E.MATS[E.KINDS[k].mat], k);
   assert.deepEqual(APPS.tinspar.create().yard, ['mangle', 'mangle']);
 });
 
@@ -92,8 +94,8 @@ test('lift a part with something loose resting on it and it falls: a collapse', 
   assert.equal(r1.y + r1.h, m.floor, 'it lies on the bench');
 });
 
-test('the right order strips a machine cleanly: every orderable part to the shelf, nothing broken', () => {
-  const S = fresh(); S.lv.shelf = 3; const m = mangle(S);
+test('the right order strips a machine cleanly: everything into the stores at full grade', () => {
+  const S = fresh(); const m = mangle(S);
   for (let n = 0; n < 200 && E.present(m).length; n++) {
     const safe = E.present(m).filter(p => E.isSafe(m, p)).sort((a, b) => b.d - a.d)[0];
     if (safe) { E.lift(S, safe.id); continue; }
@@ -102,9 +104,9 @@ test('the right order strips a machine cleanly: every orderable part to the shel
   }
   assert.equal(S.bench, null, 'the bench is clear');
   assert.equal(S.collapses, 0); assert.equal(S.forced, 0);
-  const want = m.parts.filter(p => E.orderable(p.k)).length;
-  assert.equal(E.stockTotal(S), want, 'every orderable part is on the shelf');
-  assert.ok(S.inv.iron > 0 && S.inv.tin > 0, 'the frame and the plate went for scrap');
+  const full = m.parts.reduce((a, p) => ({ ...a, [E.KINDS[p.k].mat]: (a[E.KINDS[p.k].mat] || 0) + p.s }), {});
+  for (const [mat, q] of Object.entries(full)) assert.ok(Math.abs(S.inv[mat] - q) < 1e-6, `${mat}: every unit there`);
+  assert.ok(S.inv.iron > 0 && S.inv.tin > 0 && S.inv.smalls > 0);
   assert.equal(S.machines, 1);
 });
 
@@ -116,35 +118,55 @@ test('turning takes longer for rusty bolts, shorter with better tools, oil and s
   assert.ok(t0 > t1 && t1 > t2 && t2 > t3);
 });
 
-test('orders: fill from the shelf for the price; missing parts or a missed deadline, no money', () => {
-  const S = fresh();
-  const o = S.orders[0];
-  assert.equal(E.fill(S, o.id), null, 'nothing on the shelf yet');
-  S.stock.gear = 2;
-  assert.equal(E.fill(S, o.id), o);
-  assert.equal(S.cash, o.price); assert.equal(S.earned, o.price); assert.equal(S.fromOrders, o.price);
-  assert.equal(S.stock.gear, undefined); assert.equal(S.orders.length, 0); assert.equal(S.filled, 1);
-  const o2 = E.newOrder(S); S.t = o2.until + 1;
-  const out = E.step(S, 0.1);
-  assert.ok(out.expired.includes(o2) && !S.orders.includes(o2)); assert.equal(S.expired, 1);
+test('grade scales what a part yields: careful disassembly pays', () => {
+  const S = fresh(), a = mangle(S), crank = byName(a, 'crank');
+  unscrew(S, crank); const clean = E.lift(S, crank.id).tray.q;
+  const S2 = fresh(), b = mangle(S2);
+  const bent = E.lift(S2, byName(b, 'crank').id, { force: true }).tray.q;
+  assert.ok(bent < clean * 0.8, `a bent crank is ${bent.toFixed(2)} lb against ${clean.toFixed(2)}`);
 });
 
-test('the shelf holds so many parts; past that, the one nobody ordered goes for scrap', () => {
-  const S = fresh(); S.orders = [{ id: 9, who: 'x', want: { gear: 3 }, price: 1, until: 999, len: 999 }];
-  for (let i = 0; i < 6; i++) E.addStock(S, 'roller');
-  E.addStock(S, 'gear'); E.addStock(S, 'gear');
-  assert.equal(E.stockTotal(S), 8);
-  const iron = S.inv.iron;
-  const bumped = E.addStock(S, 'gear');
-  assert.equal(bumped, 'roller', 'a roller nobody asked for made room for a gear somebody did');
-  assert.equal(S.stock.gear, 3); assert.equal(E.stockTotal(S), E.shelfCap(S));
-  assert.ok(S.inv.iron > iron);
+test('the market: you are the only seller, so selling sags the price and it climbs back', () => {
+  const S = fresh(); S.inv.iron = 300;
+  const p0 = E.price(S, 'iron'), first = E.quote(S, 'iron', 100);
+  const got = E.sell(S, 'iron', 100);
+  assert.equal(got, first); assert.equal(S.cash, got); assert.equal(S.earned, got); assert.equal(S.sold, got);
+  assert.ok(E.price(S, 'iron') < p0 * 0.9, 'the price sagged');
+  assert.ok(E.quote(S, 'iron', 100) < first, 'the next hundred fetch less');
+  for (let i = 0; i < 1200; i++) E.market.step(S, 0.1);
+  assert.ok(E.price(S, 'iron') > p0 * 0.8, 'and it came back');
+  const d0 = E.depth(S, 'iron'); S.lv.buyers = 2;
+  assert.ok(E.depth(S, 'iron') >= d0 * 5, 'more buyers: a deeper market');
+  assert.equal(E.buyLine(fresh(), 'buyers'), false, 'no money, no adverts');
+});
+
+test('the sales clerk sells only at or above the usual price, and keeps it at three quarters', () => {
+  const S = fresh(); S.up.clerk = 1; S.inv.iron = 1000; S.inv.tin = 1000;
+  S.mk.tin.drift = -0.3;   // tin is cheap today: the clerk leaves it
+  S.mk.iron.drift = 0.1;
+  const out = E.step(S, 4.01);
+  assert.ok(out.clerk && out.clerk.every(([m]) => m === 'iron'), 'it sold iron, not cheap tin');
+  assert.ok(S.mk.iron.sat >= 0.749, 'and not below three quarters');
+  assert.ok(S.inv.iron > 0, 'never all at once');
+  let n = 0; for (let i = 0; i < 400; i++) if (APPS.tinspar.background(S, 0.1).clerk) n++;
+  assert.ok(n > 0, 'it keeps selling while the window is closed');
+});
+
+test('rumour and glut move one material’s price', () => {
+  const S = fresh(); S.tier = 2;
+  const ev = E.startEvent(S, 'rumour');
+  assert.ok(ev.mat && S.mk[ev.mat].shock === 1.8);
+  E.endEvent(S); assert.equal(S.mk[ev.mat].shock, 1);
+  const g = E.startEvent(S, 'glut'); assert.equal(S.mk[g.mat].shock, 0.55);
+  const y = S.yard.length; E.endEvent(S); E.startEvent(S, 'lorry'); assert.equal(S.yard.length, y + 4);
 });
 
 test('scrap the rest: what is left goes to the bins at about half', () => {
   const S = fresh(), m = mangle(S);
   const r = E.binRest(S);
-  assert.equal(r.binned, m.parts.length); assert.equal(S.bench, null); assert.ok(S.inv.iron > 0);
+  assert.equal(r.binned, m.parts.length); assert.equal(S.bench, null);
+  const full = m.parts.filter(p => E.KINDS[p.k].mat === 'iron').reduce((a, p) => a + p.s, 0);
+  assert.ok(Math.abs(S.inv.iron - full * 0.5) < 1e-6, 'half the iron');
 });
 
 test('apprentices take only easy machines from the yard, and keep working in the background', () => {
@@ -159,20 +181,17 @@ test('apprentices take only easy machines from the yard, and keep working in the
   assert.equal(E.easyTier(S), 2, 'the manual lets them take the next kind up');
 });
 
-test('the clerk fills what the shelf can cover', () => {
-  const S = fresh(); S.up.clerk = 1; S.stock.gear = 2;
-  let filled = 0;
-  for (let i = 0; i < 40; i++) filled += E.step(S, 0.1).filled.length;
-  assert.equal(filled, 1); assert.ok(S.cash > 0);
-});
-
-test('time away: nothing without apprentices, capped at two hours, a small share of an attended Works', () => {
+test('time away: nothing without apprentices, capped at two hours, half price or three quarters through the clerk', () => {
   const S = fresh();
   assert.equal(E.offline(S, 3600), null);
-  Object.assign(S, { tier: 3, appr: 8, yardLv: 6 }); S.up.clerk = 1; S.up.cart = 1; S.up.manual = 1;
+  Object.assign(S, { tier: 3, appr: 8, yardLv: 6 }); S.up.manual = 1;
+  const half = E.offline(structuredClone(S), 2 * 3600);
+  S.up.clerk = 1;
   const a = E.offline(structuredClone(S), 2 * 3600), b = E.offline(structuredClone(S), 10 * 3600);
   assert.ok(a.cash > 0 && a.machines > 0);
+  assert.ok(Math.abs(a.cash / half.cash - 1.5) < 1e-6, 'the clerk sells at three quarters, not half');
   assert.equal(a.cash, b.cash, 'capped at two hours');
+  const T = structuredClone(S); E.offline(T, 3600); assert.equal(T.earned, T.sold, 'away money is sales too');
   assert.equal(E.offline(S, 30), null, 'under a minute is not away');
   const ended = fresh(); Object.assign(ended, { appr: 3, ended: true });
   assert.equal(E.offline(ended, 3600), null);
