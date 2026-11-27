@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Wilt Your Way to Wealth</title>
+<meta name="description" content="A cozy incremental game about finding value in forgotten things: scratch the mud off runaway kites on Tumble Hill, fish salvage out of Tanglewake harbour, and build a coastal salvage empire.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vendor/fonts/dotgothic16/font.css">
+<link rel="stylesheet" href="vendor/fonts/pixelify-sans/font.css">
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">
+{ "imports": {
+  "@strudel/web": "./vendor/lib/@strudel/web@1.3.0/index.mjs",
+  "@strudel/core": "./vendor/lib/@strudel/web@1.3.0/index.mjs",
+  "@strudel/webaudio": "./vendor/lib/@strudel/web@1.3.0/index.mjs"
+} }
+</script>
+</head>
+<body data-town="lowmarsh">
+<div class="wrap">
+  <header>
+    <div class="win">
+      <div class="bar"><h1>Wilt Your Way to Wealth</h1></div>
+      <nav class="menubar" aria-label="The coast road">
+        <div class="road" id="road"></div>
+        <span class="wallet" id="wallet" title="One wallet for every town">$0</span>
+        <span class="menus">
+          <button type="button" class="menu" id="soundBtn" aria-haspopup="dialog">♪ Sound</button>
+          <button type="button" class="menu" id="saveBtn" aria-haspopup="dialog">Save</button>
+          <button type="button" class="menu" id="aboutBtn" aria-haspopup="dialog">About</button>
+        </span>
+      </nav>
+    </div>
+  </header>
+  <div class="game">
+    <main>
+      <!-- ================= Lowmarsh: Tumble Hill ================= -->
+      <section data-for="lowmarsh">
+        <div class="win">
+          <div class="bar"><h2>Tumble Hill · Lowmarsh</h2><span class="bar-r" id="stalkLbl">knee-high</span></div>
+          <div class="stagewrap">
+            <canvas id="stage" width="400" height="260" aria-label="A muddy kite on the hilltop. Drag across it to scratch the mud off."></canvas>
+            <div class="alert" id="alert" role="status" hidden></div>
+          </div>
+          <div class="status" id="status">
+            <span class="tipped" id="kiteBox" tabindex="0" aria-describedby="tip"><b id="kiteName">paper diamond</b> · <span id="kiteClean">0%</span> · grade <span id="kiteGrade">100%</span></span>
+            <span class="tipped gauge" id="gauge" tabindex="0" aria-describedby="tip"><span>scratch</span><i><b id="gaugeFill"></b></i><em id="gaugeWord">steady</em></span>
+            <span class="tipped" id="queueBox" tabindex="0" aria-describedby="tip">🪁 <b id="queueN">1</b> waiting · <span id="queueRate">1 / 6.5s</span></span>
+            <span class="tipped" id="wormBox" tabindex="0" aria-describedby="tip" hidden>🪱 <b id="wormN">0</b> · <span id="wormRate">0</span>/min</span>
+          </div>
+          <div class="meter" id="meter" tabindex="0" aria-describedby="tip">
+            <div class="lbl"><span>Seven figures: <b id="earned">$0</b> of $1,000,000 earned</span><span id="incRate"></span></div>
+            <div class="track"><b id="meterFill"></b></div>
+            <div class="goalnote" id="goalNote" hidden></div>
+            <button type="button" class="mac def facebtn" id="faceBtn" hidden>Face the gale</button>
+          </div>
+          <div class="log" id="log" aria-live="polite"></div>
+        </div>
+        <section id="ending" class="win ending" hidden>
+          <div class="bar"><h2>Read Me</h2></div>
+          <div class="body">
+            <p>Under the last of the mud, painted across the Tremendous in letters a yard high:</p>
+            <p class="sail">THANK YOU, FLOWER! SAME AGAIN NEXT YEAR? · L.K.C.</p>
+            <p><b>L.K.C.</b> is the Lowmarsh Kite Club. Every autumn they fly their old kites at Tumble Hill on purpose, because the Tramontane always carries them up, and buy the clean scrap back off the Exchange to build new ones. New silk is expensive. Recycled silk, graded by a flower, is not.</p>
+            <p>All of them are coming up the hill now, with this year's kites, to sit in <span id="chairWord">the folding chairs</span>. They would like to hear the seminar.</p>
+            <p class="rhyme">“I knew they would come. It was all in my vision. / Take notes, little ones: wilting's a decision.”</p>
+            <p>Somebody at the back has their hand up. A heron, in waders, wearing the VIP lanyard. It has come up from Tanglewake, down the coast, where everything the valley loses ends up in the harbour. It would like to open a branch.</p>
+            <p class="stats" id="endStats"></p>
+            <div class="btns"><button id="againBtn" class="endbtn" type="button">Same again next year? (and open the coast road)</button></div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ================= Tanglewake: the harbour ================= -->
+      <section data-for="tanglewake">
+        <div class="win">
+          <div class="bar"><h2>The Harbour · Tanglewake</h2><span class="bar-r" id="tw-pierLbl">stub</span></div>
+          <div class="stagewrap">
+            <canvas id="tw-stage" width="400" height="260" tabindex="0" aria-label="Tanglewake harbour. Tap a glint on the water to cast, then hold to reel. Keyboard: Space casts, then hold Space to reel."></canvas>
+            <div class="alert" id="tw-alert" role="status" hidden></div>
+          </div>
+          <div class="status" id="tw-status">
+            <span class="tipped" id="tw-catchBox" tabindex="0" aria-describedby="tip"><b id="tw-catchName">tap a glint to cast</b> · grade <span id="tw-catchGrade">100%</span></span>
+            <span class="tipped gauge tw" id="tw-gauge" tabindex="0" aria-describedby="tip"><span>line</span><i><b id="tw-gaugeFill"></b></i><em id="tw-gaugeWord">slack</em></span>
+            <span class="tipped" id="tw-glintBox" tabindex="0" aria-describedby="tip">✦ <b id="tw-glintN">3</b> glinting · <span id="tw-glintRate">1 / 6.5s</span></span>
+            <span class="tipped" id="tw-cormBox" tabindex="0" aria-describedby="tip" hidden>🐦‍⬛ <b id="tw-cormN">0</b> · <span id="tw-cormRate">0</span> dives/min</span>
+          </div>
+          <div class="meter" id="tw-meter" tabindex="0" aria-describedby="tip">
+            <div class="lbl"><span>Nine figures: <b id="tw-earned">$0</b> of $100,000,000 at auction</span><span id="tw-incRate"></span></div>
+            <div class="track"><b id="tw-meterFill"></b></div>
+            <div class="goalnote" id="tw-goalNote" hidden></div>
+            <button type="button" class="mac def facebtn" id="tw-faceBtn" hidden>Hook the big one</button>
+          </div>
+          <div class="log" id="tw-log" aria-live="polite"></div>
+        </div>
+        <section id="tw-ending" class="win ending" hidden>
+          <div class="bar"><h2>Read Me</h2></div>
+          <div class="body">
+            <p>It comes up the harbour wall in a sheet of water and kelp: a steam traction engine, the size of a cottage, barnacled to the chimney. Screwed to its boiler is a brass plate:</p>
+            <p class="sail">PROPERTY OF TINSPAR WORKS · IF FOUND, PLEASE RETURN</p>
+            <p>Every bottle in the harbour was from the same foreman. Tinspar is upriver, a town of machine yards, and for years everything it couldn't fix it rolled into the river, and the river brought it all down to Tanglewake. The bicycles. The kettles. The anchors (somehow). And now this.</p>
+            <p class="rhyme">“Tanglewake, breakwater. Traction engine, one. Owner: known. Outlook: a long walk upriver.”</p>
+            <p>The heron has written to Tinspar. The road there is closed for repairs, for now.</p>
+            <p class="stats" id="tw-endStats"></p>
+            <div class="btns"><button id="tw-againBtn" class="endbtn" type="button">Keep fishing</button></div>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <aside id="side">
+      <!-- Lowmarsh column -->
+      <div data-for="lowmarsh">
+        <div class="win" id="xwin" hidden>
+          <div class="bar"><h2>Scrap Exchange</h2><span class="bar-r" id="cash">$0</span></div>
+          <div class="xrows" id="xrows"></div>
+          <div class="xnote" id="xnote"></div>
+        </div>
+        <div class="win" id="cwin">
+          <div class="bar"><h2>Catalogue <span id="afford"></span></h2></div>
+          <div id="shop" class="shop"></div>
+          <details id="bought" class="boughtbox" hidden><summary>Bought · <span id="boughtN">0</span></summary><div class="shelf" id="shelf"></div></details>
+        </div>
+      </div>
+      <!-- Tanglewake column -->
+      <div data-for="tanglewake">
+        <div class="win" id="tw-xwin" hidden>
+          <div class="bar"><h2>Harbour Auction</h2><span class="bar-r" id="tw-cash">$0</span></div>
+          <div class="xrows" id="tw-xrows"></div>
+          <div class="xnote" id="tw-xnote"></div>
+          <div class="stock" id="tw-stock"></div>
+        </div>
+        <div class="win" id="tw-cwin">
+          <div class="bar"><h2>Chandlery <span id="tw-afford"></span></h2></div>
+          <div id="tw-shop" class="shop"></div>
+          <details id="tw-bought" class="boughtbox" hidden><summary>Bought · <span id="tw-boughtN">0</span></summary><div class="shelf" id="tw-shelf"></div></details>
+        </div>
+      </div>
+      <div id="tip" role="tooltip" hidden></div>
+    </aside>
+  </div>
+</div>
+
+<dialog class="win" id="soundDlg" aria-labelledby="soundTitle">
+  <div class="bar"><h2 id="soundTitle">Sound</h2></div><button class="close" type="button" data-close>×</button>
+  <div class="body">
+    <label>Effects <input type="range" id="sfxVol" min="0" max="100"> <span id="sfxV"></span></label>
+    <label>Music <input type="range" id="musicVol" min="0" max="100"> <span id="musicV"></span></label>
+    <label><span>Mute all</span> <input type="checkbox" id="muteAll"> <span></span></label>
+  </div>
+</dialog>
+<dialog class="win" id="saveDlg" aria-labelledby="saveTitle">
+  <div class="bar"><h2 id="saveTitle">Save</h2></div><button class="close" type="button" data-close>×</button>
+  <div class="body">
+    <p>The game saves itself in this browser every few seconds and works offline. To carry it to another device, copy this code and paste it there.</p>
+    <textarea id="saveCode" readonly aria-label="Save code"></textarea>
+    <div class="btns"><button class="mac" type="button" id="copyCode">Copy code</button></div>
+    <p style="margin-top:12px">Paste a save code (from this game, or from Incremendle’s Wilt Your Way to Wealth) to load it:</p>
+    <textarea id="loadCode" aria-label="Paste a save code"></textarea>
+    <div class="btns"><button class="mac" type="button" id="loadBtn">Load</button><button class="mac" type="button" id="resetBtn">Start over…</button></div>
+    <p id="saveMsg" class="hint"></p>
+  </div>
+</dialog>
+<dialog class="win" id="aboutDlg" aria-labelledby="aboutTitle">
+  <div class="bar"><h2 id="aboutTitle">About</h2></div><button class="close" type="button" data-close>×</button>
+  <div class="body">
+    <p><b>Wilt Your Way to Wealth</b>: a cozy incremental game about finding value in forgotten things. It began as a day of <a href="https://incremendle.com/wilt-your-way-to-wealth/" rel="noopener">Incremendle</a>.</p>
+    <p>Free software under the <a href="LICENSE">GNU AGPL 3.0 or later</a>. Built with:</p>
+    <ul>
+      <li><a href="https://strudel.cc" rel="noopener">Strudel</a> (AGPL-3.0-or-later): the music</li>
+      <li>DotGothic16 and Pixelify Sans (SIL OFL 1.1): the type</li>
+      <li>Material Design Icons (Apache-2.0), Material Symbols (Apache-2.0), Fluent Emoji High Contrast (MIT): the snail, magpie, rooster and chair, redrawn in 1-bit</li>
+      <li>Palette “Blessing” by clarigariccus (Lospec), for Tumble Hill</li>
+    </ul>
+  </div>
+</dialog>
+
+<script type="module" src="src/app.mjs"></script>
+</body>
+</html>
