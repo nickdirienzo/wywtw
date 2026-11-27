@@ -1,6 +1,9 @@
 // Browser check: node tests/browser.mjs  (screenshots in tests/screenshots/)
-// Loads the game fresh, scratches a kite, then jumps to the coast road (debug), casts and reels in
-// Tanglewake, travels back, and fails on any page error, failed request or third-party request.
+// Walks the acceptance path on a fresh computer: boot to the desktop, open Wilt Your Way to Wealth,
+// scratch a kite, finish it (debug shortcut to the gale), find the disk, install the fishing game,
+// fish, switch between games, close to the desktop, reload. Also: a milestone-1 save migrates, touch
+// reeling on a tablet, phone layout, music actually sounding. Fails on any page error, failed request
+// or third-party request.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');   // pre-installed globally, or npm i -D playwright
 import fs from 'node:fs';
@@ -10,164 +13,217 @@ const server = await serve(0);
 const url = `http://127.0.0.1:${server.address().port}/`;
 const out = new URL('./screenshots/', import.meta.url).pathname; fs.mkdirSync(out, { recursive: true });
 const errors = [];
+const fail = m => errors.push(m);
 const browser = await chromium.launch();
-async function run(viewport, tag) {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
-  page.on('pageerror', e => errors.push(`${tag} pageerror: ${e.message}`));
-  page.on('console', m => { if (m.type() === 'error') errors.push(`${tag} console: ${m.text()}`); });
-  page.on('requestfailed', r => errors.push(`${tag} failed: ${r.url()}`));
-  page.on('request', r => { if (!r.url().startsWith(url) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) errors.push(`${tag} third-party: ${r.url()}`); });
-  await page.goto(url + '?debug');
-  await page.waitForFunction(() => window.__game);
-  await page.waitForTimeout(800);
-  // scratch the kite
+const watch = (page, tag) => {
+  page.on('pageerror', e => fail(`${tag} pageerror: ${e.message}`));
+  page.on('console', m => { if (m.type() === 'error') fail(`${tag} console: ${m.text()}`); });
+  page.on('requestfailed', r => fail(`${tag} failed: ${r.url()}`));
+  page.on('request', r => { if (!r.url().startsWith(url) && !/^(data|blob):/.test(r.url())) fail(`${tag} third-party: ${r.url()}`); });
+};
+const ready = page => page.waitForFunction(() => window.__game && document.getElementById('boot').classList.contains('gone'));
+const state = page => page.evaluate(() => { const C = window.__game.C; return { app: document.body.dataset.app, focus: C.focus, installed: [...C.installed], available: [...C.available] }; });
+const openIcon = async (page, sel) => { const b = page.locator(sel); await b.click(); await b.click(); };   // mouse: select, then open
+async function musicLevel(page) {
+  return page.evaluate(async () => { const A = window.__game.A; const an = A.ctx.createAnalyser(); A.music.connect(an); const d = new Float32Array(2048); let peak = 0;
+    for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 100)); an.getFloatTimeDomainData(d); for (const v of d) peak = Math.max(peak, Math.abs(v)); } return peak; });
+}
+
+// ---------- The acceptance path, desktop ----------
+async function journey() {
+  const tag = 'journey';
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  watch(page, tag);
+  await page.goto(url + '?debug'); await ready(page);
+  // 1. boot into the computer: one game, no disk
+  let st = await state(page);
+  if (st.app !== 'desktop' || st.installed.join() !== 'wilt' || st.available.length) fail(`fresh computer: ${JSON.stringify(st)}`);
+  if (await page.locator('.icons .icon').count() !== 1) fail('fresh desktop should show exactly one icon');
+  await page.screenshot({ path: `${out}1-desktop.png` });
+  // 2. launch it
+  await openIcon(page, '.icon[data-id="wilt"]');
+  await page.waitForTimeout(400);
+  st = await state(page);
+  if (st.app !== 'wilt') fail(`launch: ${st.app}`);
   const box = await page.locator('#stage').boundingBox();
-  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.2);
-  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.2); await page.mouse.down();
   for (let i = 0; i < 60; i++) await page.mouse.move(box.x + box.width * (0.25 + (i % 10) * 0.03), box.y + box.height * (0.15 + Math.floor(i / 10) * 0.1), { steps: 3 });
   await page.mouse.up();
-  const clean = await page.evaluate(() => window.__game.W.towns.lowmarsh.cur?.clean ?? 1);
-  if (!(clean > 0.05)) errors.push(`${tag}: scratching did nothing (clean ${clean})`);
-  await page.screenshot({ path: `${out}${tag}-lowmarsh.png`, fullPage: true });
-  // the coast road
-  await page.evaluate(() => window.__game.skip());
-  await page.waitForTimeout(200);
-  await page.click('.town[data-id="tanglewake"]');
-  await page.waitForTimeout(500);
-  const t = await page.evaluate(() => document.body.dataset.town);
-  if (t !== 'tanglewake') errors.push(`${tag}: travel failed (${t})`);
-  // cast at a glint and reel
-  const g = await page.evaluate(() => { const S = window.__game.W.towns.tanglewake; const gl = S.glints[0]; return gl && { x: gl.x, y: gl.y }; });
+  const clean = await page.evaluate(() => window.__game.C.apps.wilt.cur?.clean ?? 1);
+  if (!(clean > 0.05)) fail(`scratching did nothing (clean ${clean})`);
+  const lvl = await musicLevel(page);
+  if (!(lvl > 0.01)) fail(`music: nothing on the music bus in the game (peak ${lvl})`);
+  // the whole game window fits, and the catalogue opened by itself the first time
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.evaluate(() => { const S = window.__game.C.apps.wilt; S.kites = Math.max(S.kites, 2); S.cash += 40; });   // a couple of kites in: the catalogue has things
+  await page.waitForTimeout(1200);
+  const fit = await page.evaluate(() => ({ log: document.getElementById('log').getBoundingClientRect().bottom <= innerHeight + 1, pop: !document.getElementById('cwin').hidden }));
+  if (!fit.log) fail('the game window runs below the fold');
+  if (!fit.pop) fail('the catalogue did not open on its own the first time');
+  await page.screenshot({ path: `${out}2-wilt.png` });
+  // 3. its original ending: a million, cloud-high, the gale, the Tremendous
+  await page.evaluate(() => { const S = window.__game.C.apps.wilt; S.earned = 1e6; S.tier = 4; });
+  await page.waitForSelector('#faceBtn:not([hidden])', { timeout: 5000 });
+  await page.click('#faceBtn'); await page.click('#alert .mac'); await page.waitForTimeout(500);
+  await page.evaluate(() => { window.__game.C.apps.wilt.show.clean = 0.97; });
+  await page.waitForSelector('#ending:not([hidden])', { timeout: 5000 });
+  if (await page.locator('#noticeDlg[open]').count()) fail('the disk notice interrupted the ending');
+  await page.screenshot({ path: `${out}3-wilt-ending.png`, fullPage: true });
+  // 4. another game turns up: after "same again next year?", a notice; then a disk on the desktop
+  await page.click('#againBtn');
+  await page.waitForSelector('#noticeDlg[open]', { timeout: 5000 });
+  await page.screenshot({ path: `${out}4-notice.png` });
+  await page.click('#noticeBtns .def');
+  await page.waitForTimeout(400);
+  st = await state(page);
+  if (st.app !== 'desktop' || st.available.join() !== 'tanglewake') fail(`disk: ${JSON.stringify(st)}`);
+  if (!(await page.evaluate(() => window.__game.C.apps.wilt.post))) fail('the hill did not continue after its ending');
+  await page.screenshot({ path: `${out}5-disk.png` });
+  // 5. install and launch the fishing game
+  await openIcon(page, '.icon.disk[data-id="tanglewake"]');
+  await page.waitForSelector('#installer:not([hidden])');
+  await page.click('#instGo');
+  await page.waitForFunction(() => document.getElementById('instGo').textContent === 'Open', null, { timeout: 8000 });
+  await page.screenshot({ path: `${out}6-installed.png` });
+  st = await state(page);
+  if (st.installed.join() !== 'wilt,tanglewake' || st.available.length) fail(`install: ${JSON.stringify(st)}`);
+  await page.click('#instGo'); await page.waitForTimeout(500);
+  st = await state(page);
+  if (st.app !== 'tanglewake') fail(`launch fishing game: ${st.app}`);
+  const money0 = await page.evaluate(() => ({ fish: window.__game.C.apps.tanglewake.cash, hill: window.__game.C.apps.wilt.cash }));
+  if (money0.fish !== 0) fail(`the fishing game should start with nothing (${money0.fish})`);
+  // fish: cast at a glint, reel in pulses
   const tb = await page.locator('#tw-stage').boundingBox();
+  const g = await page.evaluate(() => { const gl = window.__game.C.apps.tanglewake.glints[0]; return gl && { x: gl.x, y: gl.y }; });
   if (g) {
     await page.mouse.click(tb.x + g.x * tb.width / 400, tb.y + g.y * tb.height / 260);
     await page.waitForTimeout(700);
-    await page.mouse.move(tb.x + tb.width / 2, tb.y + tb.height * 0.8); await page.mouse.down();
-    await page.waitForTimeout(1200);
-    await page.screenshot({ path: `${out}${tag}-tanglewake-reel.png`, fullPage: true });
-    await page.mouse.up();
-    for (let i = 0; i < 20; i++) {
-      const c = await page.evaluate(() => { const c = window.__game.W.towns.tanglewake.cast; return c && c.tension; });
-      if (c == null) break;
-      if (c < 0.5) { await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up(); } else await page.waitForTimeout(500);
+    for (let i = 0; i < 30; i++) {
+      const t = await page.evaluate(() => window.__game.C.apps.tanglewake.cast?.tension);
+      if (t == null) break;
+      await page.mouse.move(tb.x + tb.width * 0.4, tb.y + tb.height * 0.8);
+      if (t < 0.5) { await page.mouse.down(); await page.waitForTimeout(500); await page.mouse.up(); } else await page.waitForTimeout(400);
     }
-  } else errors.push(`${tag}: no glints in Tanglewake`);
-  const tw = await page.evaluate(() => { const S = window.__game.W.towns.tanglewake; return { catches: S.catches, snaps: S.snaps, cast: !!S.cast }; });
-  console.log(tag, 'tanglewake', JSON.stringify(tw));
-  await page.screenshot({ path: `${out}${tag}-tanglewake.png`, fullPage: true });
-  await page.click('.town[data-id="lowmarsh"]');
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: `${out}${tag}-back.png` });
-  // on desktop the whole play window (scene, status, market, meter, log) fits on screen, and so does an open catalogue
-  if (viewport.width > 760) {
-    await page.evaluate(() => scrollTo(0, 0));
-    const fit = await page.evaluate(() => {
-      const log = document.getElementById('log').getBoundingClientRect(), pop = document.getElementById('cwin');
-      return { log: log.bottom <= innerHeight + 1, pop: pop.hidden || pop.getBoundingClientRect().bottom <= innerHeight + 1, popOpen: !pop.hidden };
-    });
-    if (!fit.log) errors.push(`${tag}: the play window runs below the fold`);
-    if (!fit.pop) errors.push(`${tag}: the catalogue runs below the fold`);
-    if (!fit.popOpen) errors.push(`${tag}: the catalogue didn't open on its own the first time`);
-    await page.click('#shopBtn');
-    if (!(await page.evaluate(() => document.getElementById('cwin').hidden))) errors.push(`${tag}: the catalogue button didn't close it`);
-    await page.click('#shopBtn');
-  }
-  const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
-  if (hscroll) errors.push(`${tag}: horizontal scroll`);
-  await page.close();
-}
-// The story beats: both finales, the endings, the road opening, music, and a reload.
-async function story() {
-  const tag = 'story';
-  const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
-  page.on('pageerror', e => errors.push(`${tag} pageerror: ${e.message}`));
-  page.on('console', m => { if (m.type() === 'error') errors.push(`${tag} console: ${m.text()}`); });
-  await page.goto(url + '?debug'); await page.waitForFunction(() => window.__game);
-  await page.click('#stage');   // a gesture: audio unlocks, music starts
-  // Lowmarsh: a million, cloud-high, the gale, the Tremendous
-  await page.evaluate(() => { const L = window.__game.W.towns.lowmarsh; L.earned = 1e6; L.tier = 4; });
-  await page.waitForSelector('#faceBtn:not([hidden])', { timeout: 5000 });
-  await page.click('#faceBtn');
-  await page.click('#alert .mac');
-  await page.waitForTimeout(600);
-  await page.evaluate(() => { window.__game.W.towns.lowmarsh.show.clean = 0.97; });
-  await page.waitForSelector('#ending:not([hidden])', { timeout: 5000 });
-  await page.screenshot({ path: `${out}story-lowmarsh-ending.png`, fullPage: true });
-  await page.click('#againBtn');
-  await page.waitForSelector('.town[data-id="tanglewake"]');
-  const post = await page.evaluate(() => window.__game.W.towns.lowmarsh.post);
-  if (!post) errors.push('story: Lowmarsh did not continue after the ending');
-  await page.click('.town[data-id="tanglewake"]');
-  await page.waitForTimeout(2500);
-  const m = await page.evaluate(() => { const mu = window.__game.music(); return mu ? { playing: mu.playing } : null; });
-  console.log('music', JSON.stringify(m));
-  // every phase of both soundtracks evaluates
+  } else fail('no glints in the harbour');
+  const caught = await page.evaluate(() => window.__game.C.apps.tanglewake.catches);
+  if (caught < 1) fail('could not land a catch');
+  await page.screenshot({ path: `${out}7-fishing.png` });
+  // 6. switch freely: the switcher menu, then the close box
+  await page.click('#switchBtn'); await page.click('#switchMenu button:has-text("Wilt Your Way to Wealth")'); await page.waitForTimeout(300);
+  if ((await state(page)).app !== 'wilt') fail('switcher: to Wilt');
+  await page.click('#switchBtn'); await page.click(`#switchMenu button:has-text("${await page.evaluate(() => document.querySelector('[data-app-title]').textContent)}")`); await page.waitForTimeout(300);
+  if ((await state(page)).app !== 'tanglewake') fail('switcher: to the fishing game');
+  await page.click('section[data-for="tanglewake"] .closebox'); await page.waitForTimeout(300);
+  st = await state(page);
+  if (st.app !== 'desktop' || (await page.locator('.icons .icon').count()) !== 2) fail(`close to desktop: ${JSON.stringify(st)}`);
+  // background: the hill keeps working while the desktop is up
+  const k0 = await page.evaluate(() => { const S = window.__game.C.apps.wilt; S.wormN = Math.max(S.wormN, 40); S.queue = 5; return S.kites; });
+  await page.waitForTimeout(3000);
+  const k1 = await page.evaluate(() => window.__game.C.apps.wilt.kites);
+  if (!(k1 > k0)) fail(`the hill did not work in the background (${k0} → ${k1})`);
+  await page.screenshot({ path: `${out}8-desktop-two.png` });
+  // 7. reload: everything as it was
+  await openIcon(page, '.icon[data-id="tanglewake"]'); await page.waitForTimeout(300);
+  const before = await page.evaluate(() => { window.__game.save(); const C = window.__game.C; return { hill: C.apps.wilt.cash, fish: C.apps.tanglewake.cash, catches: C.apps.tanglewake.catches }; });
+  await page.reload(); await ready(page);
+  st = await state(page);
+  const after = await page.evaluate(() => { const C = window.__game.C; return { hill: C.apps.wilt.cash, fish: C.apps.tanglewake.cash, catches: C.apps.tanglewake.catches, post: C.apps.wilt.post }; });
+  if (st.app !== 'tanglewake' || st.installed.join() !== 'wilt,tanglewake') fail(`reload: ${JSON.stringify(st)}`);
+  if (after.catches !== before.catches || !after.post || Math.abs(after.fish - before.fish) > before.fish * 0.01 + 1) fail(`reload lost state ${JSON.stringify({ before, after })}`);
+  // every soundtrack phase evaluates
   const bad = await page.evaluate(async () => {
-    const out = [];
-    const mu = window.__game.music(); if (!mu) return ['no music'];
+    const out = [], mu = window.__game.music(); if (!mu) return ['no music'];
     const lm = (await import('./src/towns/lowmarsh/music.mjs')).createSoundtrack(mu.strudel);
     const tw = (await import('./src/towns/tanglewake/music.mjs')).createSoundtrack(mu.strudel);
     for (const [st, keys] of [[lm, ['hill0', 'hill1', 'hill2', 'hill3', 'gale', 'ending']], [tw, ['tw-harbour0', 'tw-harbour1', 'tw-harbour2', 'tw-harbour3', 'tw-leviathan', 'tw-ending']]])
-      for (const k of keys) { try { const [, pat] = st(k); const ev = pat.queryArc(0, 33); if (!ev.length) out.push(k + ': silent'); } catch (e) { out.push(k + ': ' + e.message); } }
+      for (const k of keys) { try { const [, pat] = st(k); if (!pat.queryArc(0, 33).length) out.push(k + ': silent'); } catch (e) { out.push(k + ': ' + e.message); } }
     return out;
   });
-  for (const b of bad) errors.push('music ' + b);
-  // and sound is actually coming out of the music bus
-  const level = await page.evaluate(async () => { const A = window.__game.A; const an = A.ctx.createAnalyser(); A.music.connect(an); const d = new Float32Array(2048); let peak = 0; for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 100)); an.getFloatTimeDomainData(d); for (const v of d) peak = Math.max(peak, Math.abs(v)); } return peak; });
-  if (!(level > 0.01)) errors.push(`music: nothing on the music bus (peak ${level})`);
-  // Tanglewake: nine figures, a breakwater, something enormous
-  await page.evaluate(() => { const T = window.__game.W.towns.tanglewake; T.earned = 1e8; T.tier = 4; });
+  for (const b of bad) fail('music ' + b);
+  // the fishing game's finale and ending
+  await page.evaluate(() => { const T = window.__game.C.apps.tanglewake; T.earned = 1e8; T.tier = 4; });
   await page.waitForSelector('#tw-faceBtn:not([hidden])', { timeout: 5000 });
-  await page.click('#tw-faceBtn');
-  await page.click('#tw-alert .mac');
-  const tb = await page.locator('#tw-stage').boundingBox();
-  await page.mouse.move(tb.x + 200, tb.y + 200); await page.mouse.down();
-  await page.waitForTimeout(800);
-  await page.screenshot({ path: `${out}story-leviathan.png` });
-  await page.evaluate(() => { window.__game.W.towns.tanglewake.show.dist = 2; });
+  await page.click('#tw-faceBtn'); await page.screenshot({ path: `${out}9a-leviathan.png` }); await page.click('#tw-alert .mac');
+  const tb2 = await page.locator('#tw-stage').boundingBox();
+  await page.mouse.move(tb2.x + 200, tb2.y + 200); await page.mouse.down(); await page.waitForTimeout(600);
+  await page.evaluate(() => { const sh = window.__game.C.apps.tanglewake.show; sh.dist = 2; sh.tension = 0; });
   await page.waitForTimeout(400); await page.mouse.up();
   await page.waitForSelector('#tw-ending:not([hidden])', { timeout: 5000 });
-  await page.screenshot({ path: `${out}story-tanglewake-ending.png`, fullPage: true });
+  await page.screenshot({ path: `${out}9-fishing-ending.png`, fullPage: true });
   await page.click('#tw-againBtn');
-  // reload: the same town, the same state
-  await page.evaluate(() => window.__game.save());
-  await page.reload(); await page.waitForFunction(() => window.__game);
-  const r = await page.evaluate(() => ({ at: document.body.dataset.town, post: window.__game.W.towns.tanglewake.post, lpost: window.__game.W.towns.lowmarsh.post }));
-  if (r.at !== 'tanglewake' || !r.post || !r.lpost) errors.push('story: reload lost state ' + JSON.stringify(r));
+  if (await page.evaluate(() => window.__game.C.available.length)) fail('nothing should be waiting after the second game (not yet)');
   await page.close();
 }
-// Touch, the way a phone or tablet does it: tap-and-hold a glint, keep reeling with presses, and
-// nothing on the page gets selected.
-async function touchReel() {
+
+// ---------- A milestone-1 save carries over ----------
+async function migration() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  watch(page, 'migration');
+  await page.goto(url + 'LICENSE');
+  await page.evaluate(() => {
+    const lm = { t: 4000, earned: 3e6, kites: 5000, tier: 4, ended: true, post: true, wormN: 30, inv: { paper: 1 }, lv: { scrape: 5, steady: 5, advert: 4 }, up: { magpie: 1 }, mk: {}, queue: 2, seen: [] };
+    const tw = { t: 900, earned: 1e6, tier: 2, catches: 300, corm: 8, buoys: 10, inv: { glass: 5 }, lv: { line: 1, reel: 1, lots: 1 }, up: { ledger: 1 }, mk: {}, glints: [], seen: [] };
+    localStorage.setItem('wywtw:save', JSON.stringify({ v: 1, cash: 1000, at: 'tanglewake', open: ['lowmarsh', 'tanglewake'], mulch: 9, lastSeen: Date.now(), towns: { lowmarsh: lm, tanglewake: tw } }));
+  });
+  await page.goto(url + '?debug'); await ready(page);
+  const r = await page.evaluate(() => { const C = window.__game.C; return { app: document.body.dataset.app, installed: C.installed.join(), hill: Math.round(C.apps.wilt.cash), fish: Math.round(C.apps.tanglewake.cash), kites: C.apps.wilt.kites, catches: C.apps.tanglewake.catches }; });
+  if (r.app !== 'tanglewake' || r.installed !== 'wilt,tanglewake' || r.hill !== 750 || r.fish !== 250 || r.kites !== 5000 || r.catches !== 300) fail(`migration: ${JSON.stringify(r)}`);
+  await page.close();
+}
+
+// ---------- Touch on a tablet: tap the icon, tap-and-hold a glint, press to keep reeling ----------
+async function touch() {
   const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
-  const page = await ctx.newPage();
-  page.on('pageerror', e => errors.push(`touch pageerror: ${e.message}`));
-  await page.goto(url + '?debug#jump-to-tanglewake');
-  await page.waitForFunction(() => window.__game && document.body.dataset.town === 'tanglewake');
+  const page = await ctx.newPage(); watch(page, 'touch');
+  await page.goto(url + '?debug#skip-to-second-game'); await ready(page);
+  if ((await state(page)).app !== 'tanglewake') fail('touch: skip link did not open the fishing game');
   const cdp = await ctx.newCDPSession(page);
-  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const t = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const tb = await page.locator('#tw-stage').boundingBox();
   for (let k = 0; k < 2; k++) {
-    await page.waitForFunction(() => window.__game.W.towns.tanglewake.glints.length > 0);
-    const g = await page.evaluate(() => { const gl = window.__game.W.towns.tanglewake.glints[0]; return { x: gl.x, y: gl.y }; });
-    await touch('touchStart', tb.x + g.x * tb.width / 400, tb.y + g.y * tb.height / 260);   // tap and hold the glint
+    await page.waitForFunction(() => window.__game.C.apps.tanglewake.glints.length > 0);
+    const g = await page.evaluate(() => { const gl = window.__game.C.apps.tanglewake.glints[0]; return { x: gl.x, y: gl.y }; });
+    await t('touchStart', tb.x + g.x * tb.width / 400, tb.y + g.y * tb.height / 260);
     for (let i = 0; i < 40; i++) {
-      const t = await page.evaluate(() => window.__game.W.towns.tanglewake.cast?.tension);
-      if (t == null) break;
-      if (t > 0.6) { await touch('touchEnd'); await page.waitForTimeout(300); await touch('touchStart', tb.x + tb.width * 0.4, tb.y + tb.height * 0.8); }
+      const v = await page.evaluate(() => window.__game.C.apps.tanglewake.cast?.tension);
+      if (v == null) break;
+      if (v > 0.6) { await t('touchEnd'); await page.waitForTimeout(300); await t('touchStart', tb.x + tb.width * 0.4, tb.y + tb.height * 0.8); }
       await page.waitForTimeout(200);
     }
-    await touch('touchEnd');
+    await t('touchEnd');
   }
-  const r = await page.evaluate(() => ({ catches: window.__game.W.towns.tanglewake.catches, selected: String(getSelection()) }));
-  if (r.catches < 1) errors.push('touch: could not reel anything in with touch');
-  if (r.selected) errors.push('touch: holding selected page text');
+  const r = await page.evaluate(() => ({ catches: window.__game.C.apps.tanglewake.catches, selected: String(getSelection()) }));
+  if (r.catches < 1) fail('touch: could not reel anything in');
+  if (r.selected) fail('touch: holding selected page text');
+  // one tap on a desktop icon opens it
+  await page.click('section[data-for="tanglewake"] .closebox');
+  await page.waitForTimeout(300);
+  const ib = await page.locator('.icon[data-id="wilt"]').boundingBox();
+  await t('touchStart', ib.x + ib.width / 2, ib.y + 20); await t('touchEnd');
+  await page.waitForTimeout(500);
+  if ((await state(page)).app !== 'wilt') fail('touch: one tap on an icon should open it');
   await ctx.close();
 }
-await touchReel();
-try { await story(); } catch (e) { console.error(errors.join("\n")); throw e; }
-await run({ width: 1280, height: 800 }, 'desktop');
-await run({ width: 390, height: 844 }, 'phone');
+
+// ---------- Phone ----------
+async function phone() {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  watch(page, 'phone');
+  await page.goto(url + '?debug'); await ready(page);
+  await page.screenshot({ path: `${out}phone-desktop.png` });
+  await openIcon(page, '.icon[data-id="wilt"]'); await page.waitForTimeout(400);
+  await page.screenshot({ path: `${out}phone-wilt.png`, fullPage: true });
+  await page.evaluate(() => { location.hash = '#skip-to-second-game'; location.reload(); });
+  await ready(page); await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}phone-fishing.png`, fullPage: true });
+  if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fail('phone: horizontal scroll');
+  await page.close();
+}
+
+try { await journey(); } catch (e) { fail('journey threw: ' + e.message.split('\n').slice(0, 4).join(' | ')); }
+try { await migration(); } catch (e) { fail('migration threw: ' + e.message.split('\n')[0]); }
+try { await touch(); } catch (e) { fail('touch threw: ' + e.message.split('\n')[0]); }
+try { await phone(); } catch (e) { fail('phone threw: ' + e.message.split('\n')[0]); }
 await browser.close(); server.close();
 if (errors.length) { console.error(errors.join('\n')); process.exit(1); }
 console.log('browser check: ok');

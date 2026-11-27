@@ -1,6 +1,6 @@
-// Lowmarsh's page: Tumble Hill, ported from Incremendle's Wilt Your Way to Wealth (its index.html
-// script, nearly line for line). The app (src/app.mjs) owns saving, audio, music playback, the frame
-// loop and travel; this module draws the hill, handles scratching, and runs the column.
+// Wilt Your Way to Wealth's page: Tumble Hill in Lowmarsh, ported from Incremendle's game (its index.html
+// script, nearly line for line). The shell (src/app.mjs) owns saving, audio, music playback, the frame
+// loop and windows; this module draws the hill, handles scratching, and runs the catalogue.
 import * as Sprites from '../../../vendor/kit/sprites.mjs';
 import { scale } from '../../../vendor/kit/audio.mjs';
 import * as E from './economy.mjs';
@@ -13,7 +13,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const INK = '#74569b', PAPER = '#f7ffae', PINK = '#ffb3cb', MINT = '#96fbc7', THISTLE = '#d8bfd8';
 
 // ---------- State: the world's Lowmarsh, saved by the app ----------
-const S = app.W.towns.lowmarsh;
+const S = app.state;
 const save = () => app.save();
 const over = () => S.ended && !S.post;    // the finished hill, before "same again next year?"
 // ---------- Sound ----------
@@ -552,7 +552,7 @@ const STATUS_TIPS = {
   },
   gauge: () => ({ id: 'gauge', name: 'Scratching speed', desc: 'How fast your petal is moving. Past the line, a droopy petal goes through the sail. Steady Stem moves the line.', foot: `tears above ${E.tearSpeed(S)} px/s${S.show ? ' · a third of that in a gust' : ''}\nscraper ${Math.round(E.radius(S) * 2)} px wide${S.ev?.id === 'dew' ? ' (dew!)' : ''}` }),
   queueBox: () => ({ id: 'queueBox', name: 'Kites on the wind', desc: 'The Tramontane drops runaway kites on the hill. They wait in the air until the board is free. Snag Lines catch more of them.', foot: `one every ${secs(E.arriveEvery(S))} · room for ${E.queueCap(S)}` }),
-  wormBox: () => ({ id: 'wormBox', name: 'Earthworms', desc: 'They eat the mud off whatever is on the board, all on their own, and never tear anything.', foot: `${S.wormN} worms · about ${pm(perMin(S))} ${E.KITES[tierKite(S)].name}s a minute${S.ev?.id === 'rain' ? ' (drizzle: doubled)' : ''}${app.W.mulch > 0 ? `\nkelp mulch from Tanglewake: doubled (${fmt(app.W.mulch)} strands left)` : ''}` }),
+  wormBox: () => ({ id: 'wormBox', name: 'Earthworms', desc: 'They eat the mud off whatever is on the board, all on their own, and never tear anything.', foot: `${S.wormN} worms · about ${pm(perMin(S))} ${E.KITES[tierKite(S)].name}s a minute${S.ev?.id === 'rain' ? ' (drizzle: doubled)' : ''}` }),
   meter: () => ({ id: 'meter', name: 'Seven figures', desc: 'Every dollar the Exchange has ever paid you. The seminar promises a million.', foot: `${money(S.earned)} of $1,000,000${S.tier < 4 ? '\nthe biggest kites fly cloud-high' : ''}` }),
 };
 for (const [id, f] of Object.entries(STATUS_TIPS)) tipWire($(id), f, null);
@@ -604,6 +604,7 @@ function renderExchange(full) {
   $('xwin').hidden = !show || over();
   if (!show || over()) return;
   buildExchange();
+  $('cash').textContent = money(S.cash);
   for (const m of E.unlockedMats(S)) {
     const el = xEls[m], f = E.fair(S, m), base = E.MATS[m].base;
     el.held.textContent = `${fmt(S.inv[m])} ${E.MATS[m].unit}`;
@@ -751,7 +752,7 @@ function renderShop() {
     if (!isNew && tag) tag.remove();
   }
   $('afford').textContent = n ? `· ${n}` : '';
-  app.shopState('lowmarsh', { open: !(over() || (!all.length && S.kites === 0)), fresh: Object.values(newUntil).some(v => v > now), n });
+  app.shopState('wilt', { open: !(over() || (!all.length && S.kites === 0)), fresh: Object.values(newUntil).some(v => v > now), n });
   if (tipOpenFor() && !tipOpenFor().startsWith('bought:') && !tipOpenFor().startsWith('sell:')) { const b = [...shop.querySelectorAll('button.up')].find(b => b._c.id === tipOpenFor()); if (b) showTip(b, b._c.tip()); }
   renderShelf();
 }
@@ -932,7 +933,7 @@ function drawEnding(g, t) {
 let endKite = null;
 function end(resumed) {
   S.ended = true; S.show = null; save();
-  $('ending').hidden = false; app.shopState('lowmarsh', { open: false }); $('xwin').hidden = true; alertEl.hidden = true;
+  $('ending').hidden = false; app.shopState('wilt', { open: false }); $('xwin').hidden = true; alertEl.hidden = true;
   $('chairWord').textContent = S.up.chairs ? 'the forty folding chairs' : 'chairs they brought themselves';
   const mins = Math.floor((S.t || 0) / 60);
   const time = mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}m` : `${mins}m`;
@@ -943,7 +944,7 @@ function end(resumed) {
     sfx.finale();
     say('I knew they would come. It was all in my vision. / Take notes, little ones: wilting’s a decision.', true);
     if (music) { lastKey = musicKey(); music.update(); }
-    app.finished('lowmarsh', [`⏱ ${time}`, `💰 ${money(Math.max(S.earned, E.GOAL))} earned`, `🪁 ${fmt(S.kites)} kites`, `🌬 Tremendous at ${grade}%`]);
+    app.finished('wilt', [`⏱ ${time}`, `💰 ${money(Math.max(S.earned, E.GOAL))} earned`, `🪁 ${fmt(S.kites)} kites`, `🌬 Tremendous at ${grade}%`]);
     setTimeout(() => $('ending').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), 600);
   } else say('The Lowmarsh Kite Club, all of them, in the folding chairs. The seminar is going very well.');
   hud();
@@ -951,7 +952,7 @@ function end(resumed) {
 // Same again next year: the hill keeps going, and the coast road opens.
 $('againBtn').addEventListener('click', () => {
   $('ending').hidden = true; board = null;
-  app.openRoad();
+  S.post = true; save();
   say('Same again next year? Of course. / The hill keeps on turning. So does the course.', true);
   renderExchange(true); renderShop(); hud();
   if (music) { lastKey = musicKey(); music.update(); }
@@ -1010,7 +1011,7 @@ function draw(t, dt) {
     ctx.drawImage(ICONS.chair, 286 + c * 11 - 40, 238);
     if (S.post) ctx.drawImage(BUYER, 287 + c * 11 - 40, 231 + (reduced ? 0 : Math.round(Math.sin(t * 3 + c) * 0.6)));  // season two: the Kite Club, listening
   }
-  if (app.W.mulch > 0) drawMulch(ctx);
+
   drawFlower(ctx, t, S.tier, false);
   if (board) {
     const off = Math.round((1 - board.enter) ** 2 * -260);
@@ -1041,15 +1042,6 @@ function draw(t, dt) {
   $('gaugeFill').style.width = `${f / 1.5 * 100}%`;
   $('gauge').classList.toggle('hot', f > 0.8);
   $('gaugeWord').textContent = f > 1 ? 'rip!' : f > 0.8 ? 'careful' : 'steady';
-}
-// Kelp mulch from Tanglewake, heaped at the foot of the stalk (the worms love it).
-function drawMulch(g) {
-  const x0 = FX - 30, y0 = Math.round(hillY(FX)) + 2, h = Math.min(8, 3 + Math.log10(1 + app.W.mulch) * 2);
-  for (let i = 0; i < 24; i++) {
-    const x = x0 + i * 2, top = y0 - Math.round(h * Math.sin(i / 23 * Math.PI));
-    g.fillStyle = MINT; g.fillRect(x, top, 2, y0 - top); g.fillStyle = INK; g.fillRect(x, top, 2, 1);
-    if (i % 5 === 2) { g.fillRect(x, top - 2, 1, 2); }
-  }
 }
 function drawFloaters(dt) {
   for (const fl of floaters) {
@@ -1082,7 +1074,7 @@ function awayNote(got) {
 // What the column badge counts: affordable things in the catalogue.
 const affordable = () => over() ? 0 : cells().filter(canBuy).length;
 return {
-  id: 'lowmarsh', init, show, tick: dt => { if (!over()) tick(dt); }, draw, musicKey, awayNote, affordable, say,
+  id: 'wilt', init, show, tick: dt => { if (!over()) tick(dt); }, draw, musicKey, awayNote, affordable, say,
   showAlert: (title, text, quote) => showAlert(title, text, quote),
   debug: { A, sfx, long: ['finale', 'gust'], S: () => S, E, dbg: () => ({ gale, ptr }) },
 };

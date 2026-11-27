@@ -1,16 +1,16 @@
-// Headless pacing sim for the whole first milestone: node sim/campaign.mjs [seed] [-v]
-// Lowmarsh is played the way sim/lowmarsh.mjs plays it (the original's reasonable player) until the
-// Tremendous; the coast road opens; then Tanglewake is played the way sim/tanglewake.mjs plays it,
-// while Tumble Hill keeps running on worms and the magpie in the background, the shared wallet takes
-// both towns' money, Tanglewake's line and gear come out of Lowmarsh's stock, and kelp mulches the worms.
-import * as World from '../src/world.mjs';
+// Headless pacing sim for the computer so far: node sim/campaign.mjs [seed] [-v]
+// Wilt Your Way to Wealth is played the way sim/lowmarsh.mjs plays it (the original's reasonable
+// player) until the Tremendous. Finishing it makes the fishing game available; it's installed and
+// played the way sim/tanglewake.mjs plays it, from $0, while the hill keeps running in the background
+// on worms and the magpie. The two games never share money or stock.
+import * as Computer from '../src/computer.mjs';
 import * as E from '../src/towns/lowmarsh/economy.mjs';
 import { rng, setRandom } from '../src/core/rng.mjs';
 import { money } from '../src/core/fmt.mjs';
 import { runTanglewake, fmtT } from './tanglewake.mjs';
 
-export function playLowmarsh(W, rnd, { sit = 30, away = 3, log = [] } = {}) {
-  const S = W.towns.lowmarsh, SIT = sit * 60, AWAY = away * 3600, DT = 0.1;
+export function playLowmarsh(C, rnd, { sit = 30, away = 3, log = [] } = {}) {
+  const S = C.apps.wilt, SIT = sit * 60, AWAY = away * 3600, DT = 0.1;
   let incRate = 0, lastEarn = 0, played = 0, sitT = 0, sellT = 0;
   const mark = what => log.push([played, 'lowmarsh', what]);
   E.nextKite(S);
@@ -48,43 +48,45 @@ export function playLowmarsh(W, rnd, { sit = 30, away = 3, log = [] } = {}) {
       if (!opts[0].go()) break;
     }
     if (Math.floor(played / 30) !== Math.floor((played - DT) / 30)) { incRate = (S.earned - lastEarn) / 30; lastEarn = S.earned; }
-    if (sitT >= SIT && !S.ended) { World.away(W, AWAY); sitT = 0; }
+    if (sitT >= SIT && !S.ended) { Computer.away(C, AWAY); sitT = 0; }
   }
   return played;
 }
 
 export function runCampaign({ seed = 7, verbose = false } = {}) {
   const rnd = rng(seed); setRandom(rnd);
-  const W = World.loadWorld(null);
+  const C = Computer.loadComputer(null);
+  Computer.launch(C, 'wilt');
   const log = [];
-  const tLow = playLowmarsh(W, rnd, { log });
-  World.openRoad(W);
-  World.travel(W, 'tanglewake');
-  const lm = W.towns.lowmarsh, tw = W.towns.tanglewake;
-  const arrive = { cash: W.cash, inv: { ...lm.inv }, earned: lm.earned };
-  let bgT = 0, bgStart = lm.earned, mulchOn = 0, samples = [];
+  const tLow = playLowmarsh(C, rnd, { log });
+  const t0 = Computer.tick(C, 0);                     // the computer notices: finished, and a disk turns up
+  const lm = C.apps.wilt;
+  lm.post = true;                                     // "same again next year?"
+  Computer.install(C, 'tanglewake');
+  Computer.launch(C, 'tanglewake');
+  const tw = C.apps.tanglewake;
+  const arrive = { lowCash: lm.cash, fishCash: tw.cash };
+  let bgT = 0, bgStart = lm.earned, samples = [];
   const r = runTanglewake({
     S: tw, rnd, verbose,
     onStep: dt => {
-      World.tick(W, dt, 'tanglewake');
-      bgT += dt; if (W.mulch > 0) mulchOn += dt;
-      if (Math.floor(bgT / 600) !== Math.floor((bgT - dt) / 600)) samples.push([bgT, lm.earned, W.mulch, lm.inv.string]);
+      Computer.tick(C, dt, 'tanglewake');
+      bgT += dt;
+      if (Math.floor(bgT / 600) !== Math.floor((bgT - dt) / 600)) samples.push([bgT, lm.earned, lm.cash]);
     },
-    onAway: secs => World.away(W, secs).tanglewake,
+    onAway: secs => Computer.away(C, secs).tanglewake,
   });
-  return {
-    W, log, tLow, tTangle: r.played, total: tLow + r.played, arrive, tangle: r,
-    lowBg: (lm.earned - bgStart) / Math.max(1, bgT), mulchShare: mulchOn / Math.max(1, bgT), samples,
-  };
+  return { C, log, tLow, tTangle: r.played, total: tLow + r.played, arrive, unlocked: t0.unlocked, tangle: r,
+    lowBg: (lm.earned - bgStart) / Math.max(1, bgT), samples };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const seed = Number(process.argv.slice(2).find(x => !x.startsWith('-')) || 7);
   const c = runCampaign({ seed, verbose: process.argv.includes('-v') });
-  console.log(`Lowmarsh: ${fmtT(c.tLow)} to the Tremendous. Arrived in Tanglewake with ${money(c.arrive.cash)}, string ${Math.round(c.arrive.inv.string)}, bamboo ${Math.round(c.arrive.inv.bamboo)}, ripstop ${Math.round(c.arrive.inv.ripstop)}, gold ${Math.round(c.arrive.inv.gold)}`);
+  console.log(`Wilt Your Way to Wealth: ${fmtT(c.tLow)} to the Tremendous. Unlocked: ${c.unlocked.join(', ')}. The fishing game starts with ${money(c.arrive.fishCash)}; the flower keeps ${money(c.arrive.lowCash)}.`);
   for (const [t, w] of c.tangle.log) if (/^(===|\*\*\*|---)/.test(w) || process.argv.includes('-v') && w.startsWith('    [')) console.log(fmtT(t).padStart(7), w);
-  for (const [t, e, m, st] of c.samples) console.log(`  bg ${fmtT(t)}: Lowmarsh earned ${money(e)} · mulch ${Math.round(m)} · string ${Math.round(st)}`);
-  console.log(`\nTanglewake: ${c.tangle.summary}`);
-  console.log(`Lowmarsh in the background: ${money(c.lowBg)}/s on average · worms mulched ${Math.round(c.mulchShare * 100)}% of the time`);
-  console.log(`Campaign (milestone 1): ${fmtT(c.total)} of play`);
+  for (const [t, e, cash] of c.samples) console.log(`  bg ${fmtT(t)}: the hill has earned ${money(e)} · its cash ${money(cash)}`);
+  console.log(`\nFishing game: ${c.tangle.summary}`);
+  console.log(`The hill in the background: ${money(c.lowBg)}/s on average (its own money, never the heron's)`);
+  console.log(`Both games: ${fmtT(c.total)} of play`);
 }

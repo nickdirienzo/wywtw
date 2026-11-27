@@ -142,29 +142,13 @@
   /* ---------- Wilt Your Way to Wealth: the coast ---------- */
   /* Each town keeps the 1-bit Mac language in its own five colours. Tumble Hill: Blessing. The harbour:
      navy ink on sea-foam paper, coral, sea green, fog. */
-  body[data-town="tanglewake"] {
+  body[data-app="tanglewake"] {
     --ink: #2d4a6e; --paper: #f3f1dc; --pink: #f6a38a; --mint: #9fdcc9; --thistle: #bccbd8;
     background-color: var(--thistle);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='%232d4a6e' fill-opacity='.45'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%232d4a6e' fill-opacity='.45'/%3E%3C/svg%3E");
   }
-  html:has(body[data-town="tanglewake"]) { background: #bccbd8; }
-  body[data-town="lowmarsh"] [data-for="tanglewake"], body[data-town="tanglewake"] [data-for="lowmarsh"] { display: none !important; }
-
-  /* The menu bar: title, the coast road (one tab per town), the wallet, and the menus. */
-  .menubar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; border-top: 2px solid var(--ink); }
-  .road { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: 1; min-width: 0; }
-  .road .sep { font-size: 12px; opacity: .7; }
-  .town { position: relative; font: 600 14px/1 var(--head); padding: 5px 10px; background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; cursor: pointer; white-space: nowrap; }
-  .town:hover { background: var(--mint); }
-  .town[aria-current="page"] { background: var(--ink); color: var(--paper); cursor: default; }
-  .town.locked { border-style: dashed; opacity: .6; cursor: help; }
-  .town .badge { position: absolute; right: -6px; top: -8px; font: 600 10px/1 var(--head); background: var(--pink); color: var(--ink); border: 2px solid var(--ink); padding: 1px 4px; border-radius: 4px; }
-  .town.new { animation: pulse 1.1s ease-in-out infinite; }
-  .town:focus-visible, .menu:focus-visible { outline: 2px dashed var(--ink); outline-offset: 2px; }
-  .wallet { font: 700 16px/1 var(--head); white-space: nowrap; }
-  .menus { display: flex; gap: 6px; }
-  .menu { font: 600 13px/1 var(--head); padding: 4px 8px; background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; cursor: pointer; }
-  .menu:hover { background: var(--mint); }
+  html:has(body[data-app="tanglewake"]) { background: #bccbd8; }
+  body:not([data-app="wilt"]) [data-for="wilt"], body:not([data-app="tanglewake"]) [data-for="tanglewake"] { display: none !important; }
 
   /* Dialogs: Mac windows */
   dialog.win { padding: 0; max-width: min(92vw, 460px); color: var(--ink); }
@@ -184,12 +168,6 @@
   #tw-stage:focus-visible { outline: 2px dashed var(--ink); outline-offset: -4px; }
   .hint { font-size: 12.5px; opacity: .85; }
   @media (prefers-reduced-motion: reduce) { .town.new { animation: none; } }
-  @media (max-width: 560px) {
-    .road { flex-basis: 100%; gap: 4px; }
-    .road .sep { display: none; }
-    .town { font-size: 12.5px; padding: 4px 7px; }
-    .wallet { flex: 1; }
-  }
 
   /* ---------- One wide scene; the market under it; the catalogue pops open ---------- */
   .game { grid-template-columns: minmax(0, 1fr) !important; }
@@ -223,3 +201,99 @@
   body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   dialog, textarea { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
   #stage, #tw-stage { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+  /* ================= The computer ================= */
+  /* The system's own look, the same whichever game is open: near-black indigo on bone, slate desktop,
+     a mustard highlight. Games bring their own palettes inside their windows. */
+  :root { --os-ink: #232338; --os-paper: #f4f3ec; --os-desk: #9aa3bd; --os-hi: #f0b44c; --mb-h: 26px; }
+  body[data-app="desktop"] {
+    --ink: #232338; --paper: #f4f3ec; --pink: #f0b44c; --mint: #c9d6ea; --thistle: #9aa3bd;
+    background-color: var(--os-desk);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='%23232338' fill-opacity='.35'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%23232338' fill-opacity='.35'/%3E%3C/svg%3E");
+  }
+  html:has(body[data-app="desktop"]) { background: #9aa3bd; }
+  body { padding-top: calc(var(--mb-h) + 12px + env(safe-area-inset-top, 0px)) !important; }
+  body[data-app="desktop"] #apps { display: none; }
+  body:not([data-app="desktop"]) .desktop { display: none; }
+
+  /* Menu bar */
+  .menubar { position: fixed; z-index: 60; inset: 0 0 auto; height: var(--mb-h); padding-top: env(safe-area-inset-top, 0px);
+    padding-left: max(8px, env(safe-area-inset-left, 0px)); padding-right: max(8px, env(safe-area-inset-right, 0px));
+    display: flex; align-items: stretch; gap: 2px; background: var(--os-paper); color: var(--os-ink); border-bottom: 2px solid var(--os-ink);
+    font: 600 14px/1 var(--head); }
+  .mb { display: flex; align-items: center; gap: 4px; padding: 0 9px; background: none; border: 0; color: var(--os-ink); font: inherit; white-space: nowrap; cursor: default; }
+  button.mb { cursor: pointer; }
+  button.mb:hover, button.mb[aria-expanded="true"] { background: var(--os-ink); color: var(--os-paper); }
+  button.mb:focus-visible { outline: 2px dashed var(--os-ink); outline-offset: -3px; }
+  .mb canvas { image-rendering: pixelated; width: 14px; height: 14px; }
+  .mb.switcher canvas { width: 16px; height: 16px; }
+  .mb.appname { font-weight: 700; }
+  .mb.shopbtn.new { animation: pulse 1.1s ease-in-out infinite; }
+  .mb.shopbtn[aria-expanded="true"] { background: var(--os-ink); color: var(--os-paper); }
+  .spacer { flex: 1; }
+  .clock { font: 400 13px/1 var(--body); font-variant-numeric: tabular-nums; }
+  .mbmenu { position: relative; display: flex; }
+  .menulist { position: absolute; top: calc(100% + 2px); left: 0; min-width: 210px; z-index: 61; background: var(--os-paper); color: var(--os-ink);
+    border: 2px solid var(--os-ink); box-shadow: 3px 3px 0 var(--os-ink); padding: 3px 0; display: flex; flex-direction: column; }
+  .mbmenu.right .menulist { left: auto; right: 0; }
+  .menulist button { display: flex; align-items: center; gap: 8px; text-align: left; font: 600 14px/1 var(--head); padding: 6px 14px; background: none; border: 0; color: var(--os-ink); cursor: pointer; white-space: nowrap; }
+  .menulist button:hover, .menulist button:focus-visible { background: var(--os-ink); color: var(--os-paper); outline: none; }
+  .menulist button[aria-checked="true"]::after { content: "✓"; margin-left: auto; }
+  .menulist button canvas { width: 16px; height: 16px; image-rendering: pixelated; }
+  .menulist hr { border: 0; border-top: 1px dotted var(--os-ink); margin: 3px 0; }
+
+  /* Desktop */
+  .desktop { min-height: calc(100vh - var(--mb-h) - 60px); }
+  .icons { display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-end; gap: 14px; max-height: calc(100vh - var(--mb-h) - 60px); padding: 8px 0; }
+  @media (max-width: 760px) { .icons { flex-direction: row; align-content: flex-start; max-height: none; justify-content: flex-start; } }
+  .icon { width: 104px; display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 4px; cursor: pointer; color: var(--os-ink); }
+  .icon canvas { width: 64px; height: 64px; image-rendering: pixelated; }
+  .icon span { font: 13px/1.2 var(--body); background: var(--os-paper); padding: 1px 5px; text-align: center; max-width: 100%; overflow-wrap: anywhere; }
+  .icon:focus-visible span, .icon.sel span { background: var(--os-ink); color: var(--os-paper); }
+  .icon:focus-visible { outline: none; }
+  .icon.sel canvas, .icon:active canvas { filter: invert(1) hue-rotate(180deg); }
+  .icon.fresh canvas { animation: arrive .7s steps(6) both; }
+  .icon.disk.fresh { animation: pulse 1.1s ease-in-out 3; }
+  @keyframes arrive { from { transform: translateY(-18px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* Windows: the decorative close square becomes a real close box */
+  .bar .closebox { position: absolute; left: 6px; top: 3px; width: 15px; height: 15px; border: 2px solid var(--ink); background: var(--paper); box-shadow: 0 0 0 2px var(--paper); padding: 0; cursor: pointer; z-index: 1; }
+  .bar .closebox:hover, .bar .closebox:focus-visible { background: var(--ink); outline: none; }
+  .bar:has(.closebox)::before { display: none; }
+  #apps .bar h2 { max-width: calc(100% - 200px); overflow: hidden; text-overflow: ellipsis; }
+
+  /* Installer */
+  .installer { position: fixed; z-index: 45; left: 50%; top: calc(var(--mb-h) + 70px); transform: translateX(-50%); width: min(92vw, 430px); margin: 0; }
+  .installer .body { padding: 12px 14px 14px; font-size: 14px; }
+  .instrow { display: flex; gap: 12px; align-items: center; }
+  .instrow canvas { width: 64px; height: 64px; image-rendering: pixelated; flex: none; }
+  .instrow p { margin: 0; }
+  .instprog { margin-top: 10px; }
+  .instprog .track { height: 12px; border: 2px solid var(--ink); background: repeating-conic-gradient(var(--ink) 0 25%, var(--paper) 0 50%) 0 0 / 4px 4px; }
+  .instprog .track b { display: block; height: 100%; width: 0; background: var(--ink); }
+  .instprog p { margin: 4px 0 0; min-height: 1.3em; }
+  .installer .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+
+  /* About */
+  .aboutrow { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+  .aboutrow canvas { width: 32px; height: 32px; image-rendering: pixelated; }
+  .memlist { list-style: none; padding: 0; margin: 4px 0; }
+  .memlist li { display: grid; grid-template-columns: 1fr 120px; gap: 8px; align-items: center; font-size: 13px; padding: 2px 0; }
+  .memlist i { display: block; height: 8px; border: 2px solid var(--ink); }
+  .memlist i b { display: block; height: 100%; background: var(--ink); }
+
+  /* Boot */
+  .boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; gap: 18px; align-items: center; justify-content: center; background: var(--os-desk); }
+  .boot canvas { width: 96px; height: 96px; image-rendering: pixelated; }
+  .bootbar { width: 140px; height: 10px; border: 2px solid var(--os-ink); background: var(--os-paper); }
+  .bootbar b { display: block; height: 100%; width: 0; background: var(--os-ink); transition: width .25s steps(4); }
+  .boot.gone { display: none; }
+
+  /* The zoom: outlines from icon to window */
+  #zoom { position: fixed; inset: 0; pointer-events: none; z-index: 70; }
+  #zoom i { position: absolute; border: 1px dotted var(--os-ink); }
+  @media (prefers-reduced-motion: reduce) { .icon.fresh canvas, .icon.disk.fresh, .mb.shopbtn.new { animation: none; } .bootbar b { transition: none; } }
+  @media (max-width: 560px) { .mb { padding: 0 6px; font-size: 13px; } .clock { display: none; } }
+
+  dialog.win { margin: auto; }
+  @media (max-width: 560px) { #apps .bar .bar-r { display: none; } #apps .bar h2 { max-width: calc(100% - 50px); } }

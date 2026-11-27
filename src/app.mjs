@@ -1,165 +1,318 @@
-// The app: loads and saves the world, owns audio and music playback, runs the frame loop, and drives
-// travel along the coast road. Each town's page draws itself and runs its own column; towns not on
-// screen keep working through world.tick (their automation only).
+// The shell: a small fictional computer. It boots, shows a desktop of installed games, opens them in
+// windows, switches between them, turns up disks for new games and installs them, and keeps every
+// installed game ticking in the background. It owns saving, audio, music playback and the frame loop;
+// each game's page draws itself and runs its own catalogue.
+//
+// The computer has no name on purpose (see src/apps.mjs): nothing here shows one.
 import { createAudio, settings } from '../vendor/kit/audio.mjs';
 import { createMusic } from '../vendor/kit/music.mjs';
-import * as World from './world.mjs';
-import { money, clock } from './core/fmt.mjs';
+import * as Computer from './computer.mjs';
+import { APPS } from './apps.mjs';
+import { clock } from './core/fmt.mjs';
 import { hideTip, reduced } from './core/ui.mjs';
+import * as Icons from './os/icons.mjs';
 import { createLowmarsh } from './towns/lowmarsh/page.mjs';
-import { createSoundtrack as lowmarshSong } from './towns/lowmarsh/music.mjs';
+import { createSoundtrack as wiltSong } from './towns/lowmarsh/music.mjs';
 import { createTanglewake } from './towns/tanglewake/page.mjs';
-import { createSoundtrack as tanglewakeSong } from './towns/tanglewake/music.mjs';
+import { createSoundtrack as fishingSong } from './towns/tanglewake/music.mjs';
 
 const $ = id => document.getElementById(id);
 const DEBUG = new URLSearchParams(location.search).has('debug') || location.hash === '#debug';
-// Playtest link: #jump-to-tanglewake finishes Tumble Hill and opens the coast road with $50,000.
-const JUMP = location.hash === '#jump-to-tanglewake';
+// Playtest link: finishes Wilt Your Way to Wealth, installs the fishing game and opens it.
+const JUMP = location.hash === '#skip-to-second-game' || location.hash === '#jump-to-tanglewake';
 const KEY = 'wywtw:save', UI_KEY = 'wywtw:ui', OLD_KEY = 'di:15:save';
+const MAKERS = { wilt: createLowmarsh, tanglewake: createTanglewake };
+const SONGS = { wilt: wiltSong, tanglewake: fishingSong };
+const title = id => APPS[id].title;
 
-// ---------- The world ----------
-let raw = null;
+// ---------- The computer's state ----------
+let raw = null, imported = false;
 try { raw = localStorage.getItem(KEY); } catch (e) {}
-let imported = false;
-if (!raw) { try { raw = localStorage.getItem(OLD_KEY); imported = !!raw; } catch (e) {} }   // an Incremendle save on this site
-let W;
-try { W = World.loadWorld(raw); } catch (e) { console.warn('save', e); W = World.loadWorld(null); }
+if (!raw) { try { raw = localStorage.getItem(OLD_KEY); imported = !!raw; } catch (e) {} }   // the original game, on the same site
+const C = Computer.loadComputer(raw);
 let ui = {};
 try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) {}
+ui.pop ||= {}; ui.popSeen ||= {}; ui.announced ||= {};
 const saveUi = () => { try { localStorage.setItem(UI_KEY, JSON.stringify(ui)); } catch (e) {} };
 ui.save = saveUi;
 let saving = true;
-const save = () => { if (!saving) return; try { localStorage.setItem(KEY, World.saveWorld(W)); } catch (e) {} };
+const save = () => { if (!saving) return; try { localStorage.setItem(KEY, Computer.saveComputer(C)); } catch (e) {} };
 
-// ---------- Audio ----------
+// ---------- Sound: shared by every game; the music follows the open window ----------
 const A = createAudio({ sfxTrim: 1, musicTrim: 8 });
 const songs = {};
-let music = null;
-const app = {
-  W, A, ui, base: './',
-  save, saveUi,
-  musicUpdate: () => music?.update(),
-  finished: (town, lines) => { (W.finished ||= {})[town] = { at: Date.now(), lines }; save(); },
-  openRoad: () => { World.openRoad(W); ensurePage('tanglewake'); save(); renderRoad(); flashTown('tanglewake'); },
-  renderRoad: () => renderRoad(),
-  shopState: (town, st) => shopState(town, st),
-};
+let music = null, musicError = null;
 function song() {
-  const p = page();
-  if (!songs[p.id]) songs[p.id] = (p.id === 'lowmarsh' ? lowmarshSong : tanglewakeSong)(music.strudel);
-  return songs[p.id](p.musicKey());
+  const id = C.focus;
+  if (!id || !pages[id]) return ['desktop', music.strudel.silence, 0.5];   // the desktop is quiet
+  songs[id] ||= SONGS[id](music.strudel);
+  return songs[id](pages[id].musicKey());
 }
-let musicError = null;
 createMusic(A, { song }).then(m => { music = m; m.update(); }).catch(e => { musicError = e; console.warn('music', e); });
+const os = {
+  click() { A.tone({ type: 'triangle', freq: 1320, dur: 0.02, vol: 0.05 }); },
+  open() { [660, 880].forEach((f, i) => A.tone({ type: 'triangle', freq: f, dur: 0.05, vol: 0.06, at: A.now + i * 0.04 })); },
+  close() { [880, 660].forEach((f, i) => A.tone({ type: 'triangle', freq: f, dur: 0.05, vol: 0.05, at: A.now + i * 0.04 })); },
+  disk() { A.noiseHit('kick', { vol: 0.12 }); [523, 659, 784, 1047].forEach((f, i) => A.tone({ type: 'bell', freq: f, dur: 0.2, vol: 0.09, at: A.now + 0.15 + i * 0.1 })); },
+  whirr() { A.noiseHit('whoosh', { vol: 0.05, dur: 0.4 }); },
+  done() { [784, 988, 1175, 1568].forEach((f, i) => A.tone({ type: 'bell', freq: f, dur: 0.25, vol: 0.1, at: A.now + i * 0.09 })); },
+};
 
-// ---------- Pages ----------
+// ---------- Games: one page per installed game, created on first open ----------
 const pages = {};
-const makers = { lowmarsh: createLowmarsh, tanglewake: createTanglewake };
-function ensurePage(id) {
-  if (!pages[id] && W.towns[id]) { pages[id] = makers[id](app); pages[id].ready = pages[id].init(); }
+function page(id) {
+  if (!pages[id] && C.installed.includes(id)) {
+    const app = {
+      state: C.apps[id], A, ui, base: './', save, saveUi,
+      musicUpdate: () => music?.update(),
+      finished: (gid, lines) => { (C.endings ||= {})[gid] = { at: Date.now(), lines }; const o = Computer.tick(C, 0, C.focus); for (const u of o.unlocked) diskArrived(u); renderAll(); save(); },
+      shopState: (gid, st) => shopState(gid, st),
+      refresh: () => renderAll(),
+    };
+    pages[id] = MAKERS[id](app);
+    pages[id].ready = pages[id].init();
+  }
   return pages[id];
 }
-const page = () => pages[W.at] || ensurePage(W.at);
 
-// ---------- The coast road ----------
-const roadEl = $('road');
-let roadSig = '';
-const newTowns = new Set();
-function renderRoad() {
-  const towns = World.ROAD.filter(id => W.open.includes(id) || World.COMING[id] && W.open.length > 1 || id === 'lowmarsh');
-  const sig = towns.join('|') + W.at + (W.towns.tanglewake?.ended ? 'e' : '');
-  if (sig !== roadSig) {
-    roadSig = sig; roadEl.innerHTML = '';
-    towns.forEach((id, i) => {
-      if (i) { const s = document.createElement('span'); s.className = 'sep'; s.textContent = '→'; s.setAttribute('aria-hidden', 'true'); roadEl.append(s); }
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'town'; b.dataset.id = id;
-      const open = W.open.includes(id);
-      b.textContent = open ? World.TOWNS[id].name : World.COMING[id];
-      if (!open) {
-        b.classList.add('locked'); b.setAttribute('aria-disabled', 'true');
-        b.title = id === 'tinspar' && W.towns.tanglewake?.ended ? 'Tinspar: the road is closed for repairs. (Coming in a later build.)' : `${World.COMING[id]}: further down the coast. Not yet.`;
-      } else if (id === W.at) b.setAttribute('aria-current', 'page');
-      b.addEventListener('click', () => { if (open) travel(id); else page().say(b.title); });
-      roadEl.append(b);
-    });
-  }
-  for (const b of roadEl.querySelectorAll('.town')) {
-    const id = b.dataset.id, p = pages[id];
-    b.classList.toggle('new', newTowns.has(id) && id !== W.at);
-    let badge = b.querySelector('.badge');
-    const n = p && id !== W.at ? p.affordable() : 0;
-    if (n && !badge) { badge = document.createElement('i'); badge.className = 'badge'; b.append(badge); }
-    if (badge) { if (n) badge.textContent = n; else badge.remove(); }
-  }
-  $('wallet').textContent = money(W.cash);
-}
-function flashTown(id) { newTowns.add(id); renderRoad(); }
-
-async function travel(id) {
-  if (!World.travel(W, id)) return;
+// ---------- Windows ----------
+async function launch(id, from = null) {
+  if (!Computer.isInstalled(C, id)) return;
+  closeMenus();
   hideTip(true);
-  newTowns.delete(id);
-  const p = ensurePage(id); await p.ready;
-  document.body.dataset.town = id;
+  const was = C.focus;
+  Computer.launch(C, id);
+  const p = page(id); await p.ready;
+  if (was !== id) { os.open(); zoom(from, $('apps')); }
+  document.body.dataset.app = id;
   p.show();
   syncPops();
   music?.update();
-  save(); renderRoad();
+  renderAll(); save();
   if (!reduced) scrollTo({ top: 0 });
 }
+function closeApp() {
+  if (!C.focus) return;
+  closeMenus(); hideTip(true);
+  const icon = document.querySelector(`.icon[data-id="${C.focus}"]`);
+  Computer.closeApp(C);
+  document.body.dataset.app = 'desktop';
+  os.close();
+  syncPops(); music?.update(); renderAll(); save();
+  if (icon) zoom($('apps'), icon, true);
+}
+for (const b of document.querySelectorAll('[data-close-app]')) b.addEventListener('click', closeApp);
 
-// ---------- The catalogues: pop-open windows from the menu bar ----------
-// Each town's catalogue opens from its menu-bar button (which counts what's affordable and pulses when
-// something new turns up). It stays open while you play, until you close it; that choice is saved.
-const POP = { lowmarsh: { btn: 'shopBtn', pop: 'cwin' }, tanglewake: { btn: 'tw-shopBtn', pop: 'tw-cwin' } };
+// Classic zoom: a few dotted rectangles stepping from one box to another.
+function zoom(fromEl, toEl, shrink = false) {
+  if (reduced || !fromEl || !toEl) return;
+  const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+  if (!a.width || !b.width) return;
+  const layer = $('zoom'); layer.innerHTML = '';
+  const n = 6;
+  for (let i = 1; i <= n; i++) {
+    const u = i / n, r = document.createElement('i');
+    Object.assign(r.style, { left: `${a.left + (b.left - a.left) * u}px`, top: `${a.top + (b.top - a.top) * u}px`,
+      width: `${a.width + (b.width - a.width) * u}px`, height: `${Math.min(innerHeight, a.height + (Math.min(b.height, innerHeight) - a.height) * u)}px`, opacity: 0 });
+    layer.append(r);
+    setTimeout(() => { r.style.opacity = 1; setTimeout(() => r.remove(), 90); }, i * 28);
+  }
+}
+
+// ---------- The desktop ----------
+const iconsEl = $('icons');
+let iconSig = '', selected = null;
+const fresh = new Set();
+function renderDesktop() {
+  const list = [...C.installed.map(id => ({ id, kind: 'app' })), ...C.available.map(id => ({ id, kind: 'disk' }))];
+  const sig = list.map(x => x.kind + x.id).join('|');
+  if (sig === iconSig) return;
+  iconSig = sig; iconsEl.innerHTML = '';
+  for (const it of list) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'icon' + (it.kind === 'disk' ? ' disk' : '') + (fresh.has(it.kind + it.id) ? ' fresh' : '');
+    b.dataset.id = it.id; b.setAttribute('role', 'listitem');
+    const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+    Icons.paint(c, it.kind === 'disk' ? Icons.disk() : Icons.APP_ICONS[it.id]());
+    const label = document.createElement('span');
+    label.textContent = it.kind === 'disk' ? `${title(it.id)} Disk` : title(it.id);
+    b.append(c, label);
+    b.setAttribute('aria-label', it.kind === 'disk' ? `${title(it.id)} disk: open the installer` : `Open ${title(it.id)}`);
+    let lastTap = 0;
+    const open = () => { selected = null; it.kind === 'disk' ? openInstaller(it.id, b) : launch(it.id, b); };
+    // Touch: one tap opens. Mouse: click selects, a second click opens (double-click, or a slow one).
+    b.addEventListener('pointerup', e => {
+      if (e.pointerType !== 'mouse') { open(); return; }
+      if (selected === b && performance.now() - lastTap < 1500) { open(); return; }
+      for (const o of iconsEl.querySelectorAll('.sel')) o.classList.remove('sel');
+      selected = b; b.classList.add('sel'); lastTap = performance.now(); os.click();
+    });
+    b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+    iconsEl.append(b);
+  }
+  fresh.clear();
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.icon')) { selected = null; for (const o of iconsEl.querySelectorAll('.sel')) o.classList.remove('sel'); } });
+
+// ---------- A disk turns up: the notice, and the installer ----------
+let pendingDisk = null;
+function diskArrived(id) {
+  fresh.add('disk' + id); iconSig = '';
+  if (ui.announced[id]) return;
+  pendingDisk = { id, at: performance.now() };
+}
+// Wait for a quiet moment to say so: not over a game's ending text.
+function maybeAnnounce() {
+  if (!pendingDisk) return;
+  const S = C.focus && C.apps[C.focus];
+  const quiet = !C.focus || (S && (!S.ended || S.post)) || performance.now() - pendingDisk.at > 25000;
+  if (!quiet || document.querySelector('dialog[open]')) return;
+  const id = pendingDisk.id; pendingDisk = null; ui.announced[id] = 1; saveUi();
+  os.disk();
+  notice('Something has turned up on the desktop.', [
+    { label: 'Later', go: () => {} },
+    { label: 'Show Me', def: true, go: () => { if (C.focus) closeApp(); setTimeout(() => document.querySelector(`.icon.disk[data-id="${id}"]`)?.focus(), 250); } },
+  ], Icons.disk());
+}
+function notice(text, buttons, icon = Icons.glyph()) {
+  const d = $('noticeDlg');
+  $('noticeText').textContent = text;
+  Icons.paint($('noticeIcon'), icon);
+  const row = $('noticeBtns'); row.innerHTML = '';
+  for (const b of buttons) {
+    const el = document.createElement('button'); el.type = 'button'; el.className = 'mac' + (b.def ? ' def' : ''); el.textContent = b.label;
+    el.addEventListener('click', () => { d.close(); b.go(); });
+    row.append(el);
+  }
+  d.showModal();
+  row.querySelector('.def')?.focus();
+}
+
+const FILES = { tanglewake: ['tides.dat', 'harbour wall', 'nine kinds of salvage', 'a heron', 'waders (2)', 'a pink lanyard', 'cormorants', 'the auction', 'kelp', 'a shanty in D'] };
+let installing = null;
+function openInstaller(id, from) {
+  closeMenus();
+  const w = $('installer');
+  $('instTitle').textContent = `${title(id)} Installer`;
+  Icons.paint($('instIcon'), Icons.disk());
+  $('instText').textContent = `This disk holds ${title(id)}, version ${APPS[id].version}. It will be installed on this computer.`;
+  $('instProg').hidden = true; $('instFill').style.width = '0';
+  const go = $('instGo'); go.textContent = 'Install'; go.hidden = false; go.disabled = false;
+  go.onclick = () => runInstall(id);
+  w.hidden = false; os.open(); zoom(from, w);
+  go.focus();
+}
+function runInstall(id) {
+  if (installing) return;
+  installing = id;
+  const go = $('instGo'); go.disabled = true;
+  $('instProg').hidden = false;
+  const files = FILES[id] || ['files'];
+  const total = reduced ? 600 : 3200, t0 = performance.now();
+  os.whirr();
+  const stepFn = () => {
+    const u = Math.min(1, (performance.now() - t0) / total);
+    $('instFill').style.width = `${Math.round(u * 20) * 5}%`;
+    $('instFile').textContent = u < 1 ? `Copying ${files[Math.min(files.length - 1, Math.floor(u * files.length))]}…` : 'Installed.';
+    if (u < 1) { if (Math.random() < 0.08) os.whirr(); requestAnimationFrame(stepFn); return; }
+    Computer.install(C, id); save();
+    installing = null; os.done();
+    fresh.add('app' + id); iconSig = '';
+    renderAll();
+    $('instText').textContent = `${title(id)} is installed. Its icon is on the desktop.`;
+    go.textContent = 'Open'; go.disabled = false;
+    go.onclick = () => { $('installer').hidden = true; launch(id, document.querySelector(`.icon[data-id="${id}"]`)); };
+    go.focus();
+  };
+  requestAnimationFrame(stepFn);
+}
+$('instClose').addEventListener('click', () => { if (!installing) { $('installer').hidden = true; os.close(); } });
+
+// ---------- Menu bar: the system menu, the app switcher, the clock ----------
+const menus = [['sysBtn', 'sysMenu'], ['switchBtn', 'switchMenu']];
+function closeMenus() { for (const [b, m] of menus) { $(m).hidden = true; $(b).setAttribute('aria-expanded', 'false'); } }
+for (const [b, m] of menus) {
+  $(b).addEventListener('click', e => {
+    e.stopPropagation();
+    const open = $(m).hidden; closeMenus();
+    if (open) { if (m === 'switchMenu') renderSwitcher(); $(m).hidden = false; $(b).setAttribute('aria-expanded', 'true'); $(m).querySelector('button')?.focus(); os.click(); }
+  });
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.mbmenu')) closeMenus(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('sysMenu').hidden || !$('switchMenu').hidden) { closeMenus(); return; }
+  if (!$('installer').hidden && !installing) { $('installer').hidden = true; return; }
+  if (C.focus && ui.pop[C.focus] && !document.querySelector('dialog[open]')) { setPop(C.focus, false); $(POP[C.focus].btn).focus(); }
+});
+function renderSwitcher() {
+  const m = $('switchMenu'); m.innerHTML = '';
+  const item = (label, icon, current, go) => {
+    const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', String(current));
+    if (icon) { const c = document.createElement('canvas'); c.width = 16; c.height = 16; Icons.paint(c, icon); b.append(c); }
+    b.append(label); b.addEventListener('click', () => { closeMenus(); go(); }); m.append(b);
+  };
+  item('Desktop', Icons.glyph(), !C.focus, closeApp);
+  const hr = document.createElement('hr'); m.append(hr);
+  for (const id of C.installed) item(title(id), Icons.APP_ICONS[id](), C.focus === id, () => launch(id));
+}
+$('deskBtn').addEventListener('click', () => { closeMenus(); closeApp(); });
+function renderMenubar() {
+  $('appName').textContent = C.focus ? title(C.focus) : 'Desktop';
+  Icons.paint($('switchIcon'), C.focus ? Icons.APP_ICONS[C.focus]() : Icons.glyph());
+  for (const el of document.querySelectorAll('[data-app-title]')) el.textContent = title(el.dataset.appTitle);
+}
+function tickClock() { const d = new Date(); $('clock').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }
+tickClock(); setInterval(tickClock, 15000);
+Icons.paint($('glyph'), Icons.glyph());
+
+// ---------- Each game's catalogue: a window that pops open from the menu bar ----------
+const POP = { wilt: { btn: 'shopBtn', pop: 'cwin' }, tanglewake: { btn: 'tw-shopBtn', pop: 'tw-cwin' } };
 const shopAvail = {};
-ui.pop ||= {}; ui.popSeen ||= {};
-function shopState(town, { open, fresh = false }) {
-  const was = shopAvail[town]; shopAvail[town] = open;
-  const btn = $(POP[town].btn);
+function shopState(id, { open, fresh: isNew = false }) {
+  const was = shopAvail[id]; shopAvail[id] = open;
+  const btn = $(POP[id].btn);
   btn.hidden = !open;
-  btn.classList.toggle('new', !!fresh && !ui.pop[town]);
-  // The first time a town's catalogue has something in it, open it once (on wide screens), so nobody misses it.
-  if (open && !was && !ui.popSeen[town]) { ui.popSeen[town] = 1; if (innerWidth > 760) ui.pop[town] = true; saveUi(); }
+  btn.classList.toggle('new', !!isNew && !ui.pop[id]);
+  // The first time a game's catalogue has something in it, open it once (on wide screens).
+  if (open && !was && !ui.popSeen[id]) { ui.popSeen[id] = 1; if (innerWidth > 760) ui.pop[id] = true; saveUi(); }
   if (open !== was) syncPops();
 }
-function setPop(town, on) { ui.pop[town] = on; saveUi(); if (!on) hideTip(true); syncPops(); }
+function setPop(id, on) { ui.pop[id] = on; saveUi(); if (!on) hideTip(true); syncPops(); }
 function syncPops() {
-  for (const [town, { btn, pop }] of Object.entries(POP)) {
-    const show = town === W.at && shopAvail[town] && ui.pop[town];
+  for (const [id, { btn, pop }] of Object.entries(POP)) {
+    const show = id === C.focus && shopAvail[id] && ui.pop[id];
     $(pop).hidden = !show; $(btn).setAttribute('aria-expanded', String(!!show));
   }
   placePops();
 }
-// Size the scene so the whole play window fits the screen, and dock an open catalogue in the space
-// beside it (on phones it's a sheet over the bottom of the screen instead).
+// Size the scene so the whole game window fits the screen, and dock an open catalogue beside it.
 let chromeWas = 0;
 function placePops() {
+  if (!C.focus) { document.body.classList.remove('pop-open'); return; }
   const root = document.documentElement.style;
-  const stage = $(W.at === 'tanglewake' ? 'tw-stage' : 'stage'), win = stage.closest('.win');
-  const header = document.querySelector('header');
-  const chrome = Math.round(header.offsetHeight + 12 + 14 + (win.offsetHeight - stage.offsetHeight) + 10);
+  const stage = $(C.focus === 'tanglewake' ? 'tw-stage' : 'stage'), win = stage.closest('.win');
+  const chrome = Math.round($('menubar').offsetHeight + 12 + (win.offsetHeight - stage.offsetHeight) + 30);
   if (Math.abs(chrome - chromeWas) > 2) { chromeWas = chrome; root.setProperty('--chrome', `${chrome}px`); }
-  const open = !$(POP[W.at]?.pop || 'cwin').hidden;
+  const open = !$(POP[C.focus].pop).hidden;
   document.body.classList.toggle('pop-open', open);
   const r = stage.getBoundingClientRect(), w = win.getBoundingClientRect();
-  const top = Math.max(8, r.top);
+  const top = Math.max($('menubar').offsetHeight + 6, r.top);
   root.setProperty('--pop-top', `${Math.round(top)}px`);
   root.setProperty('--pop-right', `${Math.round(innerWidth - w.right + 6)}px`);
   root.setProperty('--pop-h', `${Math.round(Math.max(220, r.bottom - top))}px`);
 }
 addEventListener('scroll', placePops, { passive: true });
 addEventListener('resize', placePops);
-for (const [town, { btn, pop }] of Object.entries(POP)) {
-  $(btn).addEventListener('click', () => setPop(town, !ui.pop[town]));
-  $(pop).querySelector('[data-pop-close]').addEventListener('click', () => { setPop(town, false); $(btn).focus(); });
+for (const [id, { btn, pop }] of Object.entries(POP)) {
+  $(btn).addEventListener('click', () => setPop(id, !ui.pop[id]));
+  $(pop).querySelector('[data-pop-close]').addEventListener('click', () => { setPop(id, false); $(btn).focus(); });
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.pop[W.at] && !document.querySelector('dialog[open]')) { setPop(W.at, false); $(POP[W.at].btn).focus(); } });
 
-// ---------- Menus: sound, save, about ----------
+// ---------- Dialogs: sound, save disk, about ----------
 function dlg(btn, d, onOpen) {
-  $(btn).addEventListener('click', () => { onOpen?.(); d.showModal(); });
-  d.querySelector('[data-close]').addEventListener('click', () => d.close());
+  $(btn).addEventListener('click', () => { closeMenus(); onOpen?.(); d.showModal(); });
+  d.querySelector('[data-close]')?.addEventListener('click', () => d.close());
   d.addEventListener('click', e => { if (e.target === d) d.close(); });
 }
 const setAudio = patch => {
@@ -171,89 +324,109 @@ function syncSound() {
   const s = settings();
   $('sfxVol').value = Math.round(s.sfx * 100); $('musicVol').value = Math.round(s.music * 100); $('muteAll').checked = s.muted;
   $('sfxV').textContent = Math.round(s.sfx * 100) + '%'; $('musicV').textContent = Math.round(s.music * 100) + '%';
-  $('soundBtn').textContent = s.muted ? '♪ Off' : '♪ Sound';
-  // Say what the music is doing, so a silent failure isn't a mystery.
   const err = musicError || music?.error;
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
   $('musicStatus').textContent = err ? `Music couldn’t start here: ${err.message || err}`
-    : !music ? 'Music is loading…' : !A.unlocked ? 'Music starts when you tap the game.'
-    : music.playing ? `Music: playing.${/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? ' On iPhone or iPad, if you hear nothing, check the ring/silent switch and the volume.' : ''}`
+    : !music ? 'Music is loading…' : !A.unlocked ? 'Music starts when you tap the screen.'
+    : !C.focus ? 'The desktop is quiet. Each game plays its own music.'
+    : music.playing ? `Music: playing.${ios ? ' On iPhone or iPad, if you hear nothing, check the ring/silent switch and the volume.' : ''}`
     : s.muted || !s.music ? 'Music is off.' : 'Music: starting…';
 }
 $('sfxVol').addEventListener('input', e => setAudio({ sfx: e.target.value / 100 }));
 $('musicVol').addEventListener('input', e => setAudio({ music: e.target.value / 100 }));
 $('muteAll').addEventListener('change', e => setAudio({ muted: e.target.checked }));
-syncSound();
 dlg('soundBtn', $('soundDlg'), syncSound);
 const encode = s => btoa(unescape(encodeURIComponent(s)));
 const decode = s => decodeURIComponent(escape(atob(s.trim())));
-dlg('saveBtn', $('saveDlg'), () => { save(); $('saveCode').value = encode(World.saveWorld(W)); $('saveMsg').textContent = ''; });
+dlg('saveBtn', $('saveDlg'), () => { save(); $('saveCode').value = encode(Computer.saveComputer(C)); $('saveMsg').textContent = ''; $('resetBtn').textContent = 'Start over…'; });
 $('copyCode').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('saveCode').value); $('saveMsg').textContent = 'Copied.'; } catch (e) { $('saveCode').select(); $('saveMsg').textContent = 'Select the code and copy it.'; } });
 $('loadBtn').addEventListener('click', () => {
   const code = $('loadCode').value.trim(); if (!code) return;
   let text;
-  try { text = code.startsWith('{') ? code : decode(code); World.loadWorld(text); } catch (e) { $('saveMsg').textContent = 'That code didn’t load. Check it was copied whole.'; return; }
+  try { text = code.startsWith('{') ? code : decode(code); JSON.parse(text); } catch (e) { $('saveMsg').textContent = 'That code didn’t load. Check it was copied whole.'; return; }
   saving = false;
-  try { localStorage.setItem(KEY, text.startsWith('{') && JSON.parse(text).towns ? text : World.saveWorld(World.loadWorld(text))); } catch (e) {}
+  try { localStorage.setItem(KEY, Computer.saveComputer(Computer.loadComputer(text))); } catch (e) {}
   location.reload();
 });
-// Two clicks to start over (no browser confirm: some hosts block it).
-let resetArmed = 0;
+let resetArmed = 0;   // two clicks to start over (some hosts block the browser's confirm)
 $('resetBtn').addEventListener('click', () => {
-  if (Date.now() - resetArmed > 4000) { resetArmed = Date.now(); $('resetBtn').textContent = 'Really start over?'; $('saveMsg').textContent = 'Every town and all your money will be gone. Click again to start over.'; return; }
+  if (Date.now() - resetArmed > 4000) { resetArmed = Date.now(); $('resetBtn').textContent = 'Really start over?'; $('saveMsg').textContent = 'Every game, and everything in it, will be gone. Click again to start over.'; return; }
   saving = false; try { localStorage.removeItem(KEY); localStorage.removeItem(UI_KEY); } catch (e) {}
   location.reload();
 });
-dlg('aboutBtn', $('aboutDlg'));
+dlg('aboutBtn', $('aboutDlg'), () => {
+  Icons.paint($('aboutIcon'), Icons.computer());
+  $('memList').replaceChildren(...C.installed.map(id => {
+    const li = document.createElement('li'), k = Math.min(1, 0.25 + Math.log10(1 + (C.apps[id].earned || 0)) / 12);
+    li.innerHTML = '<span></span><i><b></b></i>';
+    li.querySelector('span').textContent = `${title(id)} ${APPS[id].version}${C.completed[id] ? ' ✓' : ''}`;
+    li.querySelector('b').style.width = `${Math.round(k * 100)}%`;
+    return li;
+  }));
+});
+
+// ---------- Rendering the computer ----------
+function renderAll() { renderDesktop(); renderMenubar(); }
 
 // ---------- The frame loop ----------
-let last = performance.now(), saveT = 0, roadT = 0;
+let last = performance.now(), saveT = 0, slowT = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
-  const p = page();
-  p.tick(dt);
-  World.tick(W, dt, W.at);
-  p.draw(now / 1000, dt);
+  const p = C.focus && pages[C.focus];
+  if (p) p.tick(dt);
+  const o = Computer.tick(C, dt, C.focus);
+  for (const id of o.unlocked) diskArrived(id);
+  if (o.unlocked.length) renderAll();
+  if (p) p.draw(now / 1000, dt);
   saveT += dt; if (saveT > 4) { saveT = 0; save(); }
-  roadT += dt; if (roadT > 0.5) { roadT = 0; renderRoad(); placePops(); }
+  slowT += dt; if (slowT > 0.5) { slowT = 0; placePops(); maybeAnnounce(); }
   requestAnimationFrame(frame);
 }
-// A hidden tab gets no frames: catch the world up when it comes back (as time away).
+// A hidden tab gets no frames: catch every game up when it comes back (as time away).
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); save(); return; }
-  if (hiddenAt) { const secs = (Date.now() - hiddenAt) / 1000; hiddenAt = 0; if (secs > 60) welcomeBack(World.away(W, secs), secs); }
+  if (hiddenAt) { const secs = (Date.now() - hiddenAt) / 1000; hiddenAt = 0; if (secs > 60) welcomeBack(Computer.away(C, secs), secs); }
 });
 addEventListener('pagehide', save);
 
-function welcomeBack(got, secs) {
-  const notes = Object.keys(got).map(id => pages[id]?.awayNote(got[id]) || null).filter(Boolean);
+async function welcomeBack(got, secs) {
+  const notes = [];
+  for (const id of Object.keys(got)) { const p = page(id); await p.ready; const n = p.awayNote(got[id]); if (n) notes.push(n); }
   if (!notes.length) return;
-  page().showAlert('While you were away', `${clock(Math.min(secs, 2 * 3600))} away. ${notes.join(' ')}`,
-    W.at === 'lowmarsh' ? 'The secret to wealth is to sleep while you earn. / I nap and they pay me. It’s easy to learn.' : 'Tanglewake. Unattended. Profitable.');
+  const text = `${clock(Math.min(secs, 2 * 3600))} away. ${notes.join(' ')}`;
+  if (C.focus) pages[C.focus].showAlert('While you were away', text, C.focus === 'wilt' ? 'The secret to wealth is to sleep while you earn. / I nap and they pay me. It’s easy to learn.' : 'Unattended. Profitable.');
+  else notice(text, [{ label: 'OK', def: true, go: () => {} }]);
 }
 
-// ---------- Start ----------
+// ---------- Boot ----------
+async function boot() {
+  const bootEl = $('boot');
+  Icons.paint($('bootIcon'), Icons.computer());
+  const steps = reduced ? 1 : 5;
+  for (let i = 1; i <= steps; i++) { $('bootFill').style.width = `${i / steps * 100}%`; await new Promise(r => setTimeout(r, reduced ? 50 : 180)); }
+  bootEl.classList.add('gone');
+}
 async function start() {
-  document.body.dataset.town = W.at;
-  for (const id of W.open) ensurePage(id);
+  const booting = boot();
+  for (const id of C.installed) page(id);
   await Promise.all(Object.values(pages).map(p => p.ready));
-  if (imported) page().say('Welcome back to Tumble Hill: your Incremendle hill came with you.');
-  if (JUMP && !W.open.includes('tanglewake')) {
-    const L = W.towns.lowmarsh; L.ended = true; L.post = true; L.tier = 4; L.earned = Math.max(L.earned, 1e6); L.wormN = Math.max(L.wormN, 20);
-    app.openRoad(); W.cash += 50000; await pages.tanglewake.ready; await travel('tanglewake');
+  if (JUMP && !Computer.isInstalled(C, 'tanglewake')) {
+    const S = C.apps.wilt; S.ended = true; S.post = true; S.tier = 4; S.earned = Math.max(S.earned, 1e6); S.wormN = Math.max(S.wormN, 20);
+    Computer.tick(C, 0, null); ui.announced.tanglewake = 1; Computer.install(C, 'tanglewake'); C.focus = 'tanglewake';
+    page('tanglewake'); await pages.tanglewake.ready;
   }
-  // Time away, all towns at once
-  if (W.lastSeen) {
-    const secs = (Date.now() - W.lastSeen) / 1000;
-    if (secs > 60) welcomeBack(World.away(W, secs), secs);
-  }
-  page().show();
-  syncPops();
-  renderRoad(); save();
-  if (DEBUG) window.__game = { W, A, World, pages, travel, save, music: () => music,
-    sfx: () => page().debug.sfx, long: () => page().debug.long,
-    // Debug shortcuts for playtesting: jump to the coast road with some money.
-    skip: () => { const L = W.towns.lowmarsh; L.ended = true; L.tier = 4; L.earned = Math.max(L.earned, 1e6); app.openRoad(); W.cash += 50000; save(); } };
+  for (const id of C.available) diskArrived(id);
+  // Time away, every game at once
+  const secs = (Date.now() - (C.lastSeen || Date.now())) / 1000;
+  await booting;
+  renderAll();
+  if (C.focus) await launch(C.focus); else { document.body.dataset.app = 'desktop'; music?.update(); }
+  if (imported) pages.wilt?.say('Welcome back to Tumble Hill: your hill came with you.');
+  if (secs > 60) welcomeBack(Computer.away(C, secs), secs);
+  save();
+  if (DEBUG) window.__game = { C, A, Computer, pages, launch, closeApp, save, music: () => music, install: id => { Computer.install(C, id); renderAll(); },
+    finish: id => { const S = C.apps[id]; S.ended = true; S.tier = 4; S.earned = Math.max(S.earned, APPS[id].E.GOAL); } };
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 start();

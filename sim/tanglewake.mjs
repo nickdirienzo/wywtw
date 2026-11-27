@@ -1,23 +1,19 @@
 // Headless pacing sim for Tanglewake on its own:
-//   node sim/tanglewake.mjs [sitting minutes] [hours away] [$/s from other towns] [-v]
+//   node sim/tanglewake.mjs [sitting minutes] [hours away] [-v]
 // A reasonable player: casts at the best glint in reach, reels by holding while the tension is under
 // about two thirds and letting go when it climbs (reacting a little late, and tugs catch them out now
 // and then), checks the auction every ~6 s and sells what's at or above its usual price, buys the
 // cheapest affordable thing (a longer pier first, when it can), and plays the weather.
-// Other towns' stock (string for line, bamboo, ripstop, gold thread) comes from a stub supply.
+// The game stands alone: it starts from $0 and nothing comes in from any other game.
 import * as T from '../src/towns/tanglewake/economy.mjs';
 import { rng, setRandom } from '../src/core/rng.mjs';
 import { money } from '../src/core/fmt.mjs';
 
-// Pass S (with its link and shared wallet already attached) and onStep / onAway to play it inside the
-// world (sim/campaign.mjs); otherwise it plays alone against a stub supply of other towns' stock.
-export function runTanglewake({ sit = 30, away = 3, bg = 0, seed = 11, verbose = false, start = 0, stock, S: given, onStep, onAway, rnd: r0 } = {}) {
+// Pass S and onStep / onAway to play it inside the computer (sim/campaign.mjs: other installed games
+// keep running in the background, but they never touch this game's money).
+export function runTanglewake({ sit = 30, away = 3, seed = 11, verbose = false, S: given, onStep, onAway, rnd: r0 } = {}) {
   const rnd = r0 || rng(seed); if (!r0) setRandom(rnd);
   const S = given || T.newState();
-  if (!given) S.cash = start;
-  const supply = Object.assign({ string: 1e6, bamboo: 1e6, ripstop: 1e6, gold: 1e6 }, stock || {});
-  const used = {};
-  if (!given) S.link = { has: (m, q) => (supply[m] || 0) >= q, take: (m, q) => { if ((supply[m] || 0) < q) return false; supply[m] -= q; used[m] = (used[m] || 0) + q; return true; } };
   const log = [];
   const mark = what => log.push([played, what]);
   let played = 0, sitT = 0, sellT = 0, incRate = 0, lastEarn = 0, think = 0, tugT = 2, react = 0;
@@ -25,7 +21,7 @@ export function runTanglewake({ sit = 30, away = 3, bg = 0, seed = 11, verbose =
   if (!given) for (let i = 0; i < 3; i++) T.addGlint(S);
   while (!S.ended && played < 8 * 3600) {
     const o = T.step(S, DT);
-    S.cash += bg * DT; onStep?.(DT);
+    onStep?.(DT);
     if (o.ev === 'start') mark(`  ~ ${T.EVENTS[S.ev.id].name}${S.ev.mat ? ' (' + S.ev.mat + ')' : ''}`);
     played += DT; sitT += DT; sellT += DT;
     // Fishing
@@ -63,8 +59,8 @@ export function runTanglewake({ sit = 30, away = 3, bg = 0, seed = 11, verbose =
     // Buying
     for (let k = 0; k < 20; k++) {
       const opts = [];
-      for (const u of T.items(S)) if (T.canAfford(S, u.cost, u.mats)) opts.push({ c: u.cost, go: () => T.buy(S, u.id), n: u.name });
-      for (const id of Object.keys(T.LINES)) if (!T.lineMax(S, id) && T.canAfford(S, T.lineCostOf(S, id), T.lineMats(S, id)))
+      for (const u of T.items(S)) if (T.canAfford(S, u.cost)) opts.push({ c: u.cost, go: () => T.buy(S, u.id), n: u.name });
+      for (const id of Object.keys(T.LINES)) if (!T.lineMax(S, id) && T.canAfford(S, T.lineCostOf(S, id)))
         opts.push({ c: T.lineCostOf(S, id), go: () => T.buyLine(S, id), n: id === 'pier' ? `=== PIER ${S.tier + 1} (${T.PIER_NAMES[S.tier + 1]}) ===` : `${T.LINES[id].name} ${S.lv[id] + 1}`, pri: id === 'pier' });
       if (T.cormOpen(S) && S.cash >= T.cormCost(S)) opts.push({ c: T.cormCost(S), go: () => T.buyCorm(S), n: 'cormorant', rep: 1 });
       if (T.buoyOpen(S) && S.cash >= T.buoyCost(S)) opts.push({ c: T.buoyCost(S), go: () => T.buyBuoy(S), n: 'buoy', rep: 1 });
@@ -86,14 +82,14 @@ export function runTanglewake({ sit = 30, away = 3, bg = 0, seed = 11, verbose =
   let prev = 0; const gaps = [];
   for (const [t, what] of log) if (!/^( {2}[~!]|---|\*\*\*| {4}\[)/.test(what) && !what.startsWith('===')) { gaps.push(t - prev); prev = t; }
   gaps.sort((a, b) => a - b);
-  return { S, log, played, gaps, used,
-    summary: `ended=${S.ended} played ${fmtT(played)} · ${S.catches} catches · ${S.snaps} snaps · ${gaps.length} purchases · corm ${S.corm} · buoys ${S.buoys} · median gap ${gaps[gaps.length >> 1]?.toFixed(1)}s · 90th ${gaps[Math.floor(gaps.length * .9)]?.toFixed(0)}s · max ${gaps[gaps.length - 1]?.toFixed(0)}s · events ${S.evN} · used ${JSON.stringify(used)}` };
+  return { S, log, played, gaps,
+    summary: `ended=${S.ended} played ${fmtT(played)} · ${S.catches} catches · ${S.snaps} snaps · ${gaps.length} purchases · corm ${S.corm} · buoys ${S.buoys} · median gap ${gaps[gaps.length >> 1]?.toFixed(1)}s · 90th ${gaps[Math.floor(gaps.length * .9)]?.toFixed(0)}s · max ${gaps[gaps.length - 1]?.toFixed(0)}s · events ${S.evN}` };
 }
 export const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2).filter(x => !x.startsWith('-'));
-  const r = runTanglewake({ sit: Number(a[0] || 30), away: Number(a[1] || 3), bg: Number(a[2] || 0), verbose: process.argv.includes('-v') });
+  const r = runTanglewake({ sit: Number(a[0] || 30), away: Number(a[1] || 3), verbose: process.argv.includes('-v') });
   for (const [t, what] of r.log) if (process.argv.includes('-v') || !/^(cormorant|buoy)$/.test(what)) console.log(fmtT(t).padStart(6), what);
   console.log('\n' + r.summary);
 }

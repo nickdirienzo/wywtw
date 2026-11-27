@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wilt Your Way to Wealth</title>
-<meta name="description" content="A cozy incremental game about finding value in forgotten things: scratch the mud off runaway kites on Tumble Hill, fish salvage out of Tanglewake harbour, and build a coastal salvage empire.">
+<meta name="description" content="A cozy incremental game about finding value in forgotten things, on a little old computer.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/fonts/dotgothic16/font.css">
 <link rel="stylesheet" href="vendor/fonts/pixelify-sans/font.css">
@@ -17,30 +17,44 @@
 } }
 </script>
 </head>
-<body data-town="lowmarsh">
-<div class="wrap">
-  <header>
-    <div class="win">
-      <div class="bar"><h1>Wilt Your Way to Wealth</h1></div>
-      <nav class="menubar" aria-label="The coast road">
-        <div class="road" id="road"></div>
-        <span class="wallet" id="wallet" title="One wallet for every town">$0</span>
-        <button type="button" class="menu shopbtn" id="shopBtn" data-for="lowmarsh" data-pop="cwin" aria-expanded="false" aria-controls="cwin" hidden>Catalogue <span id="afford"></span></button>
-        <button type="button" class="menu shopbtn" id="tw-shopBtn" data-for="tanglewake" data-pop="tw-cwin" aria-expanded="false" aria-controls="tw-cwin" hidden>Chandlery <span id="tw-afford"></span></button>
-        <span class="menus">
-          <button type="button" class="menu" id="soundBtn" aria-haspopup="dialog">♪ Sound</button>
-          <button type="button" class="menu" id="saveBtn" aria-haspopup="dialog">Save</button>
-          <button type="button" class="menu" id="aboutBtn" aria-haspopup="dialog">About</button>
-        </span>
-      </nav>
+<body data-app="desktop">
+<!-- The computer: boot screen, menu bar, desktop. Its name is deliberately undecided, so nothing shows one. -->
+<div id="boot" class="boot" aria-hidden="true">
+  <canvas id="bootIcon" width="32" height="32"></canvas>
+  <div class="bootbar"><b id="bootFill"></b></div>
+</div>
+<header class="menubar" id="menubar">
+  <div class="mbmenu">
+    <button type="button" class="mb glyph" id="sysBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="sysMenu" aria-label="System menu"><canvas id="glyph" width="14" height="14"></canvas></button>
+    <div class="menulist" id="sysMenu" role="menu" hidden>
+      <button type="button" role="menuitem" id="aboutBtn">About This Computer…</button>
+      <hr>
+      <button type="button" role="menuitem" id="soundBtn">Sound…</button>
+      <button type="button" role="menuitem" id="saveBtn">Save Disk…</button>
+      <hr>
+      <button type="button" role="menuitem" id="deskBtn">Show Desktop</button>
     </div>
-  </header>
+  </div>
+  <b class="mb appname" id="appName">Desktop</b>
+  <button type="button" class="mb shopbtn" id="shopBtn" data-for="wilt" data-pop="cwin" aria-expanded="false" aria-controls="cwin" hidden>Catalogue <span id="afford"></span></button>
+  <button type="button" class="mb shopbtn" id="tw-shopBtn" data-for="tanglewake" data-pop="tw-cwin" aria-expanded="false" aria-controls="tw-cwin" hidden>Chandlery <span id="tw-afford"></span></button>
+  <span class="spacer"></span>
+  <div class="mbmenu right">
+    <button type="button" class="mb switcher" id="switchBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="switchMenu" aria-label="Switch application"><canvas id="switchIcon" width="16" height="16"></canvas><span aria-hidden="true">▾</span></button>
+    <div class="menulist" id="switchMenu" role="menu" hidden></div>
+  </div>
+  <span class="mb clock" id="clock" aria-hidden="true"></span>
+</header>
+<div class="desktop" id="desktop">
+  <div class="icons" id="icons" role="list" aria-label="Desktop"></div>
+</div>
+<div class="wrap" id="apps">
   <div class="game">
     <main>
       <!-- ================= Lowmarsh: Tumble Hill ================= -->
-      <section data-for="lowmarsh">
+      <section data-for="wilt">
         <div class="win">
-          <div class="bar"><h2>Tumble Hill · Lowmarsh</h2><span class="bar-r" id="stalkLbl">knee-high</span></div>
+          <div class="bar"><button type="button" class="closebox" data-close-app aria-label="Close Wilt Your Way to Wealth"></button><h2>Wilt Your Way to Wealth</h2><span class="bar-r">Lowmarsh · <span id="stalkLbl">knee-high</span></span></div>
           <div class="stagewrap">
             <canvas id="stage" width="400" height="260" aria-label="A muddy kite on the hilltop. Drag across it to scratch the mud off."></canvas>
             <div class="alert" id="alert" role="status" hidden></div>
@@ -52,7 +66,7 @@
             <span class="tipped" id="wormBox" tabindex="0" aria-describedby="tip" hidden>🪱 <b id="wormN">0</b> · <span id="wormRate">0</span>/min</span>
           </div>
           <div class="market" id="xwin" hidden>
-            <div class="mhead"><b>Scrap Exchange</b><span class="xnote" id="xnote"></span></div>
+            <div class="mhead"><b>Scrap Exchange · <span id="cash">$0</span></b><span class="xnote" id="xnote"></span></div>
             <div class="xrows" id="xrows"></div>
           </div>
           <div class="meter" id="meter" tabindex="0" aria-describedby="tip">
@@ -71,9 +85,9 @@
             <p><b>L.K.C.</b> is the Lowmarsh Kite Club. Every autumn they fly their old kites at Tumble Hill on purpose, because the Tramontane always carries them up, and buy the clean scrap back off the Exchange to build new ones. New silk is expensive. Recycled silk, graded by a flower, is not.</p>
             <p>All of them are coming up the hill now, with this year's kites, to sit in <span id="chairWord">the folding chairs</span>. They would like to hear the seminar.</p>
             <p class="rhyme">“I knew they would come. It was all in my vision. / Take notes, little ones: wilting's a decision.”</p>
-            <p>Somebody at the back has their hand up. A heron, in waders, wearing the VIP lanyard. It has come up from Tanglewake, down the coast, where everything the valley loses ends up in the harbour. It would like to open a branch.</p>
+            <p>Somebody tall stands at the back, in waders, taking notes.</p>
             <p class="stats" id="endStats"></p>
-            <div class="btns"><button id="againBtn" class="endbtn" type="button">Same again next year? (and open the coast road)</button></div>
+            <div class="btns"><button id="againBtn" class="endbtn" type="button">Same again next year?</button></div>
           </div>
         </section>
       </section>
@@ -81,7 +95,7 @@
       <!-- ================= Tanglewake: the harbour ================= -->
       <section data-for="tanglewake">
         <div class="win">
-          <div class="bar"><h2>The Harbour · Tanglewake</h2><span class="bar-r" id="tw-pierLbl">stub</span></div>
+          <div class="bar"><button type="button" class="closebox" data-close-app aria-label="Close"></button><h2 class="apptitle" data-app-title="tanglewake">Tanglewake</h2><span class="bar-r">the harbour · <span id="tw-pierLbl">stub</span></span></div>
           <div class="stagewrap">
             <canvas id="tw-stage" width="400" height="260" tabindex="0" aria-label="Tanglewake harbour. Tap a glint on the water to cast, then hold to reel. Keyboard: Space casts, then hold Space to reel."></canvas>
             <div class="alert" id="tw-alert" role="status" hidden></div>
@@ -93,7 +107,7 @@
             <span class="tipped" id="tw-cormBox" tabindex="0" aria-describedby="tip" hidden>🐦‍⬛ <b id="tw-cormN">0</b> · <span id="tw-cormRate">0</span> dives/min</span>
           </div>
           <div class="market" id="tw-xwin" hidden>
-            <div class="mhead"><b>Harbour Auction</b><span class="xnote" id="tw-xnote"></span></div>
+            <div class="mhead"><b>Harbour Auction · <span id="tw-cash">$0</span></b><span class="xnote" id="tw-xnote"></span></div>
             <div class="xrows" id="tw-xrows"></div>
             <div class="stock" id="tw-stock"></div>
           </div>
@@ -112,7 +126,7 @@
             <p class="sail">PROPERTY OF TINSPAR WORKS · IF FOUND, PLEASE RETURN</p>
             <p>Every bottle in the harbour was from the same foreman. Tinspar is upriver, a town of machine yards, and for years everything it couldn't fix it rolled into the river, and the river brought it all down to Tanglewake. The bicycles. The kettles. The anchors (somehow). And now this.</p>
             <p class="rhyme">“Tanglewake, breakwater. Traction engine, one. Owner: known. Outlook: a long walk upriver.”</p>
-            <p>The heron has written to Tinspar. The road there is closed for repairs, for now.</p>
+            <p>The heron has written to Tinspar Works. No reply, yet.</p>
             <p class="stats" id="tw-endStats"></p>
             <div class="btns"><button id="tw-againBtn" class="endbtn" type="button">Keep fishing</button></div>
           </div>
@@ -124,7 +138,7 @@
 </div>
 
 <!-- The catalogues: pop-open windows from the menu bar -->
-<div class="win pop" id="cwin" data-for="lowmarsh" role="dialog" aria-labelledby="cwinTitle" hidden>
+<div class="win pop" id="cwin" data-for="wilt" role="dialog" aria-labelledby="cwinTitle" hidden>
   <div class="bar"><h2 id="cwinTitle">Catalogue</h2></div><button class="close" type="button" data-pop-close aria-label="Close the catalogue">×</button>
   <div class="popbody">
     <div id="shop" class="shop"></div>
@@ -139,6 +153,18 @@
   </div>
 </div>
 <div id="tip" role="tooltip" hidden></div>
+
+<!-- An installer, for a disk that turns up on the desktop -->
+<div class="win installer" id="installer" role="dialog" aria-labelledby="instTitle" hidden>
+  <div class="bar"><button type="button" class="closebox" id="instClose" aria-label="Close the installer"></button><h2 id="instTitle">Installer</h2></div>
+  <div class="body">
+    <div class="instrow"><canvas id="instIcon" width="64" height="64"></canvas><p id="instText"></p></div>
+    <div class="instprog" id="instProg" hidden><div class="track"><b id="instFill"></b></div><p class="hint" id="instFile"></p></div>
+    <div class="btns"><button type="button" class="mac def" id="instGo">Install</button></div>
+  </div>
+</div>
+<!-- Classic window-opening outlines -->
+<div id="zoom" aria-hidden="true"></div>
 
 <dialog class="win" id="soundDlg" aria-labelledby="soundTitle">
   <div class="bar"><h2 id="soundTitle">Sound</h2></div><button class="close" type="button" data-close>×</button>
@@ -161,17 +187,21 @@
     <p id="saveMsg" class="hint"></p>
   </div>
 </dialog>
-<dialog class="win" id="aboutDlg" aria-labelledby="aboutTitle">
-  <div class="bar"><h2 id="aboutTitle">About</h2></div><button class="close" type="button" data-close>×</button>
+<dialog class="win" id="noticeDlg" aria-labelledby="noticeTitle">
+  <div class="bar"><h2 id="noticeTitle">Notice</h2></div>
   <div class="body">
-    <p><b>Wilt Your Way to Wealth</b>: a cozy incremental game about finding value in forgotten things. It began as a day of <a href="https://incremendle.com/wilt-your-way-to-wealth/" rel="noopener">Incremendle</a>.</p>
-    <p>Free software under the <a href="LICENSE">GNU AGPL 3.0 or later</a>. Built with:</p>
-    <ul>
-      <li><a href="https://strudel.cc" rel="noopener">Strudel</a> (AGPL-3.0-or-later): the music</li>
-      <li>DotGothic16 and Pixelify Sans (SIL OFL 1.1): the type</li>
-      <li>Material Design Icons (Apache-2.0), Material Symbols (Apache-2.0), Fluent Emoji High Contrast (MIT): the snail, magpie, rooster and chair, redrawn in 1-bit</li>
-      <li>Palette “Blessing” by clarigariccus (Lospec), for Tumble Hill</li>
-    </ul>
+    <div class="aboutrow"><canvas id="noticeIcon" width="32" height="32"></canvas><p id="noticeText"></p></div>
+    <div class="btns" id="noticeBtns"></div>
+  </div>
+</dialog>
+<dialog class="win" id="aboutDlg" aria-labelledby="aboutTitle">
+  <div class="bar"><h2 id="aboutTitle">About This Computer</h2></div><button class="close" type="button" data-close>×</button>
+  <div class="body">
+    <div class="aboutrow"><canvas id="aboutIcon" width="32" height="32"></canvas><div><b>System Software 1.0</b><br><span class="hint">Built-in memory: 512K</span></div></div>
+    <p class="hint">Installed software:</p>
+    <ul class="memlist" id="memList"></ul>
+    <hr>
+    <p>Wilt Your Way to Wealth began as a day of <a href="https://incremendle.com/wilt-your-way-to-wealth/" rel="noopener">Incremendle</a>. Free software under the <a href="LICENSE">GNU AGPL 3.0 or later</a>. Built with <a href="https://strudel.cc" rel="noopener">Strudel</a> (AGPL-3.0-or-later); DotGothic16 and Pixelify Sans (SIL OFL 1.1); icons from Material Design Icons and Material Symbols (Apache-2.0) and Fluent Emoji High Contrast (MIT), redrawn in 1-bit; the palette “Blessing” by clarigariccus.</p>
   </div>
 </dialog>
 

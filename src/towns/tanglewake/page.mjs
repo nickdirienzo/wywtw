@@ -1,6 +1,6 @@
-// Tanglewake's page: the harbour. A heron in waders (and the seminar's VIP lanyard) on the end of the
+// The fishing game's page: Tanglewake harbour. A heron in waders (and a pink lanyard, unexplained) on the end of the
 // pier, fishing out everything the valley loses. Tap a glint to cast; hold to reel; let go when the
-// line sings. The app (src/app.mjs) owns saving, audio, music playback, the frame loop and travel.
+// line sings. The shell (src/app.mjs) owns saving, audio, music playback, the frame loop and windows.
 import * as Sprites from '../../../vendor/kit/sprites.mjs';
 import { scale } from '../../../vendor/kit/audio.mjs';
 import * as T from './economy.mjs';
@@ -10,14 +10,14 @@ import { tipWire, showTip, hideTip, tipOpenFor, createShop, createLog, createAle
 import { fmt, money, secs, clock } from '../../core/fmt.mjs';
 
 // The harbour palette: navy ink on sea-foam paper, coral, sea green, fog. Same five-colour language as
-// Tumble Hill, different weather.
+// the first game, different weather.
 export const PAL = { INK: '#2d4a6e', PAPER: '#f3f1dc', PINK: '#f6a38a', MINT: '#9fdcc9', THISTLE: '#bccbd8' };
 const { INK, PAPER, PINK, MINT, THISTLE } = PAL;
 const W = T.W, H = T.H, TOP = T.WATER_TOP, PIER_Y = 132;
 const $ = id => document.getElementById(id);
 
 export function createTanglewake(app) {
-const S = app.W.towns.tanglewake;
+const S = app.state;
 const A = app.A;
 const save = () => app.save();
 const over = () => S.ended && !S.post;
@@ -61,7 +61,7 @@ const ln = (g, a, b, c, d, col = INK, w = 1) => line(g, a, b, c, d, col, w);
 const txt = (s, size, col = INK) => textSprite(s, size, col);
 const tweens = createTweens(), parts = createParticles(), rope = createRope(18), shake = createShake();
 
-// The heron: tall, grey-blue, long beak, waders, and the VIP lanyard from Tumble Hill.
+// The heron: tall, grey-blue, long beak, waders, and a pink lanyard it never mentions.
 const HERON = Sprites.register('heron', Sprites.pixel(`
   ....kk......
   ...kwwk.....
@@ -228,7 +228,6 @@ function drawFurniture(g, t) {
   if (S.up.divingbell) { const x = px + 18, y = TOP - 6; ln(g, x + 4, PIER_Y, x + 4, y); g.fillStyle = PINK; g.fillRect(x, y, 9, 8); g.fillStyle = INK; g.fillRect(x, y, 9, 1); g.fillRect(x, y, 1, 8); g.fillRect(x + 8, y, 1, 8); }
   if (S.up.forge) { const x = 391, y = 110; g.fillStyle = INK; g.fillRect(x, y, 8, 8); g.fillStyle = PINK; if (!reduced) for (let i = 0; i < 3; i++) g.fillRect(x + 2 + i * 2, y - 2 - Math.round(Math.abs(Math.sin(t * 5 + i)) * 3), 1, 2); }
   if (S.up.net) { const x = 362, y = PIER_Y - 22; ln(g, x, y, x + 6, PIER_Y - 5); g.fillStyle = draw.grid(INK, PAPER, 2); g.beginPath(); g.ellipse(x, y, 5, 4, 0, 0, 7); g.fill(); }
-  if (S.up.kelpcart) { const x = 374, y = 107; g.fillStyle = PAPER; g.fillRect(x, y, 14, 7); g.fillStyle = INK; g.fillRect(x, y, 14, 1); g.fillRect(x, y + 6, 14, 1); g.fillStyle = MINT; g.fillRect(x + 1, y - 3, 12, 3); g.fillStyle = INK; g.beginPath(); g.arc(x + 4, y + 9, 2, 0, 7); g.arc(x + 11, y + 9, 2, 0, 7); g.fill(); }
   // kelp waiting on the pier for the cart (or just piling up)
   const kelp = Math.min(10, Math.ceil(Math.log10(1 + S.kelp) * 3));
   for (let i = 0; i < kelp; i++) { g.fillStyle = MINT; g.fillRect(350 - i * 3, PIER_Y - 7 - (i % 3), 3, 2 + (i % 3)); g.fillStyle = INK; g.fillRect(350 - i * 3, PIER_Y - 7 - (i % 3), 3, 1); }
@@ -382,9 +381,9 @@ function reelTick(dt) {
 function snapped() {
   sfx.snap(); shake.add(4);
   const h = lastHook; if (h) parts.emit(14, h.x, h.y, { colors: [INK, PAPER], speed: 60, life: 0.6 });
-  const yards = T.snapYards(S), had = S.link?.stock('string') ?? 0;
-  say(S.snaps === 1 ? `The line parted. The hook, and ${fmt(yards)} yards of Lowmarsh string, are at the bottom of the harbour. The ${T.ITEMS[lastItem]?.name || 'salvage'} sank back down: it still glints.` : pick(SNAP_LINES), S.snaps !== 1);
-  if (had < yards) $('tw-xnote').textContent = `No Lowmarsh string left: the chandler sold you ${fmt(yards)} yards of line · ${money(yards * T.CHANDLER)}`;
+  const yards = T.snapYards(S);
+  say(S.snaps === 1 ? `The line parted. The hook and ${fmt(yards)} yards of line are at the bottom of the harbour. The ${T.ITEMS[lastItem]?.name || 'salvage'} sank back down: it still glints.` : pick(SNAP_LINES), S.snaps !== 1);
+  $('tw-xnote').textContent = `The chandler sold you a new hook and ${fmt(yards)} yards of line · ${money(yards * T.CHANDLER)}`;
   save(); hud();
 }
 function landed() {
@@ -425,11 +424,10 @@ const BUY_LINES = {
   souwester: 'Tanglewake. Dry. Hat: yellow. Morale: excellent.',
   ledger: 'Auction ledger open. Prices: recorded. Bidders: damp but keen.',
   bucket: 'Visibility under the surface: good, through a bucket. Boots, bottles, and once, a fish.',
-  net: 'Net: ripstop, from Tumble Hill. Wall: gentler. Grade: improving.',
-  rod: 'Rod: bamboo, from Tumble Hill, whipped with string. Aim: true, or truer.',
-  kelpcart: 'Coast road: open to kelp. Donkey: willing. Worms on Tumble Hill: delighted.',
+  net: 'Net: long-handled. Wall: gentler. Grade: improving.',
+  rod: 'Rod: bamboo, whipped with twine. Aim: true, or truer.',
   forge: 'Quay: warm. Rust: retreating. Iron: plus half.',
-  postcard: 'To Tumble Hill: weather fair, wish you were here, you are rooted. Posted.',
+  postcard: 'Postcard: written. Addressee: undecided. Weather: fair. Posted anyway.',
   sardines: 'Sardines: one barrel. Cormorants: motivated.',
   bootpress: 'Wellingtons: flattened. Bidders: inexplicably pleased.',
   magnet: 'Magnet: horseshoe, upside down, for luck and for iron.',
@@ -440,9 +438,9 @@ const BUY_LINES = {
   divingbell: 'Diving bell: lowered. Cormorants: resting between dives, then diving harder.',
   polish: 'Brass: polished. Reflection in it: a heron, looking prosperous.',
   lighthouse: 'Lighthouse: lit. Ships warned: none. Visible from: the heron.',
-  plaque: 'Plaque: screwed on. Branch: official. Seminar: pleased, rooted, far away.',
+  plaque: 'Plaque: screwed on. Business: official. Proprietor: pleased with itself.',
   oyster: 'Oysters: opened. Pearls: plus half. Oysters: surprised.',
-  deckchairs: 'Forty deck chairs on the breakwater, in rows, facing the sea. For the seaside session. Attendance: expected.',
+  deckchairs: 'Forty deck chairs on the breakwater, in rows, facing the sea. Audience: expected. Shortly. Any minute.',
 };
 const PIER_LINES = [
   'Pier: extended to a jetty. Water: deeper. Salvage: bicycles and kettles, by the look of it.',
@@ -451,7 +449,7 @@ const PIER_LINES = [
   'Breakwater: built. Sea chests out in the deep water. Pearls, possibly. Something very large, possibly.',
 ];
 const LINE_LINES = {
-  line: ['Line: doubled. Snap risk: halved, roughly.', 'Line: braided, three strands of Lowmarsh string.', 'Line: waxed. Sea state: indifferent.', 'Line: plaited hawser. Fit for anchors.', 'Leader: gold thread from the dragon kites. Unbreakable, or nearly.'],
+  line: ['Line: doubled. Snap risk: halved, roughly.', 'Line: braided, three strands. Snap risk: further halved.', 'Line: waxed. Sea state: indifferent.', 'Line: plaited hawser. Fit for anchors.', 'Leader: piano wire, from a piano that came up last spring. Unbreakable, or nearly.'],
   reel: ['Reel: cotton. Winding: brisk.', 'Reel: a bicycle wheel, from the harbour. Recycling: complete.', 'Winch: kettle-built. Steam: optional.', 'Capstan: installed. Pull: considerable.', 'Steam winch: hissing. Heron: unbothered.'],
   lots: ['Chalkboard up: “LOTS TODAY”. Bidders: more.', 'Catalogue printed. Bidders: arriving by tram.', 'Bids by telegraph, from as far as Pearlwick.', 'The Wireless Hour: “Tanglewake Salvage, live from the pier.”'],
 };
@@ -464,7 +462,7 @@ const EV_TEXT = {
   slack: () => ['Slack water', 'Between tides the harbour is still: tension builds half as fast for 30 seconds. Reel the heavy things now.', 'Slack water. Sea state: glass. Opportunity: good.'],
   rumour: m => ['A collector in town', `A collector from Pearlwick is bidding on ${T.MATS[m].name.toLowerCase()}: 1.8 times the price for 45 seconds.`, 'Collector, Pearlwick, deep pockets. Outlook: sell.'],
   glut: m => ['Glut', `A boat has come in loaded with ${T.MATS[m].name.toLowerCase()}. Prices are down to about half for 45 seconds. Hold yours.`, 'Glut, temporary. Outlook: patience.'],
-  regatta: () => ['The Kite Club regatta', 'The Lowmarsh Kite Club have taken to the water with kite-sailed dinghies, and capsized, as usual. Six glints at once.', 'Regatta. Capsizes: all of them. Salvage: generous.'],
+  regatta: () => ['The regatta', 'The sailing club have taken to the water and capsized, as usual, all of them at once. Six glints.', 'Regatta. Capsizes: all of them. Salvage: generous.'],
 };
 function eventStarted() {
   const ev = S.ev, [title, text, q] = EV_TEXT[ev.id](ev.mat);
@@ -481,10 +479,10 @@ const STATUS_TIPS = {
     return { id: 'tw-catchBox', name: 'On the line', desc: 'Tap a glint to cast. Then hold to reel it in. Holding builds tension, faster for heavy things; letting go eases it. Past the red line, the salvage scrapes the harbour wall and loses grade. At the top, the line snaps.',
       foot: `${name}${c?.item ? ` · grade ${Math.round(c.grade * 100)}%\nworth about ${money(T.itemValue(S, c.item) * c.grade)} at usual prices` : ''}` };
   },
-  'tw-gauge': () => ({ id: 'tw-gauge', name: 'Line tension', desc: 'How hard the line is pulling. Past the red line, the salvage scrapes. At the top, the line snaps and takes Lowmarsh string with it.', foot: `line strength ×${T.strength(S)} · a snap costs ${fmt(T.snapYards(S))} yards of string\nreel ${T.reelSpeed(S)} px/s` }),
+  'tw-gauge': () => ({ id: 'tw-gauge', name: 'Line tension', desc: 'How hard the line is pulling. Past the red line, the salvage scrapes. At the top, the line snaps, and the chandler charges for new line.', foot: `line strength ×${T.strength(S)} · a snap costs ${fmt(T.snapYards(S))} yards of line (${money(T.snapYards(S) * T.CHANDLER)})\nreel ${T.reelSpeed(S)} px/s` }),
   'tw-glintBox': () => ({ id: 'tw-glintBox', name: 'Glints', desc: 'Salvage under the surface, catching the light. The tide carries unclaimed ones off after a while. Buoys mark more wrecks.', foot: `one every ${secs(T.spawnEvery(S))} · room for ${T.glintCap(S)} · gone after ${T.GLINT_LIFE}s` }),
   'tw-cormBox': () => ({ id: 'tw-cormBox', name: 'Cormorants', desc: 'They dive for glints you leave, anything they can lift, and bring it up undamaged.', foot: `${S.corm} cormorants · about ${fmt(perMin())} dives a minute · lift up to weight ${T.cormLift(S)}` }),
-  'tw-meter': () => ({ id: 'tw-meter', name: 'Nine figures', desc: 'Every dollar the Harbour Auction has paid you. The branch office promised the seminar nine figures.', foot: `${money(S.earned)} of $100,000,000${S.tier < 4 ? '\nthe biggest things lie beyond a breakwater' : ''}` }),
+  'tw-meter': () => ({ id: 'tw-meter', name: 'Nine figures', desc: 'Every dollar the Harbour Auction has paid you. The heron has promised itself nine figures.', foot: `${money(S.earned)} of $100,000,000${S.tier < 4 ? '\nthe biggest things lie beyond a breakwater' : ''}` }),
 };
 for (const [id, f] of Object.entries(STATUS_TIPS)) tipWire($(id), f, null);
 
@@ -533,17 +531,13 @@ function renderExchange(full) {
     el.btn.setAttribute('aria-disabled', String(!can));
     if (full) drawSpark(el.spark, S.mk[m].hist, base, !!S.up.ledger, PAL, draw);
   }
-  // kelp waiting for the cart, and the string you've got left on Tumble Hill
-  const kelpNote = S.up.kelpcart ? `kelp to Tumble Hill: ${fmt(S.kelpSent)} strands so far` : `kelp on the pier: ${fmt(S.kelp)} strands`;
-  $('tw-stock').textContent = `${kelpNote} · Lowmarsh string: ${fmt(S.link?.stock('string') ?? 0)} yards`;
+  // kelp comes up with everything and piles up on the pier; nobody here wants it
+  $('tw-cash').textContent = money(S.cash);
+  $('tw-stock').textContent = S.kelp >= 1 ? `kelp on the pier: ${fmt(S.kelp)} strands (no bidders)` : '';
   if (tipOpenFor()?.startsWith('sell:')) { const m = tipOpenFor().slice(5); if (xEls[m]) showTip(xEls[m].btn, sellTip(m)); }
 }
 
 // ---------- The catalogue ----------
-const MAT_NAMES = { string: 'yards of string', bamboo: 'bamboo spars', ripstop: 'ripstop panels', gold: 'spools of gold thread' };
-const matText = mats => Object.entries(mats || {}).filter(([, q]) => q).map(([m, q]) => `${fmt(q)} ${MAT_NAMES[m] || m}`).join(' + ');
-const matShort = mats => Object.entries(mats || {}).filter(([, q]) => q).map(([m, q]) => `${fmt(q)} ${m}`).join(' + ');
-const matHave = mats => Object.entries(mats || {}).filter(([, q]) => q).map(([m, q]) => `Lowmarsh has ${fmt(S.link?.stock(m) ?? 0)} of ${fmt(q)} ${MAT_NAMES[m] || m}`).join('\n');
 const with_ = patch => { const s = { ...S, lv: { ...S.lv }, up: { ...S.up }, ev: null }; patch(s); return s; };
 function lineEffect(id, s, s2) {
   if (id === 'pier') { const k = T.ITEM_IDS.filter(k => T.ITEMS[k].tier === s2.tier); return `new: ${k.map(k => T.ITEMS[k].name + 's').join(' and ')}, worth about ${money(T.itemValue(s2, k[0]))} each`; }
@@ -562,9 +556,8 @@ function lineTip(id) {
   const L = T.LINES[id], lv = id === 'pier' ? S.tier : S.lv[id];
   const s2 = with_(s => { if (id === 'pier') s.tier++; else s.lv[id]++; });
   const name = id === 'pier' ? `Build a ${T.PIER_NAMES[S.tier + 1]}` : L.levels[lv];
-  const desc = id === 'pier' ? PIER_DESC[S.tier] : id === 'reel' ? 'A faster reel brings things up quicker.' : id === 'line' ? 'Stronger line, made from Lowmarsh string: tension builds more slowly, so you can hold longer.' : 'More bidders at the auction: every price sags less when you sell a lot at once.';
-  const mats = T.lineMats(S, id);
-  return { id: 'l:' + id, name, desc, foot: `${lineEffect(id, S, s2)}\n${money(T.lineCostOf(S, id))}${matText(mats) ? ' + ' + matText(mats) : ''} · level ${lv + 1} of ${L.costs.length}${matText(mats) ? '\n' + matHave(mats) : ''}` };
+  const desc = id === 'pier' ? PIER_DESC[S.tier] : id === 'reel' ? 'A faster reel brings things up quicker.' : id === 'line' ? 'Stronger line: tension builds more slowly, so you can hold longer.' : 'More bidders at the auction: every price sags less when you sell a lot at once.';
+  return { id: 'l:' + id, name, desc, foot: `${lineEffect(id, S, s2)}\n${money(T.lineCostOf(S, id))} · level ${lv + 1} of ${L.costs.length}` };
 }
 function upEffect(id) {
   const s2 = with_(s => { s.up[id] = 1; });
@@ -578,14 +571,13 @@ function upEffect(id) {
   if (id === 'bucket') return 'what a glint is: a mystery → plain to see';
   if (id === 'gull') return 'selling while you fish (and while you’re away, at three quarters, not half): no → yes';
   if (id === 'barometer') return 'weather about every 95s → 63s';
-  if (id === 'kelpcart') return 'Lowmarsh earthworms: ×1 → ×2 while there is kelp mulch';
   return '';
 }
 function upTip(u) {
-  let foot = money(u.cost) + (matText(u.mats) ? ' + ' + matText(u.mats) : '');
+  let foot = money(u.cost);
   if (u.kind === 'odd') foot += ' · does very little';
   const fx = upEffect(u.id);
-  return { id: u.id, name: u.name, desc: u.desc, foot: (fx ? fx + '\n' : '') + foot + (u.mats ? '\n' + matHave(u.mats) : '') };
+  return { id: u.id, name: u.name, desc: u.desc, foot: (fx ? fx + '\n' : '') + foot };
 }
 const cormTip = () => { const s2 = with_(s => { s.corm++; }); return { id: 'r:corm', name: 'Cormorant', desc: 'Hire one. It sits on a post, dives for glints you leave alone (anything it can lift), and brings them up without a scratch.', foot: `dives a minute ${fmt(perMin())} → ${fmt(Math.min(s2.corm / T.cormEvery(s2), 1 / T.spawnEvery(s2)) * 60)}\nyou have ${S.corm} · ${money(T.cormCost(S))}` }; };
 const buoyTip = () => { const s2 = with_(s => { s.buoys++; }); return { id: 'r:buoy', name: 'Buoy', desc: 'Mark another wreck on the harbour floor: more glints, more often.', foot: `a glint every ${secs(T.spawnEvery(S))} → ${secs(T.spawnEvery(s2))} · room for ${T.glintCap(S)} → ${T.glintCap(s2)}\nyou have ${S.buoys} · ${money(T.buoyCost(S))}` }; };
@@ -599,15 +591,13 @@ function cells() {
   for (const id of ['pier', 'reel', 'line', 'lots']) {
     if (T.lineMax(S, id) || (id === 'lots' && S.tier < 1)) continue;
     if (!vis('l:' + id, T.lineCostOf(S, id))) continue;
-    const mats = () => T.lineMats(S, id);
-    out.push({ id: 'l:' + id, name: id === 'pier' ? `Build a ${T.PIER_NAMES[S.tier + 1]}` : T.LINES[id].name, count: id === 'pier' ? null : () => S.lv[id], cost: () => T.lineCostOf(S, id), mats,
-      costText: () => money(T.lineCostOf(S, id)) + (matShort(mats()) ? ' + ' + matShort(mats()) : ''), tip: () => lineTip(id), go: () => buyLine(id), big: id === 'pier' });
+    out.push({ id: 'l:' + id, name: id === 'pier' ? `Build a ${T.PIER_NAMES[S.tier + 1]}` : T.LINES[id].name, count: id === 'pier' ? null : () => S.lv[id], cost: () => T.lineCostOf(S, id),
+      tip: () => lineTip(id), go: () => buyLine(id), big: id === 'pier' });
   }
-  for (const u of T.items(S).sort((a, b) => a.cost - b.cost)) if (vis(u.id, u.cost)) out.push({ id: u.id, odd: u.kind === 'odd', name: u.name, cost: () => u.cost, mats: () => u.mats,
-    costText: () => money(u.cost) + (u.mats ? ' + ' + matShort(u.mats) : ''), tip: () => upTip(u), go: () => doBuy(u.id) });
+  for (const u of T.items(S).sort((a, b) => a.cost - b.cost)) if (vis(u.id, u.cost)) out.push({ id: u.id, odd: u.kind === 'odd', name: u.name, cost: () => u.cost, tip: () => upTip(u), go: () => doBuy(u.id) });
   return out;
 }
-const canBuy = c => !over() && !S.show && T.canAfford(S, c.cost(), c.mats?.());
+const canBuy = c => !over() && !S.show && T.canAfford(S, c.cost());
 const shop = createShop({
   shopEl: $('tw-shop'), affordEl: $('tw-afford'), shelfEl: $('tw-bought'), shelfList: $('tw-shelf'), shelfCount: $('tw-boughtN'),
   cells, canBuy, seen: () => S.seen, t: () => S.t, sfx, boughtList: () => over() ? [] : T.bought(S),
@@ -682,8 +672,8 @@ function end(resumed) {
 }
 $('tw-againBtn').addEventListener('click', () => {
   $('tw-ending').hidden = true; S.post = true;
-  say('Back to it. Tanglewake, pier head. Wind light. Salvage: still plenty. The road to Tinspar: closed, for now.', true);
-  app.musicUpdate(); save(); renderExchange(true); renderShop(); hud(); app.renderRoad();
+  say('Back to it. Tanglewake, pier head. Wind light. Salvage: still plenty. Reply from Tinspar: none, yet.', true);
+  app.musicUpdate(); save(); renderExchange(true); renderShop(); hud(); app.refresh();
   scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
 });
 
