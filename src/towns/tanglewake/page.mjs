@@ -310,6 +310,10 @@ let flight = null;       // the hook in the air: { u, from, to }
 let tipPos = { x: 300, y: 100 };
 let tugT = 0, clickN = 0, clickT = 0, scrapeT = 0, lastResult = null;
 function toStage(e) { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+// Touch: keep the browser's long-press menu, text selection and scrolling off the scene.
+for (const ev of ['touchstart', 'touchmove']) stage.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+stage.addEventListener('contextmenu', e => e.preventDefault());
+stage.addEventListener('selectstart', e => e.preventDefault());
 const holding = () => (ptr.down && !ptr.castPress) || keyHold;
 let keyHold = false;
 stage.addEventListener('pointerdown', e => {
@@ -357,6 +361,7 @@ function reelTick(dt) {
     flight.u += dt / 0.55;
     if (flight.u >= 1) {
       flight = null; sfx.plop();
+      ptr.castPress = false;   // still holding the press that cast? then it reels: tap-and-hold works
       const c = S.cast; parts.emit(10, c.x, c.y, { colors: [PAPER, INK], speed: 40, spread: 1.8, life: 0.5, gravity: 150 });
       if (c.item) { sfx.hooked(); if (!S.seenHook) { S.seenHook = 1; say('Hooked! Hold to reel it in. Let go when the tension gets near the red line, or it scrapes the wall on the way up.'); } }
       else if (Math.random() < 0.4) say(pick(MISS_LINES), true);

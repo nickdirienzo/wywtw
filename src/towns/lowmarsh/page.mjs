@@ -438,6 +438,10 @@ const up = () => { ptr.on = false; };
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
 stage.addEventListener('pointerleave', () => { ptr.inside = false; if (!ptr.on) ptr.x = -99; });
 
+// Touch: keep the browser's long-press menu, text selection and scrolling off the scene.
+for (const ev of ['touchstart', 'touchmove']) stage.addEventListener(ev, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+stage.addEventListener('contextmenu', e => e.preventDefault());
+stage.addEventListener('selectstart', e => e.preventDefault());
 function curKite() { return S.show || S.cur; }
 function scratchAt(x0, y0, x1, y1) {
   const k = curKite();

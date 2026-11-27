@@ -133,6 +133,35 @@ async function story() {
   if (r.at !== 'tanglewake' || !r.post || !r.lpost) errors.push('story: reload lost state ' + JSON.stringify(r));
   await page.close();
 }
+// Touch, the way a phone or tablet does it: tap-and-hold a glint, keep reeling with presses, and
+// nothing on the page gets selected.
+async function touchReel() {
+  const ctx = await browser.newContext({ viewport: { width: 820, height: 1180 }, hasTouch: true, isMobile: true });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(`touch pageerror: ${e.message}`));
+  await page.goto(url + '?debug#jump-to-tanglewake');
+  await page.waitForFunction(() => window.__game && document.body.dataset.town === 'tanglewake');
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+  const tb = await page.locator('#tw-stage').boundingBox();
+  for (let k = 0; k < 2; k++) {
+    await page.waitForFunction(() => window.__game.W.towns.tanglewake.glints.length > 0);
+    const g = await page.evaluate(() => { const gl = window.__game.W.towns.tanglewake.glints[0]; return { x: gl.x, y: gl.y }; });
+    await touch('touchStart', tb.x + g.x * tb.width / 400, tb.y + g.y * tb.height / 260);   // tap and hold the glint
+    for (let i = 0; i < 40; i++) {
+      const t = await page.evaluate(() => window.__game.W.towns.tanglewake.cast?.tension);
+      if (t == null) break;
+      if (t > 0.6) { await touch('touchEnd'); await page.waitForTimeout(300); await touch('touchStart', tb.x + tb.width * 0.4, tb.y + tb.height * 0.8); }
+      await page.waitForTimeout(200);
+    }
+    await touch('touchEnd');
+  }
+  const r = await page.evaluate(() => ({ catches: window.__game.W.towns.tanglewake.catches, selected: String(getSelection()) }));
+  if (r.catches < 1) errors.push('touch: could not reel anything in with touch');
+  if (r.selected) errors.push('touch: holding selected page text');
+  await ctx.close();
+}
+await touchReel();
 try { await story(); } catch (e) { console.error(errors.join("\n")); throw e; }
 await run({ width: 1280, height: 800 }, 'desktop');
 await run({ width: 390, height: 844 }, 'phone');
