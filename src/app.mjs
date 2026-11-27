@@ -49,7 +49,8 @@ function song() {
   if (!songs[p.id]) songs[p.id] = (p.id === 'lowmarsh' ? lowmarshSong : tanglewakeSong)(music.strudel);
   return songs[p.id](p.musicKey());
 }
-createMusic(A, { song }).then(m => { music = m; m.update(); }).catch(e => console.warn('music', e));
+let musicError = null;
+createMusic(A, { song }).then(m => { music = m; m.update(); }).catch(e => { musicError = e; console.warn('music', e); });
 
 // ---------- Pages ----------
 const pages = {};
@@ -171,6 +172,12 @@ function syncSound() {
   $('sfxVol').value = Math.round(s.sfx * 100); $('musicVol').value = Math.round(s.music * 100); $('muteAll').checked = s.muted;
   $('sfxV').textContent = Math.round(s.sfx * 100) + '%'; $('musicV').textContent = Math.round(s.music * 100) + '%';
   $('soundBtn').textContent = s.muted ? '♪ Off' : '♪ Sound';
+  // Say what the music is doing, so a silent failure isn't a mystery.
+  const err = musicError || music?.error;
+  $('musicStatus').textContent = err ? `Music couldn’t start here: ${err.message || err}`
+    : !music ? 'Music is loading…' : !A.unlocked ? 'Music starts when you tap the game.'
+    : music.playing ? `Music: playing.${/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? ' On iPhone or iPad, if you hear nothing, check the ring/silent switch and the volume.' : ''}`
+    : s.muted || !s.music ? 'Music is off.' : 'Music: starting…';
 }
 $('sfxVol').addEventListener('input', e => setAudio({ sfx: e.target.value / 100 }));
 $('musicVol').addEventListener('input', e => setAudio({ music: e.target.value / 100 }));

@@ -47,7 +47,7 @@ export async function createMusic(A, { packs = [], soundfonts = false, song }) {
     if (!fx.__di) { fx.disconnect(); fx.connect(A.sfx); fx.__di = true; }
   }
 
-  let key = null, playing = false;
+  let key = null, playing = false, error = null;
   const wanted = () => A.unlocked && A.musicOn;
 
   function update(force = false) {
@@ -55,10 +55,12 @@ export async function createMusic(A, { packs = [], soundfonts = false, song }) {
     const [k, pattern, cps] = song();
     if (playing && k === key && !force) return;
     key = k;
-    route();
-    if (cps) repl.setCps(cps);
-    pattern.play();
-    playing = true;
+    try {
+      route();
+      if (cps) repl.setCps(cps);
+      pattern.play();
+      playing = true; error = null;
+    } catch (e) { error = e; console.warn('music', e); }
   }
   A.onChange(() => update());
 
@@ -69,5 +71,5 @@ export async function createMusic(A, { packs = [], soundfonts = false, song }) {
     try { superdough({ gain: 0.8, ...value, orbit: SFX_ORBIT }, A.now + 0.02 + delay, value.duration || 0.25); } catch (e) {}
   }
 
-  return { update, hit, get playing() { return playing; }, strudel, repl };
+  return { update, hit, get playing() { return playing; }, get error() { return error; }, strudel, repl };
 }

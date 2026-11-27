@@ -112,6 +112,9 @@ async function story() {
     return out;
   });
   for (const b of bad) errors.push('music ' + b);
+  // and sound is actually coming out of the music bus
+  const level = await page.evaluate(async () => { const A = window.__game.A; const an = A.ctx.createAnalyser(); A.music.connect(an); const d = new Float32Array(2048); let peak = 0; for (let i = 0; i < 20; i++) { await new Promise(r => setTimeout(r, 100)); an.getFloatTimeDomainData(d); for (const v of d) peak = Math.max(peak, Math.abs(v)); } return peak; });
+  if (!(level > 0.01)) errors.push(`music: nothing on the music bus (peak ${level})`);
   // Tanglewake: nine figures, a breakwater, something enormous
   await page.evaluate(() => { const T = window.__game.W.towns.tanglewake; T.earned = 1e8; T.tier = 4; });
   await page.waitForSelector('#tw-faceBtn:not([hidden])', { timeout: 5000 });

@@ -58,12 +58,15 @@ export function createAudio({ sfxTrim = 1, musicTrim = 1 } = {}) {
     return ctx;
   }
   function unlock() {
+    // iOS: play through the ring/silent switch, like a music app (Safari 17+).
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
     if (!ensure()) return;
+    if (unlocked && ctx.state === 'running') return;
     unlocked = true;
     if (ctx.state === 'suspended') ctx.resume().then(emit, () => {});
     emit();
   }
-  ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, true));
+  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, true));
   // Keep playing in a background tab: people leave the music on while they work. (Browsers
   // don't throttle audible tabs, so the music keeps time.) Wake the context if the OS paused it.
   document.addEventListener('visibilitychange', () => {
