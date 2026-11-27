@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Wilt Your Way to Wealth</title>
-<meta name="description" content="A cozy incremental game about finding value in forgotten things, on a little old computer.">
+<meta name="description" content="A cozy incremental game about finding value in forgotten things: a travelling tinkerer helps small coastal businesses grow.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="vendor/fonts/dotgothic16/font.css">
 <link rel="stylesheet" href="vendor/fonts/pixelify-sans/font.css">
@@ -17,44 +17,29 @@
 } }
 </script>
 </head>
-<body data-app="desktop">
-<!-- The computer: boot screen, menu bar, desktop. Its name is deliberately undecided, so nothing shows one. -->
-<div id="boot" class="boot" aria-hidden="true">
-  <canvas id="bootIcon" width="32" height="32"></canvas>
-  <div class="bootbar"><b id="bootFill"></b></div>
-</div>
-<header class="menubar" id="menubar">
-  <div class="mbmenu">
-    <button type="button" class="mb glyph" id="sysBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="sysMenu" aria-label="System menu"><canvas id="glyph" width="14" height="14"></canvas></button>
-    <div class="menulist" id="sysMenu" role="menu" hidden>
-      <button type="button" role="menuitem" id="aboutBtn">About This Computer…</button>
-      <hr>
-      <button type="button" role="menuitem" id="soundBtn">Sound…</button>
-      <button type="button" role="menuitem" id="saveBtn">Save Disk…</button>
-      <hr>
-      <button type="button" role="menuitem" id="deskBtn">Show Desktop</button>
-    </div>
+<body data-town="lowmarsh">
+<!-- PROVISIONAL INTERFACE, for the art director's review: no operating-system chrome. A title, the
+     coast road (the towns the tinkerer knows), and a few plain controls. -->
+<header class="road" id="road">
+  <h1 class="title">Wilt Your Way to Wealth</h1>
+  <nav class="coast" id="coast" aria-label="The coast road"></nav>
+  <div class="controls">
+    <button type="button" class="ctl shopbtn" id="shopBtn" data-for="lowmarsh" aria-expanded="false" aria-controls="cwin" hidden>Catalogue <span id="afford"></span></button>
+    <button type="button" class="ctl shopbtn" id="tw-shopBtn" data-for="tanglewake" aria-expanded="false" aria-controls="tw-cwin" hidden>Chandlery <span id="tw-afford"></span></button>
+    <button type="button" class="ctl" id="lettersBtn" aria-haspopup="dialog">Letters <span id="unread"></span></button>
+    <button type="button" class="ctl" id="soundBtn" aria-haspopup="dialog">Sound</button>
+    <button type="button" class="ctl" id="saveBtn" aria-haspopup="dialog">Save</button>
+    <button type="button" class="ctl" id="aboutBtn" aria-haspopup="dialog">About</button>
   </div>
-  <b class="mb appname" id="appName">Desktop</b>
-  <button type="button" class="mb shopbtn" id="shopBtn" data-for="wilt" data-pop="cwin" aria-expanded="false" aria-controls="cwin" hidden>Catalogue <span id="afford"></span></button>
-  <button type="button" class="mb shopbtn" id="tw-shopBtn" data-for="tanglewake" data-pop="tw-cwin" aria-expanded="false" aria-controls="tw-cwin" hidden>Chandlery <span id="tw-afford"></span></button>
-  <span class="spacer"></span>
-  <div class="mbmenu right">
-    <button type="button" class="mb switcher" id="switchBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="switchMenu" aria-label="Switch application"><canvas id="switchIcon" width="16" height="16"></canvas><span aria-hidden="true">▾</span></button>
-    <div class="menulist" id="switchMenu" role="menu" hidden></div>
-  </div>
-  <span class="mb clock" id="clock" aria-hidden="true"></span>
 </header>
-<div class="desktop" id="desktop">
-  <div class="icons" id="icons" role="list" aria-label="Desktop"></div>
-</div>
-<div class="wrap" id="apps">
+<div class="travel" id="travel" hidden><span id="travelText"></span></div>
+<div class="wrap" id="towns">
   <div class="game">
     <main>
       <!-- ================= Lowmarsh: Tumble Hill ================= -->
-      <section data-for="wilt">
+      <section data-for="lowmarsh">
         <div class="win">
-          <div class="bar"><button type="button" class="closebox" data-close-app aria-label="Close Wilt Your Way to Wealth"></button><h2>Wilt Your Way to Wealth</h2><span class="bar-r">Lowmarsh · <span id="stalkLbl">knee-high</span></span></div>
+          <div class="bar"><h2>Lowmarsh · Tumble Hill</h2><span class="bar-r">the flower’s kite recycling · <span id="stalkLbl">knee-high</span></span></div>
           <div class="stagewrap">
             <canvas id="stage" width="400" height="260" aria-label="A muddy kite on the hilltop. Drag across it to scratch the mud off."></canvas>
             <div class="alert" id="alert" role="status" hidden></div>
@@ -70,7 +55,7 @@
             <div class="xrows" id="xrows"></div>
           </div>
           <div class="meter" id="meter" tabindex="0" aria-describedby="tip">
-            <div class="lbl"><span>Seven figures: <b id="earned">$0</b> of $1,000,000 earned</span><span id="incRate"></span></div>
+            <div class="lbl"><span>Seven figures for the flower: <b id="earned">$0</b> of $1,000,000 earned</span><span id="incRate"></span></div>
             <div class="track"><b id="meterFill"></b></div>
             <div class="goalnote" id="goalNote" hidden></div>
             <button type="button" class="mac def facebtn" id="faceBtn" hidden>Face the gale</button>
@@ -95,7 +80,7 @@
       <!-- ================= Tanglewake: the harbour ================= -->
       <section data-for="tanglewake">
         <div class="win">
-          <div class="bar"><button type="button" class="closebox" data-close-app aria-label="Close"></button><h2 class="apptitle" data-app-title="tanglewake">Reel Your Way to Riches</h2><span class="bar-r">the harbour · <span id="tw-pierLbl">stub</span></span></div>
+          <div class="bar"><h2>Tanglewake · the harbour</h2><span class="bar-r">the heron’s salvage · <span id="tw-pierLbl">stub</span></span></div>
           <div class="stagewrap">
             <canvas id="tw-stage" width="400" height="260" tabindex="0" aria-label="Tanglewake harbour. Tap a glint on the water to cast, then hold to reel. Keyboard: Space casts, then hold Space to reel."></canvas>
             <div class="alert" id="tw-alert" role="status" hidden></div>
@@ -112,7 +97,7 @@
             <div class="stock" id="tw-stock"></div>
           </div>
           <div class="meter" id="tw-meter" tabindex="0" aria-describedby="tip">
-            <div class="lbl"><span>Nine figures: <b id="tw-earned">$0</b> of $100,000,000 at auction</span><span id="tw-incRate"></span></div>
+            <div class="lbl"><span>Nine figures for the heron: <b id="tw-earned">$0</b> of $100,000,000 at auction</span><span id="tw-incRate"></span></div>
             <div class="track"><b id="tw-meterFill"></b></div>
             <div class="goalnote" id="tw-goalNote" hidden></div>
             <button type="button" class="mac def facebtn" id="tw-faceBtn" hidden>Hook the big one</button>
@@ -139,7 +124,7 @@
 
 <!-- The catalogues: modal windows over the game, opened from the menu bar -->
 <div class="shade" id="shade" hidden></div>
-<div class="win pop" id="cwin" data-for="wilt" role="dialog" aria-modal="true" aria-labelledby="cwinTitle" hidden>
+<div class="win pop" id="cwin" data-for="lowmarsh" role="dialog" aria-modal="true" aria-labelledby="cwinTitle" hidden>
   <div class="bar"><h2 id="cwinTitle">Catalogue</h2></div><button class="close" type="button" data-pop-close aria-label="Close the catalogue">×</button>
   <div class="popbody">
     <div id="shop" class="shop"></div>
@@ -154,18 +139,6 @@
   </div>
 </div>
 <div id="tip" role="tooltip" hidden></div>
-
-<!-- An installer, for a disk that turns up on the desktop -->
-<div class="win installer" id="installer" role="dialog" aria-labelledby="instTitle" hidden>
-  <div class="bar"><button type="button" class="closebox" id="instClose" aria-label="Close the installer"></button><h2 id="instTitle">Installer</h2></div>
-  <div class="body">
-    <div class="instrow"><canvas id="instIcon" width="64" height="64"></canvas><p id="instText"></p></div>
-    <div class="instprog" id="instProg" hidden><div class="track"><b id="instFill"></b></div><p class="hint" id="instFile"></p></div>
-    <div class="btns"><button type="button" class="mac def" id="instGo">Install</button></div>
-  </div>
-</div>
-<!-- Classic window-opening outlines -->
-<div id="zoom" aria-hidden="true"></div>
 
 <dialog class="win" id="soundDlg" aria-labelledby="soundTitle">
   <div class="bar"><h2 id="soundTitle">Sound</h2></div><button class="close" type="button" data-close>×</button>
@@ -188,21 +161,30 @@
     <p id="saveMsg" class="hint"></p>
   </div>
 </dialog>
-<dialog class="win" id="noticeDlg" aria-labelledby="noticeTitle">
-  <div class="bar"><h2 id="noticeTitle">Notice</h2></div>
+<!-- A letter, and the post: letters received and the arrangements between businesses -->
+<dialog class="win letter" id="letterDlg" aria-labelledby="letterTitle">
+  <div class="bar"><h2 id="letterTitle">A letter</h2></div>
   <div class="body">
-    <div class="aboutrow"><canvas id="noticeIcon" width="32" height="32"></canvas><p id="noticeText"></p></div>
-    <div class="btns" id="noticeBtns"></div>
+    <p class="from" id="letterFrom"></p>
+    <div id="letterBody"></div>
+    <p class="sign" id="letterSign"></p>
+    <p class="hint" id="letterOffer"></p>
+    <div class="btns" id="letterBtns"></div>
+  </div>
+</dialog>
+<dialog class="win" id="postDlg" aria-labelledby="postTitle">
+  <div class="bar"><h2 id="postTitle">Letters</h2></div><button class="close" type="button" data-close>×</button>
+  <div class="body">
+    <ul class="postlist" id="postList"></ul>
+    <div id="arrangements"></div>
   </div>
 </dialog>
 <dialog class="win" id="aboutDlg" aria-labelledby="aboutTitle">
-  <div class="bar"><h2 id="aboutTitle">About This Computer</h2></div><button class="close" type="button" data-close>×</button>
+  <div class="bar"><h2 id="aboutTitle">About</h2></div><button class="close" type="button" data-close>×</button>
   <div class="body">
-    <div class="aboutrow"><canvas id="aboutIcon" width="32" height="32"></canvas><div><b>System Software 1.0</b><br><span class="hint">Built-in memory: 512K</span></div></div>
-    <p class="hint">Installed software:</p>
-    <ul class="memlist" id="memList"></ul>
-    <hr>
-    <p>Wilt Your Way to Wealth began as a day of <a href="https://incremendle.com/wilt-your-way-to-wealth/" rel="noopener">Incremendle</a>. Free software under the <a href="LICENSE">GNU AGPL 3.0 or later</a>. Built with <a href="https://strudel.cc" rel="noopener">Strudel</a> (AGPL-3.0-or-later); DotGothic16 and Pixelify Sans (SIL OFL 1.1); icons from Material Design Icons and Material Symbols (Apache-2.0) and Fluent Emoji High Contrast (MIT), redrawn in 1-bit; the palette “Blessing” by clarigariccus.</p>
+    <p><b>Wilt Your Way to Wealth</b>: a cozy incremental game about finding value in forgotten things. It began as a day of <a href="https://incremendle.com/wilt-your-way-to-wealth/" rel="noopener">Incremendle</a>.</p>
+    <p>Free software under the <a href="LICENSE">GNU AGPL 3.0 or later</a>. Built with <a href="https://strudel.cc" rel="noopener">Strudel</a> (AGPL-3.0-or-later); DotGothic16 and Pixelify Sans (SIL OFL 1.1); icons from Material Design Icons and Material Symbols (Apache-2.0) and Fluent Emoji High Contrast (MIT), redrawn in 1-bit; the palette “Blessing” by clarigariccus.</p>
+    <p class="hint">This interface is a prototype for review. Its look is not final.</p>
   </div>
 </dialog>
 
