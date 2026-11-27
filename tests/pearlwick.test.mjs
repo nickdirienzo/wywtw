@@ -9,7 +9,8 @@ import { loadApp } from '../src/computer.mjs';
 
 const here = new URL('..', import.meta.url).pathname;
 const fresh = (seed = 5) => { setRandom(rng(seed)); return E.newState(); };
-const onBench = (S, kind = 'teapot') => { S.bench = E.makeObject(S, kind, { noSet: true }); return S.bench; };
+const onBench = (S, kind = 'teapot') => { S.bench = E.makeObject(S, kind); return S.bench; };
+const mend = (S, o, polish = o.sweet) => { o.shards.forEach((s, k) => { s.rot = 0; const t = E.target(o, s); E.fitShard(S, k, t.x, t.y); }); o.polish = polish; return E.shelve(S); };
 
 for (const seed of [11, 12, 13, 14]) {
   test(`Pearlwick paces like a game (seed ${seed})`, () => {
@@ -22,7 +23,7 @@ for (const seed of [11, 12, 13, 14]) {
     const auto = Math.min(r.firstAppr, r.firstAuction) / r.played;
     assert.ok(auto > 0.1 && auto < 0.32, `automation arrives about a fifth of the way in (${(auto * 100).toFixed(0)}%)`);
     assert.ok(r.S.recycled > 50 && r.S.restored > 200, 'the bot both restores and recycles');
-    assert.ok(r.S.apprMade > 0 && r.S.auctioned > 0, 'apprentices and the evening auction both do work');
+    assert.ok(r.S.apprMade > 0 && r.S.brokered > 0, 'apprentices and the auctioneer both do work');
   });
 }
 
@@ -41,35 +42,64 @@ test('over-polishing strips the patina and lowers the value', () => {
   E.polishStep(S, 0.5, false); assert.equal(o.holdT, 0, 'letting go resets the cloth');
 });
 
-test('a set is worth more together than its pieces apart', () => {
+test('over-polishing means fewer units of stock; careful work means more', () => {
   const S = fresh();
-  const pc = (id, value) => ({ id, lot: id, kind: 'candlestick', set: 99, setSize: 3, value, t: 0 });
-  S.shelf = [pc(1, 10), pc(2, 10), pc(3, 10)];
-  const apart = 3 * E.fairOf(S, [S.shelf[0]]);
-  assert.ok(E.fairOf(S, S.shelf.slice(0, 2)) > 2 * E.fairOf(S, [S.shelf[0]]), 'a pair beats two singles');
-  assert.ok(E.fairOf(S, S.shelf) > 1.5 * apart, 'the full set is worth far more');
-  // collectors (with a card index) ask for the whole set at once
-  S.up.cardindex = 1; S.offers = [];
-  const of = E.makeOffer(S);
-  assert.equal(of.pieces.length, 3, 'the offer is for the set');
-  // the evening auction leaves an unfinished set alone (unless the shelf is full)
-  S.shelf = [pc(1, 10), pc(2, 10), { id: 4, lot: 4, kind: 'teapot', set: null, value: 5, t: 0 }]; S.lv.auction = 1; S.shelfLv = 3;
-  assert.deepEqual(E.auctionPick(S).map(x => x.id), [4]);
+  const units = (polish, misfit) => { setRandom(rng(9)); const s2 = E.newState(); const o = onBench(s2, 'vase'); E.restore(s2); if (misfit) o.grade -= 0.2; return mend(s2, o, polish === 'sweet' ? o.sweet : polish).units; };
+  const right = units('sweet'), over = units(1.5), crooked = units('sweet', true);
+  assert.ok(over < right * 0.7, `over-polished: ${over.toFixed(2)} vs ${right.toFixed(2)} pieces`);
+  assert.ok(crooked < right, 're-glued shards: fewer units');
+  void S;
 });
 
-test('judging: recycling pays at once; restoring needs shelf room and takes the shards', () => {
-  const S = fresh(), o = onBench(S);
-  assert.equal(E.appraise(S).known, true);
-  const before = S.cash, got = E.recycle(S);
-  assert.ok(got > 0 && S.cash === before + got && !S.bench, 'recycled for its materials, instantly');
-  onBench(S, 'vase');
-  S.shelf = Array.from({ length: E.shelfCap(S) }, (_, i) => ({ id: 1000 + i, kind: 'cup', value: 1, t: 0 }));
-  assert.equal(E.restore(S), false, 'a full shelf: no room to restore');
-  S.shelf = [];
-  assert.equal(E.restore(S), true);
-  assert.equal(S.bench.phase, 'fit');
-  assert.ok(S.bench.shards.length >= 3, 'broken into shards');
+test('income comes only from the market: restoring and recycling make stock, selling makes money', () => {
+  const S = fresh(), o = onBench(S, 'teapot');
+  E.appraise(S); const q = E.recycle(S);
+  assert.ok(q > 0 && S.inv.oddments === q && S.cash === 0, 'recycling makes oddments, not money');
+  const o2 = onBench(S, 'cup'); E.restore(S); const pc = mend(S, o2);
+  assert.ok(pc.units > 0 && S.inv.bricabrac === pc.units && S.cash === 0, 'restoring makes stock of its category');
+  const got = E.sell(S, 'bricabrac');
+  assert.ok(got > 0 && S.cash === got && S.earned === got && S.inv.bricabrac === 0);
   void o;
+});
+
+test('the market sags as you sell and climbs back; more buyers deepen it', () => {
+  const S = fresh();
+  S.inv.bricabrac = 200;
+  const p0 = E.price(S, 'bricabrac');
+  E.sell(S, 'bricabrac', 40);
+  assert.ok(E.price(S, 'bricabrac') < p0 * 0.6, 'selling a lot at once sags the price');
+  for (let i = 0; i < 1200; i++) E.step(S, 0.1, { background: true });
+  assert.ok(S.mk.bricabrac.sat > 0.95, 'it climbs back');
+  const d0 = E.depth(S, 'bricabrac'); S.cash = 1e6; E.buyLine(S, 'buyers');
+  assert.ok(E.depth(S, 'bricabrac') > 2 * d0, 'More Buyers deepens the market');
+  assert.deepEqual(E.unlockedMats(E.newState()), ['oddments', 'bricabrac'], 'finer lines unlock with grander houses');
+});
+
+test('the auctioneer sells only at or above the usual price, keeping it at three quarters or better', () => {
+  const S = fresh(); S.up.broker = 1; S.inv.bricabrac = 500;
+  for (const m of E.MAT_IDS) S.mk[m].drift = 0;
+  const o = E.step(S, 4.01, { background: true });
+  assert.ok(o.broker && S.inv.bricabrac < 500 && S.cash > 0, 'sells the easy part');
+  assert.ok(S.mk.bricabrac.sat >= 0.74, 'never below three quarters');
+  S.mk.bricabrac.shock = 0.55; const c = S.cash; S.brokerT = 0;
+  for (let i = 0; i < 50; i++) E.step(S, 0.1, { background: true });
+  assert.equal(S.cash, c, 'holds when the price is low');
+});
+
+test('a famous collector is a rumour (one category ×1.8); a dealer clearing stock is a glut', () => {
+  const S = fresh(); S.tier = 2;
+  const ev = E.startEvent(S, 'collector');
+  assert.ok(ev.mat && ev.mat !== 'oddments' && S.mk[ev.mat].shock === 1.8);
+  E.endEvent(S); assert.equal(S.mk[ev.mat].shock, 1);
+  const g = E.startEvent(S, 'dealer'); assert.equal(S.mk[g.mat].shock, 0.55);
+  E.endEvent(S); assert.equal(S.mk[g.mat].shock, 1);
+});
+
+test('judging: a fake makes little stock; a fine rare piece makes a lot', () => {
+  const S = fresh(); let fake, rare;
+  for (let i = 0; i < 400 && !(fake && rare); i++) { const o = E.makeObject(S, 'vase'); if (o.fake) fake = o; if (o.rarity === 'rare' || o.rarity === 'very rare') rare = o; }
+  assert.ok(E.estUnits(S, fake) < E.estUnits(S, rare) / 5, 'appraisal matters');
+  assert.ok(E.estValue(S, fake) < 2.4 * E.scrapValue(S, fake) || E.estValue(S, fake) < E.estValue(S, rare) / 5);
 });
 
 test('fitting: a shard snaps when near its spot and the right way up; a wrong fit costs grade', () => {
@@ -88,47 +118,34 @@ test('fitting: a shard snaps when near its spot and the right way up; a wrong fi
   assert.equal(o.phase, 'polish', 'whole again: on to the polish');
   o.polish = o.sweet;
   const pc = E.shelve(S);
-  assert.ok(pc.value > 0 && S.shelf.includes(pc) && S.restored === 1, 'onto the shelf');
+  assert.ok(pc.units > 0 && S.inv.china === pc.units && S.restored === 1, 'into stock');
 });
 
-test('offers: accept now or wait; they expire', () => {
-  const S = fresh();
-  S.shelf = [{ id: 1, lot: 1, kind: 'teapot', value: 20, t: 0 }];
-  const of = E.makeOffer(S);
-  assert.ok(of && of.amt > 0 && of.until > S.t);
-  const t = of.until - S.t;
-  E.step(S, t + 0.1);
-  assert.ok(!S.offers.find(x => x.id === of.id), 'gone once it expires');
-  S.offers = [];
-  const of2 = E.makeOffer(S), cash = S.cash;
-  assert.equal(E.accept(S, of2.id), of2.amt);
-  assert.equal(S.cash, cash + of2.amt);
-  assert.equal(S.shelf.length, 0, 'the piece leaves the shelf');
-});
-
-test('reputation rises with good restorations and lifts offers', () => {
-  const S = fresh(), r0 = E.repMult(S);
-  for (let i = 0; i < 20; i++) { const o = onBench(S, 'cup'); E.restore(S); o.shards.forEach((s, k) => { s.rot = 0; const t = E.target(o, s); E.fitShard(S, k, t.x, t.y); }); o.polish = o.sweet; E.shelve(S); S.shelf = []; }
-  assert.ok(E.repMult(S) > r0, 'good work is talked about');
+test('reputation rises with good restorations and brings buyers (a deeper market)', () => {
+  const S = fresh(), d0 = E.depth(S, 'bricabrac');
+  for (let i = 0; i < 20; i++) { const o = onBench(S, 'cup'); E.restore(S); mend(S, o); }
+  assert.ok(E.depth(S, 'bricabrac') > d0, 'good work is talked about');
   const rep = S.rep;
   const o = onBench(S, 'cup'); E.restore(S); o.shards.forEach((s, k) => { s.rot = 0; const t = E.target(o, s); E.fitShard(S, k, t.x, t.y); }); o.polish = 1.5; E.shelve(S);
   assert.ok(S.rep < rep, 'over-polished work lowers it');
 });
 
-test('automation: apprentices and the evening auction work on in the background and while away', () => {
+test('automation: apprentices and the auctioneer work on in the background and while away', () => {
   const S = fresh();
-  S.appr = 2; S.lv.auction = 1; S.shelfLv = 4;
+  S.appr = 2; S.up.broker = 1;
   for (let i = 0; i < 2000; i++) E.step(S, 0.1, { background: true });
   assert.ok(S.apprMade > 0, 'apprentices restore simple things');
-  assert.ok(S.auctioned > 0 && S.earned > 0, 'the auction sells at dusk');
+  assert.ok(S.brokered > 0 && S.earned > 0, 'the auctioneer sells');
   assert.equal(S.ev, null, 'no new events start while the game is in the background');
   const e0 = S.earned, got = E.offline(S, 10 * 3600);
   assert.ok(got && got.secs === E.AWAY_CAP, 'time away is capped at two hours');
-  assert.ok(got.cash > 0 && S.earned === e0 + got.cash);
-  // about a thirtieth of an attended shop
+  assert.ok(got.cash > 0 && Math.abs(S.earned - e0 - got.cash) < 1e-6);
+  const S2 = fresh(); S2.appr = 2; const half = E.offline(S2, 3600).cash;
+  const S3 = fresh(); S3.appr = 2; S3.up.broker = 1; const tq = E.offline(S3, 3600).cash;
+  assert.ok(Math.abs(tq / half - 1.5) < 1e-6, 'three quarters through the auctioneer, half without');
   const att = runPolish({ seed: 11 });
   assert.ok(got.cash / got.secs < att.S.earned / att.played / 10, 'away earns a small fraction of attended play');
-  assert.equal(E.offline(E.newState(), 3600), null, 'nothing away without apprentices and an auction');
+  assert.equal(E.offline(E.newState(), 3600), null, 'nothing away without apprentices');
 });
 
 test('the finale, the ending and the postgame', () => {
@@ -149,7 +166,8 @@ test('saves round-trip through the computer', () => {
   const S = fresh(); onBench(S); E.restore(S); S.up.loupe = 1; S.lv.glue = 2;
   const back = loadApp('pearlwick', JSON.parse(JSON.stringify(S)));
   assert.equal(back.bench.shards.length, S.bench.shards.length);
-  assert.equal(back.up.loupe, 1); assert.equal(back.lv.glue, 2); assert.equal(back.lv.auction, 0);
+  assert.equal(back.up.loupe, 1); assert.equal(back.lv.glue, 2); assert.equal(back.lv.buyers, 0);
+  assert.equal(back.mk.bricabrac.sat, 1); assert.equal(back.inv.objets, 0);
 });
 
 test('the reveal is protected: Pearlwick names no other game, protagonist or the computer', () => {

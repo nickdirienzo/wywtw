@@ -4,9 +4,9 @@
 // restores it when it is worth well over its scrap and there's room on the shelf, recycles it when it
 // isn't (or the shelf is full). Fits shards at human speed: a drag takes about a second, a tap turns a
 // shard a quarter, and now and then they misjudge which way up it goes and have to re-glue. Polishes
-// by holding and lets go near the sweet spot, reacting a little late. Checks the collectors' offers
-// every couple of seconds: takes fair-or-better ones, holds out on pieces of an unfinished set, sells
-// cheaper when the shelf is full. Buys the cheapest affordable thing (grander houses first, when it
+// by holding and lets go near the sweet spot, reacting a little late. Checks the trade every ~6 s
+// and sells what's at or above its usual price (not all of it at once), plays rumours and gluts, and
+// only dumps stock when it's piling up. Buys the cheapest affordable thing (grander houses first, when it
 // can), saving up when the next house is close.
 // The game stands alone: it starts from nothing and nothing comes in from any other game.
 import * as E from '../src/towns/pearlwick/economy.mjs';
@@ -19,7 +19,7 @@ export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: g
   const rnd = r0 || rng(seed); if (!r0) setRandom(rnd);
   const S = given || E.newState();
   const log = [];
-  let played = 0, sitT = 0, offerT = 0, busy = 0, incRate = 0, lastEarn = 0, stopAt = null;
+  let played = 0, sitT = 0, sellT = 0, busy = 0, incRate = 0, lastEarn = 0, stopAt = null;
   const mark = what => log.push([played, what]);
   const gauss = () => (rnd() + rnd() + rnd() - 1.5) * 1.4;
   const DT = 0.1, SIT = sit * 60, AWAY = away * 3600;
@@ -27,9 +27,8 @@ export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: g
   while (!S.ended && played < 8 * 3600) {
     const o = E.step(S, DT);
     onStep?.(DT);
-    played += DT; sitT += DT; offerT += DT; busy -= DT;
+    played += DT; sitT += DT; sellT += DT; busy -= DT;
     if (o.ev === 'start') mark(`  ~ ${E.EVENTS[S.ev.id].name}`);
-    if (o.auction && verbose) mark(`  $ auction: ${o.auction.n} lots ${gns(o.auction.cash)}`);
     // ---- the bench ----
     const b = S.bench;
     if (b?.phase === 'polish') {
@@ -45,12 +44,7 @@ export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: g
         else {
           const est = E.estValue(S, b), scrap = E.scrapValue(S, b);
           const worth = est > 2.4 * scrap + 0.4 * incRate * b.n;
-          if (worth && E.shelfFree(S) <= 0) {
-            // make room: sell the best waiting offer if there is one
-            const best = S.offers.slice().sort((x, y) => y.amt / y.fair - x.amt / x.fair)[0];
-            if (best && best.amt >= best.fair * 0.75) E.accept(S, best.id);
-          }
-          if (worth && E.canRestore(S)) { E.restore(S); busy = 0.8; }
+          if (worth) { E.restore(S); busy = 0.8; }
           else { E.recycle(S); busy = 0.7; }
         }
       } else if (b.phase === 'fit') {
@@ -66,16 +60,15 @@ export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: g
         busy = 1.15 + 0.28 * taps + (r === 'misfit' ? 0.9 : r === 'loose' ? 0.4 : 0);
       }
     }
-    // ---- collectors ----
-    if (offerT >= 2) {
-      offerT = 0;
-      for (const of of S.offers.slice()) {
-        if (!S.offers.includes(of)) continue;
-        const pcs = S.shelf.filter(x => of.pieces.includes(x.id));
-        const incomplete = pcs[0]?.set && E.setOnShelf(S, pcs[0].set).length > pcs.length;
-        const full = E.shelfFree(S) <= 1, ending = of.until - S.t < 4;
-        const need = incomplete ? (full ? 1.0 : 1.2) : full ? 0.86 : ending ? 0.92 : 1.0;
-        if (of.amt >= of.fair * need) E.accept(S, of.id);
+    // ---- the trade ----
+    if (sellT >= 6) {
+      sellT = 0;
+      for (const m of E.unlockedMats(S)) {
+        if (S.inv[m] <= 0) continue;
+        const good = E.fair(S, m) >= E.MATS[m].base * 0.95 && !(S.ev?.id === 'dealer' && S.ev.mat === m);
+        const d = E.depth(S, m);
+        if (good && S.mk[m].sat > 0.6) E.sell(S, m, Math.min(S.inv[m], d * Math.log(S.mk[m].sat / 0.5)));
+        else if (S.inv[m] > 4 * d) E.sell(S, m, S.inv[m] - 3 * d);
       }
     }
     if (E.ready(S)) { mark(`*** ${gns(S.earned)}: the Pier Ballroom mirror (finale) ***`); E.startShowdown(S); busy = 3; }
@@ -98,7 +91,7 @@ export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: g
       if (!pick.go()) break;
       mark(pick.n);
       if (pick.n === 'appr' && firstAppr == null) firstAppr = played;
-      if (pick.n === 'Evening Auction' && firstAuction == null) firstAuction = played;
+      if (pick.n === 'The Auctioneer' && firstAuction == null) firstAuction = played;
     }
     if (Math.floor(played / 30) !== Math.floor((played - DT) / 30)) { incRate = (S.earned - lastEarn) / 30; lastEarn = S.earned; }
     if (sitT >= SIT && !S.ended && !S.show) {
@@ -107,7 +100,7 @@ export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: g
       mark(`--- away ${away}h: ${got ? got.pieces : 0} pieces, +${gns(got ? got.cash : 0)} ---`);
     }
     if (verbose && Math.floor(played / 300) !== Math.floor((played - DT) / 300))
-      mark(`    [${fmtT(played)}] earned ${gns(S.earned)} cash ${gns(S.cash)} restored ${S.restored} (appr ${S.apprMade}) recycled ${S.recycled} sold ${S.salesN} misfits ${S.misfits} rep ${S.rep.toFixed(0)} shelf ${S.shelf.length}/${E.shelfCap(S)} box ${S.box.length} offers ${S.offers.length} inc ${gns(incRate)}/s`);
+      mark(`    [${fmtT(played)}] earned ${gns(S.earned)} cash ${gns(S.cash)} restored ${S.restored} (appr ${S.apprMade}) recycled ${S.recycled} misfits ${S.misfits} rep ${S.rep.toFixed(0)} box ${S.box.length} inv ${E.MAT_IDS.filter(m => S.inv[m] > 0.5).map(m => m + ':' + Math.round(S.inv[m])).join(' ')} inc ${gns(incRate)}/s`);
   }
   if (S.show && !S.ended) { /* ran out of time mid-finale */ }
   let prev = 0; const gaps = [];
@@ -115,7 +108,7 @@ export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: g
   gaps.sort((a, b) => a - b);
   const purchases = log.filter(([, w]) => !/^( {2}[~!$]|---|\*\*\*| {4}\[)/.test(w));
   return { S, log, played, gaps, firstAppr, firstAuction, firstBuy: purchases[0]?.[0],
-    summary: `ended=${S.ended} played ${fmtT(played)} · first buy ${fmtT(purchases[0]?.[0] ?? 0)} · apprentice ${firstAppr != null ? fmtT(firstAppr) : '-'} · auction ${firstAuction != null ? fmtT(firstAuction) : '-'} · ${S.restored} restored (${S.apprMade} by apprentices) · ${S.recycled} recycled · ${S.salesN} sold (${S.auctioned} at auction) · misfits ${S.misfits} · overpolished ${S.overpolished} · rep ${S.rep.toFixed(0)} · ${gaps.length} purchases · median gap ${gaps[gaps.length >> 1]?.toFixed(1)}s · max ${gaps[gaps.length - 1]?.toFixed(0)}s · events ${S.evN}` };
+    summary: `ended=${S.ended} played ${fmtT(played)} · first buy ${fmtT(purchases[0]?.[0] ?? 0)} · apprentice ${firstAppr != null ? fmtT(firstAppr) : '-'} · auctioneer ${firstAuction != null ? fmtT(firstAuction) : '-'} · ${S.restored} restored (${S.apprMade} by apprentices) · ${S.recycled} recycled · auctioneer sales ${S.brokered} · misfits ${S.misfits} · overpolished ${S.overpolished} · rep ${S.rep.toFixed(0)} · ${gaps.length} purchases · median gap ${gaps[gaps.length >> 1]?.toFixed(1)}s · max ${gaps[gaps.length - 1]?.toFixed(0)}s · events ${S.evN}` };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

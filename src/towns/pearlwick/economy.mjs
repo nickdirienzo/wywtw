@@ -10,13 +10,16 @@
 //   - Fit: broken things come as shards. Each one snaps into the outline when it is near its spot
 //     and turned the right way up. A mis-fit has to be re-glued, and costs grade.
 //   - Finish: a light polish. Past the sweet spot the cloth strips the patina, and the value falls.
-// Restored pieces go on the shelf. Collectors make one-off offers on them that expire; pieces of a
-// set are worth more together; a good reputation lifts every offer. Later an apprentice restores the
-// simple things (slowly, imperfectly) and an evening auction sells shelf pieces at a fair price.
+// Restored pieces become stock: units of their category (bric-à-brac, fine china, silver & brass,
+// clocks, glassware, objets d'art), more units for a finer piece better mended. Recycled things become
+// oddments. All of it sells on the Pearlwick trade, the series' shared commodity market: you are the
+// only seller, each sale sags the price, and it climbs back. Later an apprentice restores the simple
+// things (slowly, imperfectly) and an auctioneer sells the easy part of anything at a good price.
 //
-// Money is guineas, and there are fewer, bigger sales than the other shops on this coast: the goal is
-// a quarter of a million guineas. Randomness only through R().
+// Money is guineas; the goal is a quarter of a million. Randomness only through R().
 import { R, pickWeighted } from '../../core/rng.mjs';
+import { createMarket } from '../../core/market.mjs';
+import { autoSell, priceEvent, endPriceEvent, awaySales } from '../../core/exchange.mjs';
 
 export const GOAL = 250_000;          // guineas taken at the shop, all time: a quarter of a million
 export const W = 400, H = 260;        // the page's canvas; positions below are in its pixels
@@ -44,7 +47,7 @@ export const KINDS = {
   // the villas
   vase:     { name: 'vase', tier: 1, mat: 'porcelain', w: 66, h: 96, shards: [3, 5],
               shape: [e(.5, .64, .44, .34), r(.34, .12, .32, .3), e(.5, .1, .26, .07)] },
-  carriageclock: { name: 'carriage clock', tier: 1, mat: 'brass', w: 70, h: 88, shards: [3, 5],
+  carriageclock: { name: 'carriage clock', tier: 2, mat: 'brass', w: 70, h: 88, shards: [3, 5],
               shape: [r(.08, .18, .84, .8), r(.28, .02, .44, .1), r(.36, .05, .28, .05, 'cut'), r(.3, .1, .08, .1), r(.62, .1, .08, .1)] },
   cruet:    { name: 'cruet', tier: 1, mat: 'silver', w: 84, h: 84, shards: [3, 5],
               shape: [e(.5, .92, .46, .08), r(.12, .34, .2, .56), r(.4, .14, .2, .76), r(.68, .34, .2, .56), e(.22, .32, .1, .06), e(.5, .12, .1, .06), e(.78, .32, .1, .06), r(.06, .6, .88, .06)] },
@@ -57,7 +60,7 @@ export const KINDS = {
               shape: [e(.5, .62, .46, .28), e(.5, .38, .38, .14), e(.5, .2, .08, .08), r(.18, .84, .12, .14), r(.7, .84, .12, .14)] },
   barometer: { name: 'barometer', tier: 2, mat: 'wood', w: 64, h: 100, shards: [3, 6],
               shape: [e(.5, .7, .46, .28), r(.36, .04, .28, .48), e(.5, .05, .2, .05)] },
-  oillamp:  { name: 'oil lamp', tier: 2, mat: 'brass', w: 64, h: 100, shards: [3, 6],
+  oillamp:  { name: 'oil lamp', tier: 1, mat: 'brass', w: 64, h: 100, shards: [3, 6],
               shape: [e(.5, .58, .38, .16), r(.3, .72, .4, .22), e(.5, .95, .34, .05), r(.4, .12, .2, .36), e(.5, .1, .14, .06)] },
   // the manor
   punchbowl: { name: 'punch bowl', tier: 3, mat: 'glass', w: 100, h: 84, shards: [4, 7],
@@ -84,7 +87,8 @@ export const KIND_IDS = Object.keys(KINDS).filter(k => !KINDS[k].special);
 
 export const TIER_BASE = [4, 13, 38, 105, 460];     // a typical restored piece, guineas
 export const TIERS = ['bungalows', 'villas', 'the rectory', 'the manor', 'the Hall'];
-export const MATS = {
+// What each object is made of (its look, and what recycling it yields).
+export const STUFF = {
   porcelain: { name: 'porcelain', scrap: 0.10 },
   silver:    { name: 'silver',    scrap: 0.30 },
   brass:     { name: 'brass',     scrap: 0.18 },
@@ -100,6 +104,24 @@ export const MAKERS = {
   glass:     ['Fairlie', 'Ostrander', 'Lisle', 'Murano (perhaps)'],
   none:      ['—'],
 };
+// ---------- The trade: what the shop sells ----------
+// Every restored piece becomes units of its category; everything recycled becomes oddments.
+export const MATS = {
+  oddments:  { name: 'Oddments',         unit: 'boxes',  base: 0.4, depth: 30, tier: 0 },
+  bricabrac: { name: 'Bric-à-brac',      unit: 'pieces', base: 4,   depth: 5,  tier: 0 },
+  china:     { name: 'Fine China',       unit: 'pieces', base: 14,  depth: 4,  tier: 1 },
+  silver:    { name: 'Silver & Brass',   unit: 'pieces', base: 16,  depth: 4,  tier: 1 },
+  clocks:    { name: 'Clocks',           unit: 'pieces', base: 45,  depth: 3,  tier: 2 },
+  glass:     { name: 'Glassware',        unit: 'lots',   base: 120, depth: 3,  tier: 3 },
+  objets:    { name: "Objets d'Art",     unit: 'pieces', base: 480, depth: 2,  tier: 4 },
+};
+export const MAT_IDS = Object.keys(MATS);
+export const CAT = {
+  teapot: 'bricabrac', cup: 'bricabrac', candlestick: 'bricabrac', frame: 'bricabrac', jug: 'bricabrac',
+  vase: 'china', figurine: 'china', tureen: 'china', cruet: 'silver', oillamp: 'silver', urn: 'silver', epergne: 'silver',
+  carriageclock: 'clocks', barometer: 'clocks', clockface: 'clocks', punchbowl: 'glass', mirror: 'objets', globe: 'objets', harp: 'objets',
+};
+export const RECOVER = 30;
 export const FAMOUS = new Set(['Royal Pearlwick', 'Hester Vane', 'Arbuthnot', 'Quennell', 'Murano (perhaps)']);
 export const ERAS = [['Edwardian', 1], ['Victorian', 1.25], ['Regency', 1.6], ['Georgian', 2]];
 export const RARITY = [['common', 1, 60], ['uncommon', 1.6, 24], ['rare', 3, 9], ['very rare', 6, 2.5], ['a reproduction', 0.15, 4.5]];
@@ -165,12 +187,8 @@ export function makeObject(S, kind = pickWeighted(kindWeights(S)), opts = {}) {
   const K = KINDS[kind], tier = K.tier, B = TIER_BASE[Math.min(4, tier)];
   const o = { id: S.nextId++, lot: ++S.lotN, kind, tier, mat: K.mat, phase: 'arrive', known: false, grade: 1, misfits: 0, polish: 0, holdT: 0, shards: [] };
   if (K.special) { Object.assign(o, { maker: '—', era: '—', rarity: '—', cond: 1, value: 0, scrap: 0, sweet: 0.7, n: 0 }); return o; }
-  // a set: carry on one that's open (same kind), or start a new one now and then
-  let set = null;
-  const open = S.sets.filter(s => s.kind === kind && s.made < s.size);
-  if (open.length && (R() < 0.55 || opts.set)) set = open[0];
-  else if (R() < 0.14 && !opts.noSet) { set = { id: S.nextId++, kind, maker: pickR(MAKERS[K.mat]), size: R() < 0.6 ? 2 : R() < 0.7 ? 3 : 4, made: 0 }; S.sets.push(set); }
-  o.maker = set ? set.maker : pickR(MAKERS[K.mat]);
+  o.cat = CAT[kind];
+  o.maker = pickR(MAKERS[K.mat]);
   const era = pickWeighted(ERAS.map(([n], i) => [i, [5, 4, 2, 1][i] * (i <= tier ? 1.4 : 1)]));
   o.era = ERAS[era][0];
   const rar = opts.rare ? 2 + (R() < 0.3 ? 1 : 0) : pickWeighted(RARITY.map(([, , w], i) => [i, w]));
@@ -178,12 +196,11 @@ export function makeObject(S, kind = pickWeighted(kindWeights(S)), opts = {}) {
   o.fake = o.rarity === 'a reproduction';
   o.plate = K.mat === 'silver' && !o.fake && R() < 0.3;
   o.cond = Math.round((0.45 + 0.55 * R()) * 100) / 100;
-  if (set) { o.set = set.id; o.setSize = set.size; o.setIdx = set.made++; o.fake = false; o.rarity = o.rarity === 'a reproduction' ? 'common' : o.rarity; if (set.made >= set.size) S.sets = S.sets.filter(s => s !== set); }
   const [lo, hi] = K.shards;
   o.n = Math.max(lo, Math.min(hi, Math.round(lo + (1 - o.cond) / 0.55 * (hi - lo) + (R() - 0.5))));
   o.value = Math.round(B * ERAS[era][1] * RARITY.find(x => x[0] === o.rarity)[1] * (FAMOUS.has(o.maker) ? 1.5 : 1) * (o.plate ? 0.5 : 1)
     * (0.55 + 0.45 * o.cond) * (1 + 0.12 * (o.n - lo)) * between(0.85, 1.15) * 10) / 10;
-  o.scrap = Math.round(B * MATS[K.mat].scrap * (o.plate ? 0.2 : 1) * (K.w * K.h / 6400) * between(0.8, 1.2) * 10) / 10;
+  o.scrap = Math.round(B * STUFF[K.mat].scrap * (o.plate ? 0.2 : 1) * (K.w * K.h / 6400) * between(0.8, 1.2) * 10) / 10;
   o.sweet = Math.max(0.45, Math.min(0.92, 0.86 - era * 0.08 + (R() - 0.5) * 0.16));
   o.seeds = seedsFor(kind, o.n); o.n = o.seeds.length;
   return o;
@@ -199,56 +216,56 @@ export function makeFinale(S) {
 export function newState() {
   const S = blank();
   // the first box: a teapot, a cup and saucer, a candlestick: small things, to learn on
-  for (const k of ['teapot', 'cup', 'candlestick']) { const o = makeObject(S, k, { noSet: true }); S.box.push(o); S.arrivals++; }
+  for (const k of ['teapot', 'cup', 'candlestick']) { const o = makeObject(S, k); S.box.push(o); S.arrivals++; }
   return S;
 }
 function blank() {
   return {
     t: 0, cash: 0, earned: 0, sold: 0, seen: [], up: {}, ended: false, post: false, show: null,
     lastSeen: Date.now(),
-    tier: 0, lv: { glue: 0, auction: 0 }, contacts: 0, shelfLv: 0, appr: 0,
-    nextId: 1, lotN: 0, box: [], arriveT: 0, bench: null, shelf: [], offers: [], offerT: 4, sets: [],
-    jobs: [], dayT: 0, days: 0, rep: 0,
-    restored: 0, recycled: 0, misfits: 0, overpolished: 0, salesN: 0, apprMade: 0, auctioned: 0, string: 0, touches: 0,
+    tier: 0, lv: { glue: 0, buyers: 0 }, contacts: 0, shelfLv: 0, appr: 0,
+    inv: Object.fromEntries(MAT_IDS.map(m => [m, 0])), mk: market.newBook(), histT: 0, brokerT: 0,
+    nextId: 1, lotN: 0, box: [], arriveT: 0, bench: null, jobs: [], dayT: 0, days: 0, rep: 0, last: {},
+    restored: 0, recycled: 0, misfits: 0, overpolished: 0, apprMade: 0, brokered: 0, string: 0, touches: 0,
     ev: null, nextEv: 100, evN: 0, evCount: {}, lastEv: null, arrivals: 0,
   };
 }
 
 // ---------- Derived numbers ----------
 export const LINES = {
-  houses:  { name: 'Grander Houses', costs: [110, 800, 7000, 24000] },
+  houses:  { name: 'Grander Houses', costs: [110, 900, 8500, 32000] },
   glue:    { name: 'Glue', costs: [20, 300, 3000], cost: [0.1, 0.07, 0.045, 0.03],
              levels: ['Hide Glue', 'Fish Glue', 'Museum Glue'] },
-  auction: { name: 'Evening Auction', costs: [320, 2500, 9000, 30000], lots: [0, 2, 3, 4, 5], frac: [0, 0.78, 0.84, 0.9, 0.95],
-             levels: ['Evening Auction', 'Printed Catalogue', 'Gaslit Saleroom', 'Telephone Bidders'] },
+  buyers:  { name: 'More Buyers', costs: [90, 1200, 9000, 70000], depth: [1, 2.5, 6, 15, 30],
+             levels: ['Printed Catalogue', 'Gaslit Saleroom', 'Telephone Bidders', 'Overseas Agents'] },
 };
 export const lineCostOf = (S, id) => LINES[id].costs[id === 'houses' ? S.tier : S.lv[id]];
 export const lineMax = (S, id) => (id === 'houses' ? S.tier : S.lv[id]) >= LINES[id].costs.length;
 
 export const arriveEvery = S => Math.max(2.5, 8 * Math.pow(0.9, S.contacts)) / (S.ev?.id === 'rain' ? 2.5 : 1);
 export const boxCap = S => Math.min(10, 4 + Math.floor(S.contacts / 2));
-export const shelfCap = S => Math.min(24, 4 + 2 * S.shelfLv);
-export const shelfFree = S => shelfCap(S) - S.shelf.length;
 export const snapR = S => 10 * (S.up.lamp ? 1.4 : 1) * (1 + 0.08 * S.lv.glue) * (S.ev?.id === 'mist' ? 0.6 : 1);
 export const misfitCost = S => LINES.glue.cost[S.lv.glue];
 export const pRightWay = S => S.up.turntable ? 0.6 : 0.25;     // a shard comes out of the box the right way up
 export const appraiseTime = S => S.up.loupe ? 0.35 : 1.1;
-export const repMult = S => 1 + 0.8 * S.rep / 100;
-export const offerEvery = S => 16 / (1 + S.rep / 100) / (S.up.window ? 1.4 : 1) / (S.ev?.id === 'collector' ? 2.2 : 1) * (S.tier >= 3 ? 0.85 : 1);
-export const offerLife = S => S.up.cardindex ? 45 : 30;
-export const offerMax = S => S.up.cardindex ? 4 : 3;
-export const setMult = (k, size) => k <= 1 ? 1 : k >= size ? 1.4 + 0.3 * size : 1 + 0.25 * (k - 1);
+// Reputation brings buyers: it deepens every market, as do the window and the trade line.
+export const repDepth = S => 1 + 0.6 * S.rep / 100;
+export const depthMult = S => LINES.buyers.depth[S.lv.buyers] * repDepth(S) * (S.up.window ? 1.25 : 1);
+export const cabinetMult = S => 1 + 0.08 * S.shelfLv;          // display cabinets: restored stock shows better
 export const apprMax = S => S.up.manual ? 5 : 3;              // the most shards an apprentice will take on
 export const apprTime = (S, n) => (12 + 7 * n) * (S.up.manual ? 0.75 : 1) * (S.ev?.id === 'mist' ? 1.6 : 1);
 export const apprCost = S => Math.round(130 * Math.pow(1.62, S.appr));
 export const contactCost = S => Math.round(5 * Math.pow(1.34, S.contacts));
-export const shelfCost = S => Math.round(10 * Math.pow(1.6, S.shelfLv));
+export const shelfCost = S => Math.round(12 * Math.pow(1.6, S.shelfLv));
 export const apprOpen = S => S.restored >= 5 || S.appr > 0;
 export const contactOpen = () => true;
 export const shelfOpen = S => S.restored >= 1 || S.shelfLv > 0;
-export const auctionLots = S => LINES.auction.lots[S.lv.auction];
-export const auctionFrac = S => LINES.auction.frac[S.lv.auction];
 export const evGap = () => 75 + R() * 55;
+export const unlockedMats = S => MAT_IDS.filter(m => MATS[m].tier <= S.tier);
+
+// ---------- The market ----------
+export const market = createMarket({ table: MATS, recover: RECOVER, depthMult: S => depthMult(S) });
+export const { fair, price, depth, quote, sell } = market;
 
 // What a piece is worth: restored value x grade x the finish. finish(p, sweet): shine up to the sweet
 // spot (+25%), then the patina goes (down to half).
@@ -258,9 +275,14 @@ export function finish(o, S) {
   const bonus = S?.up?.chamois ? 0.3 : 0.25;
   return { shine, patina, mult: (1 + bonus * shine) * (0.5 + 0.5 * patina) };
 }
+// Restored: units of its category. A finer piece, better fitted, polished just so: more units.
 export const pieceValue = (S, o) => o.value * o.grade * finish(o, S).mult;
-export const estValue = (S, o) => o.value * finish({ polish: o.sweet, sweet: o.sweet }, S).mult * repMult(S);
-export const scrapValue = (S, o) => o.scrap * (S.ev?.id === 'scrapman' ? 2 : 1);
+export const unitsOf = (S, o) => pieceValue(S, o) * cabinetMult(S) / MATS[o.cat].base;
+export const estUnits = (S, o) => o.value * finish({ polish: o.sweet, sweet: o.sweet }, S).mult * cabinetMult(S) / MATS[o.cat].base;
+export const estValue = (S, o) => estUnits(S, o) * MATS[o.cat].base;          // at the usual price
+// Recycled: oddments, by weight of material.
+export const scrapUnits = (S, o) => o.scrap / MATS.oddments.base;
+export const scrapValue = (S, o) => o.scrap;                                   // at the usual price
 
 // ---------- The bench: one object at a time ----------
 export function takeNext(S) {
@@ -276,14 +298,14 @@ export function appraise(S) {
 export function recycle(S) {
   const o = S.bench; if (!o || !(o.phase === 'arrive' || o.phase === 'judged') || o.finale) return 0;
   if (KINDS[o.kind].special) return keep(S);
-  const got = scrapValue(S, o);
-  S.cash += got; S.earned += got; S.sold += got; S.recycled++;
-  S.bench = null; S.lastRecycle = { kind: o.kind, got, mat: o.mat };
-  return got;
+  const q = scrapUnits(S, o);
+  S.inv.oddments += q; S.recycled++;
+  S.bench = null; S.lastRecycle = { kind: o.kind, q, mat: o.mat };
+  return q;
 }
 // The reel of string can't be restored or recycled. It is kept. Nobody says why.
 export function keep(S) { const o = S.bench; if (!o || !KINDS[o.kind].special || o.finale) return 0; S.string = 1; S.bench = null; return 0; }
-export function canRestore(S) { const o = S.bench; return !!o && (o.phase === 'arrive' || o.phase === 'judged') && (o.finale || shelfFree(S) > 0); }
+export function canRestore(S) { const o = S.bench; return !!o && (o.phase === 'arrive' || o.phase === 'judged'); }
 export function restore(S) {
   const o = S.bench; if (!o || !canRestore(S)) return false;
   if (KINDS[o.kind].special && !o.finale) { keep(S); return true; }
@@ -328,7 +350,7 @@ export function polishStep(S, dt, holding) {
   } else o.holdT = 0;
   return finish(o, S);
 }
-// Done: the piece goes on the shelf (or, for the great mirror, back on the ballroom wall).
+// Done: the piece goes into stock (or, for the great mirror, back on the ballroom wall).
 export function shelve(S) {
   const o = S.bench; if (!o || o.phase !== 'polish') return null;
   const f = finish(o, S), q = o.grade * (0.5 + 0.5 * f.patina) * (0.9 + 0.1 * f.shine);
@@ -336,61 +358,9 @@ export function shelve(S) {
   S.rep = Math.max(0, Math.min(100, S.rep + (q - 0.62) * 1.8 * (S.up.sign ? 1.5 : 1)));
   S.bench = null;
   if (o.finale) { S.grade = q; S.show = null; S.ended = true; return { finale: true, q }; }
-  const piece = shelfPiece(S, o, pieceValue(S, o), q);
-  S.shelf.push(piece); S.restored++;
-  return piece;
-}
-function shelfPiece(S, o, value, q) {
-  return { id: o.id, lot: o.lot, kind: o.kind, maker: o.maker, era: o.era, rarity: o.rarity, set: o.set || null, setSize: o.setSize || 0,
-    value: Math.round(value * 10) / 10, q: Math.round(q * 100) / 100, t: S.t, appr: !!o.appr };
-}
-
-// ---------- Collectors: one-off offers ----------
-export const COLLECTORS = ['Mrs Fennimore', 'the Colonel', 'Lady Applegarth', 'Mr Quill', 'a man in a boater', 'the Misses Pell',
-  'Dr Ambrose', 'Canon Thwaite', 'a lady with a lorgnette', 'Mr Pargeter', 'two sisters in matching hats', 'a very quiet man'];
-export const setOnShelf = (S, setId) => S.shelf.filter(x => x.set === setId);
-export const fairOf = (S, pieces) => pieces.reduce((a, x) => a + x.value, 0) * (pieces[0]?.set ? setMult(pieces.length, pieces[0].setSize) : 1) * repMult(S);
-export function makeOffer(S) {
-  const taken = new Set(S.offers.flatMap(o => o.pieces));
-  const free = S.shelf.filter(x => !taken.has(x.id));
-  if (!free.length || S.offers.length >= offerMax(S)) return null;
-  const pc = free[Math.floor(R() * free.length)];
-  let pieces = [pc];
-  if (pc.set) { const all = setOnShelf(S, pc.set).filter(x => !taken.has(x.id)); if (all.length > 1 && (S.up.cardindex || R() < 0.65)) pieces = all; }
-  const k = S.ev?.id === 'collector' ? 1.25 : 1;
-  const fair = fairOf(S, pieces);
-  const amt = Math.round(fair * (0.68 + 0.6 * R()) * k * 10) / 10;
-  const o = { id: S.nextId++, who: COLLECTORS[Math.floor(R() * COLLECTORS.length)], pieces: pieces.map(x => x.id), amt, fair, t0: S.t, until: S.t + offerLife(S) * (0.8 + 0.4 * R()) };
-  S.offers.push(o);
-  return o;
-}
-export function accept(S, offerId) {
-  const o = S.offers.find(x => x.id === offerId); if (!o || (S.ended && !S.post)) return 0;
-  const ids = new Set(o.pieces);
-  S.shelf = S.shelf.filter(x => !ids.has(x.id));
-  S.offers = S.offers.filter(x => x !== o && !x.pieces.some(id => ids.has(id)));
-  S.cash += o.amt; S.earned += o.amt; S.sold += o.amt; S.salesN += o.pieces.length;
-  return o.amt;
-}
-export function decline(S, offerId) { S.offers = S.offers.filter(x => x.id !== offerId); }
-
-// ---------- The evening auction ----------
-// At dusk it sells the pieces that have sat longest (it leaves the pieces of an unfinished set, unless
-// the shelf is full), at a fair price: a fraction of what they're worth, lifted by reputation.
-export function auctionPick(S) {
-  const n = auctionLots(S); if (!n || !S.shelf.length) return [];
-  const full = shelfFree(S) <= 0;
-  const keepSet = x => x.set && setOnShelf(S, x.set).length < x.setSize && !full;
-  return S.shelf.filter(x => !keepSet(x)).sort((a, b) => a.t - b.t).slice(0, n);
-}
-export function runAuction(S) {
-  const lots = auctionPick(S); if (!lots.length) return null;
-  const ids = new Set(lots.map(x => x.id));
-  const cash = lots.reduce((a, x) => a + x.value, 0) * repMult(S) * auctionFrac(S);
-  S.shelf = S.shelf.filter(x => !ids.has(x.id));
-  S.offers = S.offers.filter(o => !o.pieces.some(id => ids.has(id)));
-  S.cash += cash; S.earned += cash; S.sold += cash; S.salesN += lots.length; S.auctioned += lots.length;
-  return { n: lots.length, cash, lots };
+  const units = unitsOf(S, o);
+  S.inv[o.cat] += units; S.restored++; S.last[o.cat] = o.kind;
+  return { lot: o.lot, kind: o.kind, cat: o.cat, units, q };
 }
 
 // ---------- Apprentices: automation ----------
@@ -405,21 +375,21 @@ export function apprenticeStep(S, dt, out) {
       const i = S.box.findIndex(o => !KINDS[o.kind].special && o.n <= apprMax(S));
       if (i < 0) continue;
       const o = S.box[i];
-      if (!apprWorth(o)) { S.box.splice(i, 1); const got = o.scrap; S.cash += got; S.earned += got; S.sold += got; S.recycled++; out.appr.push({ recycled: o.kind, got }); continue; }
-      if (shelfFree(S) - S.jobs.filter(x => x.o).length <= 0) continue;
-      S.box.splice(i, 1); j.o = o; j.t = 0; j.dur = apprTime(S, o.n);
+      S.box.splice(i, 1);
+      if (!apprWorth(o)) { const q = scrapUnits(S, o); S.inv.oddments += q; S.recycled++; out.appr.push({ recycled: o.kind, q }); continue; }
+      j.o = o; j.t = 0; j.dur = apprTime(S, o.n);
       continue;
     }
     j.t += dt * (S.ev?.id === 'mist' ? 1 / 1.6 : 1);
-    if (j.t >= j.dur && shelfFree(S) > 0) {
+    if (j.t >= j.dur) {
       const o = j.o; j.o = null;
       o.grade = S.up.manual ? 0.72 + 0.2 * R() : 0.58 + 0.24 * R();
-      o.polish = o.sweet * (0.6 + 0.6 * R()); o.appr = true;
+      o.polish = o.sweet * (0.6 + 0.6 * R());
       const f = finish(o, S), q = o.grade * (0.5 + 0.5 * f.patina) * (0.9 + 0.1 * f.shine);
-      const piece = shelfPiece(S, o, pieceValue(S, o), q);
-      S.shelf.push(piece); S.apprMade++; S.restored++;
-      S.rep = Math.max(0, Math.min(100, S.rep + (q - 0.62) * 1.2));
-      out.appr.push({ piece });
+      const units = unitsOf(S, o);
+      S.inv[o.cat] += units; S.apprMade++; S.restored++; S.last[o.cat] = o.kind;
+      S.rep = Math.max(0, Math.min(100, S.rep + (q - 0.62) * 0.7));
+      out.appr.push({ kind: o.kind, cat: o.cat, units });
     }
   }
 }
@@ -432,7 +402,7 @@ export function addArrival(S, kind, opts) {
   const o = makeObject(S, kind, opts); S.box.push(o); return o;
 }
 export function step(S, dt, { background = false } = {}) {
-  const out = { arrived: 0, appr: [], offers: [], expired: 0, auction: null, ev: null };
+  const out = { arrived: 0, appr: [], broker: null, ev: null };
   if (S.ended && !S.post) return out;
   S.t += dt;
   const finale = !!S.show;
@@ -442,17 +412,14 @@ export function step(S, dt, { background = false } = {}) {
     while (S.arriveT >= every) { S.arriveT -= every; if (S.box.length < boxCap(S)) { addArrival(S); out.arrived++; } else S.arriveT = 0; }
   }
   if (S.appr) apprenticeStep(S, dt, out);
-  // collectors
-  const before = S.offers.length;
-  S.offers = S.offers.filter(o => o.until > S.t);
-  out.expired = before - S.offers.length;
-  if (!finale && S.ev?.id !== 'rain') {
-    S.offerT -= dt * Math.min(1, 0.4 + S.shelf.length / 5);
-    if (S.offerT <= 0) { S.offerT = offerEvery(S) * (0.6 + 0.8 * R()); const o = makeOffer(S); if (o) out.offers.push(o); }
+  market.step(S, dt);
+  // the auctioneer: sells the easy part of anything at or above its usual price
+  if (S.up.broker) {
+    S.brokerT += dt;
+    if (S.brokerT >= 4) { S.brokerT = 0; const sold = autoSell(market, S, unlockedMats(S)); if (sold.length) { out.broker = sold; S.brokered += sold.length; } }
   }
-  // the day: the evening auction at dusk
   S.dayT += dt;
-  if (S.dayT >= DAY) { S.dayT -= DAY; S.days++; if (S.lv.auction) out.auction = runAuction(S); }
+  if (S.dayT >= DAY) { S.dayT -= DAY; S.days++; }
   if (S.ev) { if (S.t >= S.ev.until) { endEvent(S); out.ev = 'end'; } }
   else if (!finale && !background && S.t >= S.nextEv) { startEvent(S); out.ev = 'start'; }
   return out;
@@ -460,57 +427,65 @@ export function step(S, dt, { background = false } = {}) {
 
 // ---------- Events ----------
 export const EVENTS = {
-  collector: { name: 'A famous collector in town', secs: 45 },  // offers come twice as often, and higher
+  collector: { name: 'A famous collector in town', secs: 45 },  // rumour: one category ×1.8
+  dealer:    { name: 'A dealer clearing stock', secs: 45 },     // glut: one category ×0.55
   grand:     { name: 'A grand house clearance', secs: 20 },     // three fine things arrive at once
   mist:      { name: 'Sea mist', secs: 40 },                    // glue won't take: shards snap from closer; apprentices slow
-  rain:      { name: 'Rain on the promenade', secs: 35 },       // nobody comes in; attics get cleared
-  scrapman:  { name: 'The scrap man', secs: 40 },              // recycling pays double
+  rain:      { name: 'Rain on the promenade', secs: 35 },       // attics get cleared: boxes come faster
+  scrapman:  { name: 'The scrap man', secs: 40 },              // oddments ×2
 };
 export function eventPool(S) {
   const p = ['collector', 'mist', 'rain', 'scrapman'];
   if (S.restored >= 4) p.push('grand');
+  if (S.tier >= 1) p.push('dealer');
   return p;
 }
 export function startEvent(S, id) {
   const pool = eventPool(S);
   if (!id) { const opts = pool.filter(e => e !== S.lastEv); id = !S.evCount.grand && pool.includes('grand') && S.evN >= 1 ? 'grand' : opts[Math.floor(R() * opts.length)]; }
-  S.ev = { id, until: S.t + EVENTS[id].secs };
+  const secs = EVENTS[id].secs, goods = unlockedMats(S).filter(m => m !== 'oddments');
+  if (id === 'collector') S.ev = priceEvent(S, goods, 'rumour', secs, { id });
+  else if (id === 'dealer') S.ev = priceEvent(S, goods, 'glut', secs, { id });
+  else if (id === 'scrapman') { S.ev = { id, until: S.t + secs, mat: 'oddments' }; S.mk.oddments.shock = 2; }
+  else S.ev = { id, until: S.t + secs };
   if (id === 'grand') {
     const t = Math.min(4, S.tier + 1), ks = KIND_IDS.filter(k => KINDS[k].tier === t);
-    for (let i = 0; i < 3; i++) addArrival(S, ks[Math.floor(R() * ks.length)], { noSet: true });
+    for (let i = 0; i < 3; i++) addArrival(S, ks[Math.floor(R() * ks.length)]);
   }
   S.evN++; S.evCount[id] = (S.evCount[id] || 0) + 1; S.lastEv = id;
   return S.ev;
 }
-export function endEvent(S) { S.ev = null; S.nextEv = S.t + evGap(S); }
+export function endEvent(S) { endPriceEvent(S, S.ev); S.ev = null; S.nextEv = S.t + evGap(S); }
 
 // ---------- Buying ----------
 // kind 'odd': does nothing (it shows in the shop, though). need: house tier to show.
 export const UP = {
   bell:      { name: 'Bell over the Door', cost: 6, kind: 'odd', need: 0,
-               desc: 'A brass bell on a curl of spring. It rings when a collector comes in. It rang before, too, in a sense. Does nothing.' },
+               desc: 'A brass bell on a curl of spring. It rings when a buyer comes in. It rang before, too, in a sense. Does nothing.' },
   loupe:     { name: 'Jeweller’s Loupe', cost: 15, need: 0,
                desc: 'Turn a piece over and read its marks at a glance. Every shard shows a tiny maker’s mark on its top edge, so you can see which way up it goes.' },
   touch:     { name: '“Please Do Not Touch”', cost: 30, kind: 'odd', need: 0,
                desc: 'A hand-lettered card for the shelf. Everyone touches it. Does nothing.' },
   lamp:      { name: 'Anglepoise Lamp', cost: 45, need: 0,
                desc: 'A good light over the mat. You can see where each shard goes: it snaps in from further away.' },
+  ledger:    { name: 'Dealer’s Price Ledger', cost: 70, need: 0,
+               desc: 'Every price the trade has paid, written down in pencil. Each line of stock gets a two-minute price chart, so you can sell near the top.' },
   chamois:   { name: 'Chamois Leather', cost: 120, need: 1,
                desc: 'A soft leather for the finish. It slows down as you near the sweet spot, and the shine is worth a little more.' },
   turntable: { name: 'Turntable', cost: 200, need: 1,
                desc: 'A cake stand that spins. Turn the whole piece instead of every shard: shards come out of the box the right way up far more often.' },
+  broker:    { name: 'The Auctioneer', cost: 320, need: 1,
+               desc: 'A retired auctioneer with a gavel and a good voice. Every few seconds he sells the easy part of any stock that is fetching its usual price or better, and keeps going while you are away.' },
   window:    { name: 'Window Display', cost: 300, need: 1,
-               desc: 'A velvet cushion in the window, and one good piece on it. Collectors come in more often.' },
+               desc: 'A velvet cushion in the window, and one good piece on it. More buyers come in: every market is a quarter deeper.' },
   aspidistra:{ name: 'Aspidistra', cost: 450, kind: 'odd', need: 1,
                desc: 'In a brass pot by the door. It has been in every antiques shop since antiques shops began. Does nothing.' },
-  cardindex: { name: 'Card Index of Collectors', cost: 1200, need: 2,
-               desc: 'Who collects what, in a shoebox. Offers last longer, one more collector can be waiting, and they ask for whole sets.' },
   manual:    { name: 'Apprentice’s Manual', cost: 1800, need: 2,
                desc: 'Written by the tortoise, slowly, in longhand. Apprentices take on things in up to five pieces, work faster, and glue straighter.' },
   telescope: { name: 'Brass Telescope', cost: 2500, kind: 'odd', need: 2,
                desc: 'On the windowsill, pointed at the pier. The Pier Ballroom has been shut for years. Does nothing.' },
   sign:      { name: 'Gilt Shop Sign', cost: 6000, need: 3,
-               desc: 'Painted over the door in gold leaf. Good work is talked about: reputation climbs half as fast again.' },
+               desc: 'Painted over the door in gold leaf. Good work is talked about: reputation (which brings buyers) climbs half as fast again.' },
   cosy:      { name: 'Tea Cosy', cost: 15000, kind: 'odd', need: 3,
                desc: 'Knitted, for the teapot. Worn by the tortoise. Does nothing.' },
 };
@@ -528,7 +503,7 @@ export function buyLine(S, id) {
 }
 export const REP = {
   contacts: { name: 'Clearance Contacts', cost: contactCost, open: contactOpen, max: 24 },
-  shelf:    { name: 'Shelf Space', cost: shelfCost, open: shelfOpen, max: 10 },
+  shelf:    { name: 'Display Cabinets', cost: shelfCost, open: shelfOpen, max: 10 },
   appr:     { name: 'Apprentices', cost: apprCost, open: apprOpen, max: 6 },
 };
 export const repCount = (S, id) => id === 'contacts' ? S.contacts : id === 'shelf' ? S.shelfLv : S.appr;
@@ -543,7 +518,6 @@ export const ready = S => S.earned >= GOAL && S.tier >= 4 && !S.show && !S.ended
 export function startShowdown(S) {
   if (S.bench) { const o = S.bench; if (!o.finale) { o.phase = 'arrive'; o.known = false; o.shards = []; o.grade = 1; o.polish = 0; S.box.unshift(o); } }
   S.ev && endEvent(S);
-  S.offers = [];
   S.show = { t: S.t };
   S.bench = makeFinale(S);
   restore(S);
@@ -551,23 +525,24 @@ export function startShowdown(S) {
 }
 
 // ---------- Time away ----------
-// The apprentices keep restoring the simple things, and the evening auction sells them: about a
-// thirtieth of an attended shop.
+// The apprentices keep restoring the simple things; the trade buys them at half the usual price, or
+// three quarters through the auctioneer. About a thirtieth of an attended shop.
 export const AWAY_CAP = 2 * 3600, AWAY_SHARE = 0.03;
-export function meanValue(S) {
-  const w = kindWeights(S), tot = w.reduce((a, [, v]) => a + v, 0);
-  return w.reduce((a, [k, v]) => a + TIER_BASE[KINDS[k].tier] * 1.35 * v / tot, 0);
+export function apprRates(S) {
+  const per = Object.fromEntries(MAT_IDS.map(m => [m, 0]));
+  const w = kindWeights(S), tot = w.reduce((a, [, v]) => a + v, 0) || 1;
+  const rate = S.appr / apprTime({ ...S, ev: null }, 3) * 0.6;   // simple pieces a second (about 60% of the box is simple)
+  const q = S.up.manual ? 0.82 : 0.7;
+  for (const [k, v] of w) per[CAT[k]] += rate * v / tot * TIER_BASE[KINDS[k].tier] * 1.35 * q * cabinetMult(S) / MATS[CAT[k]].base;
+  return { rate, per };
 }
-export function apprRate(S) { const n = 3; return S.appr / apprTime({ ...S, ev: null }, n) * 0.6; }   // simple pieces a second (about 60% of the box is simple)
 export function offline(S, secs) {
   secs = Math.min(secs, AWAY_CAP);
-  if (secs < 60 || (S.ended && !S.post) || S.show || !S.appr || !S.lv.auction) return null;
-  const rate = Math.min(apprRate(S), auctionLots(S) / DAY);
-  const q = S.up.manual ? 0.82 : 0.7;
-  const pieces = rate * secs * AWAY_SHARE;
-  const cash = pieces * meanValue(S) * q * repMult(S) * auctionFrac(S);
-  S.cash += cash; S.earned += cash; S.sold += cash; S.salesN += Math.floor(pieces); S.auctioned += Math.floor(pieces);
-  S.offers = [];
+  if (secs < 60 || (S.ended && !S.post) || S.show || !S.appr) return null;
+  const { rate, per } = apprRates(S);
+  const got = awaySales(market, S, per, secs, { broker: !!S.up.broker, share: AWAY_SHARE });
+  const pieces = Math.floor(rate * secs * AWAY_SHARE);
+  S.restored += pieces;
   while (S.box.length < boxCap(S)) addArrival(S);
-  return { secs, pieces: Math.floor(pieces), cash };
+  return { secs, pieces, cash: got.cash };
 }
