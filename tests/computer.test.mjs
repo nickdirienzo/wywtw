@@ -151,3 +151,28 @@ test('spoiler guard: the fishing game does not mention the flower’s world', ()
   const fishing = html.slice(html.indexOf('<section data-for="tanglewake">'));
   assert.ok(!/Lowmarsh|Tumble Hill|seminar|flower|Kite Club/i.test(fishing.slice(0, fishing.indexOf('</section>', fishing.indexOf('tw-ending')))), 'index.html fishing section');
 });
+
+// The reveal, across the whole series: no game's player-facing text names the series, another game's
+// protagonist, or another game's world. Neighbouring towns may come up as ordinary places, and each
+// game may carry its one unexplained seed.
+test('spoiler guard, every game: no game names another game’s protagonist, title or world', () => {
+  const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  const strings = f => (read(f).match(/(['"`])(?:\\.|(?!\1).)*\1/g) || []).filter(s => !s.startsWith("'./") && !s.startsWith("'../"));
+  const GAMES = {
+    wilt:       { files: ['src/towns/lowmarsh/page.mjs'], own: /flower|seminar|Kite Club|L\.K\.C|Tumble Hill|Lowmarsh/i },
+    tanglewake: { files: ['src/towns/tanglewake/page.mjs', 'src/towns/tanglewake/economy.mjs'], own: /heron/i },
+    tinspar:    { files: ['src/towns/tinspar/page.mjs', 'src/towns/tinspar/economy.mjs'], own: /\bmole\b/i },
+    pearlwick:  { files: ['src/towns/pearlwick/page.mjs', 'src/towns/pearlwick/economy.mjs'], own: /tortoise/i },
+    cove:       { files: ['src/towns/cove/page.mjs', 'src/towns/cove/economy.mjs'], own: /\bcrab\b/i },
+  };
+  const TITLES = { wilt: 'Wilt Your Way to Wealth', tanglewake: 'Reel Your Way', tinspar: 'Scrap Your Way', pearlwick: 'Polish Your Way', cove: 'Sink Your Way' };
+  const seeds = /festival kite frame|very good string/;   // the cove's kite frame; Pearlwick's reel of string
+  for (const [id, g] of Object.entries(GAMES)) {
+    for (const f of g.files) for (const s of strings(f)) {
+      for (const [other, t] of Object.entries(TITLES)) if (other !== id) assert.ok(!s.includes(t), `${f} names another game, ${t}: ${s.slice(0, 100)}`);
+      if (id !== 'wilt') assert.ok(!/Your Way to/.test(s), `${f} names a title from the series: ${s.slice(0, 100)}`);
+      for (const [other, o] of Object.entries(GAMES)) if (other !== id && o.own.test(s) && !seeds.test(s))
+        assert.fail(`${f} mentions ${other}'s world: ${s.slice(0, 120)}`);
+    }
+  }
+});

@@ -1,13 +1,16 @@
-// Headless pacing sim for the computer so far: node sim/campaign.mjs [seed] [-v]
+// Headless pacing sim for the whole computer: node sim/campaign.mjs [seed] [-v]
 // Wilt Your Way to Wealth is played the way sim/lowmarsh.mjs plays it (the original's reasonable
-// player) until the Tremendous. Finishing it makes the fishing game available; it's installed and
-// played the way sim/tanglewake.mjs plays it, from $0, while the hill keeps running in the background
-// on worms and the magpie. The two games never share money or stock.
+// player) until the Tremendous. Finishing each game makes the next one available; it's installed and
+// played by its own sim's bot, from $0, while every finished game keeps running in the background on
+// its own automation (after "keep going"). The games never share money or stock.
 import * as Computer from '../src/computer.mjs';
 import * as E from '../src/towns/lowmarsh/economy.mjs';
 import { rng, setRandom } from '../src/core/rng.mjs';
 import { money } from '../src/core/fmt.mjs';
 import { runTanglewake, fmtT } from './tanglewake.mjs';
+import { runScrap } from './tinspar.mjs';
+import { runPolish } from './pearlwick.mjs';
+import { runSink } from './cove.mjs';
 
 export function playLowmarsh(C, rnd, { sit = 30, away = 3, log = [] } = {}) {
   const S = C.apps.wilt, SIT = sit * 60, AWAY = away * 3600, DT = 0.1;
@@ -67,16 +70,29 @@ export function runCampaign({ seed = 7, verbose = false } = {}) {
   const tw = C.apps.tanglewake;
   const arrive = { lowCash: lm.cash, fishCash: tw.cash };
   let bgT = 0, bgStart = lm.earned, samples = [];
+  const bg = dt => Computer.tick(C, dt, C.focus);
   const r = runTanglewake({
     S: tw, rnd, verbose,
     onStep: dt => {
-      Computer.tick(C, dt, 'tanglewake');
+      bg(dt);
       bgT += dt;
       if (Math.floor(bgT / 600) !== Math.floor((bgT - dt) / 600)) samples.push([bgT, lm.earned, lm.cash]);
     },
     onAway: secs => Computer.away(C, secs).tanglewake,
   });
-  return { C, log, tLow, tTangle: r.played, total: tLow + r.played, arrive, unlocked: t0.unlocked, tangle: r,
+  // The rest of the series, in order: each turns up when the one before it is finished.
+  const later = [];
+  for (const [id, run] of [['tinspar', runScrap], ['pearlwick', runPolish], ['cove', runSink]]) {
+    const o = Computer.tick(C, 0);
+    if (!C.available.includes(id)) { later.push({ id, missing: true }); break; }
+    for (const g of C.installed) C.apps[g].post = true;          // "keep going" on everything finished
+    Computer.install(C, id); Computer.launch(C, id);
+    const rr = run({ S: C.apps[id], rnd, onStep: bg, onAway: secs => Computer.away(C, secs)[id] });
+    later.push({ id, played: rr.played, summary: rr.summary, unlocked: o.unlocked });
+  }
+  Computer.tick(C, 0);
+  const tLater = later.reduce((a, x) => a + (x.played || 0), 0);
+  return { C, log, tLow, tTangle: r.played, later, total: tLow + r.played + tLater, arrive, unlocked: t0.unlocked, tangle: r,
     lowBg: (lm.earned - bgStart) / Math.max(1, bgT), samples };
 }
 
@@ -88,5 +104,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const [t, e, cash] of c.samples) console.log(`  bg ${fmtT(t)}: the hill has earned ${money(e)} · its cash ${money(cash)}`);
   console.log(`\nFishing game: ${c.tangle.summary}`);
   console.log(`The hill in the background: ${money(c.lowBg)}/s on average (its own money, never the heron's)`);
-  console.log(`Both games: ${fmtT(c.total)} of play`);
+  for (const x of c.later) console.log(x.missing ? `${x.id}: never turned up!` : `${x.id}: ${x.summary}`);
+  console.log(`\nAll five games: ${fmtT(c.total)} of play · installed: ${c.C.installed.join(', ')} · finished: ${Object.keys(c.C.completed).join(', ')}`);
 }

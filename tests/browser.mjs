@@ -135,7 +135,7 @@ async function journey() {
   if (!(k1 > k0)) fail(`the hill did not work in the background (${k0} → ${k1})`);
   await page.screenshot({ path: `${out}8-desktop-two.png` });
   // audio: the desktop is quiet (each game plays its own music)
-  await page.waitForTimeout(3500);
+  await page.waitForTimeout(6000);   // the harbour's pads release slowly, with reverb: let them fade
   const quiet = await musicLevel(page);
   if (quiet > 0.01) fail(`the desktop should be quiet (music peak ${quiet})`);
   // 7. reload: everything as it was
@@ -168,6 +168,55 @@ async function journey() {
   await page.screenshot({ path: `${out}9-fishing-ending.png`, fullPage: true });
   await page.click('#tw-againBtn');
   if ((await page.evaluate(() => window.__game.C.available.join())) !== 'tinspar') fail('finishing the second game should turn up the third disk');
+  await page.close();
+}
+
+// ---------- The whole series: each finished game turns up the next disk; install it; it runs ----------
+async function series() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  watch(page, 'series');
+  await page.goto(url + '?debug'); await ready(page);
+  const chain = ['wilt', 'tanglewake', 'tinspar', 'pearlwick', 'cove'];
+  for (let i = 1; i < chain.length; i++) {
+    const prev = chain[i - 1], id = chain[i];
+    // finish the previous game (installing it first if needed), then close to the desktop
+    await page.evaluate(async ([prev]) => { const g = window.__game; if (!g.C.installed.includes(prev)) await g.open(prev); g.finish(prev); g.C.apps[prev].post = true; }, [prev]);
+    await page.waitForFunction(id => window.__game.C.available.includes(id), id, { timeout: 5000 }).catch(() => fail(`series: ${id} never turned up after ${prev}`));
+    await page.evaluate(() => window.__game.closeApp());
+    await page.waitForSelector('#noticeDlg[open]', { timeout: 4000 }).then(() => page.click('#noticeBtns button:not(.def)')).catch(() => fail(`series: no notice for ${id}`));
+    await page.waitForTimeout(300);
+    // install through the installer
+    await openIcon(page, `.icon.disk[data-id="${id}"]`);
+    await page.click('#instGo');
+    await page.waitForFunction(() => document.getElementById('instGo').textContent === 'Open', null, { timeout: 8000 });
+    await page.click('#instGo'); await page.waitForTimeout(1500);
+    const st = await state(page);
+    if (st.app !== id) { fail(`series: ${id} did not open after installing (${st.app})`); continue; }
+    // it plays: time passes, the catalogue opens over the window without resizing the scene
+    const w0 = await page.evaluate(id => window.__game.pages[id].stage?.getBoundingClientRect().width, id);
+    if (!(w0 > 300)) fail(`series: ${id} scene is ${w0}px wide`);
+    await page.evaluate(id => { const S = window.__game.C.apps[id]; S.cash += 1e6; }, id);
+    await page.waitForTimeout(1200);
+    const btn = page.locator(`.shopbtn[data-for="${id}"]`);
+    if (await btn.isVisible()) {
+      await btn.click(); await page.waitForTimeout(250);
+      const r = await page.evaluate(id => ({ open: [...document.querySelectorAll('.pop')].some(p => !p.hidden && p.dataset.for === id), w: window.__game.pages[id].stage.getBoundingClientRect().width }), id);
+      if (!r.open) fail(`series: ${id} catalogue did not open`);
+      if (Math.abs(r.w - w0) > 1) fail(`series: ${id} catalogue resized the scene`);
+      await page.screenshot({ path: `${out}series-${id}-catalogue.png` });
+      await page.keyboard.press('Escape');
+    } else fail(`series: ${id} has no catalogue button`);
+    await page.screenshot({ path: `${out}series-${id}.png` });
+  }
+  await page.evaluate(() => window.__game.closeApp()); await page.waitForTimeout(400);
+  if ((await page.locator('.icons .icon').count()) !== 5) fail('series: the desktop should show five games');
+  await page.screenshot({ path: `${out}series-desktop.png` });
+  // switch between all of them through the switcher
+  for (const id of chain) {
+    await page.click('#switchBtn');
+    await page.click(`#switchMenu button:nth-of-type(${chain.indexOf(id) + 2})`); await page.waitForTimeout(250);
+    if ((await state(page)).app !== id) fail(`series: switcher did not open ${id}`);
+  }
   await page.close();
 }
 
@@ -257,6 +306,7 @@ async function phone() {
 }
 
 try { await journey(); } catch (e) { fail('journey threw: ' + e.message.split('\n').slice(0, 4).join(' | ')); }
+try { await series(); } catch (e) { fail('series threw: ' + e.message.split('\n').slice(0, 3).join(' | ')); }
 try { await migration(); } catch (e) { fail('migration threw: ' + e.message.split('\n')[0]); }
 try { await offline(); } catch (e) { fail('offline threw: ' + e.message.split('\n')[0]); }
 try { await touch(); } catch (e) { fail('touch threw: ' + e.message.split('\n')[0]); }

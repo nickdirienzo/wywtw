@@ -90,8 +90,8 @@
   .xrow .sell:active { background: var(--ink); color: var(--paper); }
   .xrow .sell[aria-disabled="true"] { opacity: .55; cursor: default; }
   .xrow .sell:focus-visible { outline: 2px dashed var(--ink); outline-offset: 2px; }
-  .xrow.up { background: var(--mint); }
-  .xrow.down { background: var(--thistle); }
+  .xrow.rise { background: var(--mint); }   /* a market row in demand (not .up: that's a catalogue cell) */
+  .xrow.fall { background: var(--thistle); }
   .xnote { font-size: 12px; padding: 2px 8px 6px; border-top: 1px dotted var(--ink); min-height: 1.2em; }
   .shop { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; }
   .up { position: relative; min-width: 0; text-align: left; padding: 4px 7px 5px; background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; cursor: pointer; line-height: 1.15; }

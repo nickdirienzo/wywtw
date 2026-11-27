@@ -520,7 +520,7 @@ function renderBoard() {
     el.want.textContent = Object.entries(o.want).map(([k, n]) => `${Math.min(n, S.stock[k] || 0)}/${n} ${E.kindName(k, n)}`).join(' · ');
     el.pr.textContent = money(o.price);
     el.left.textContent = left < 60 ? `${Math.ceil(left)}s left` : `${Math.floor(left / 60)}m${String(Math.floor(left % 60)).padStart(2, '0')} left`;
-    el.row.classList.toggle('up', can);
+    el.row.classList.toggle('rise', can);
     el.btn.textContent = can ? `Fill ${money(o.price)}` : 'Fill';
     el.btn.setAttribute('aria-disabled', String(!can));
     const g = el.bar.getContext('2d'), f = left / o.len;
@@ -567,8 +567,8 @@ function renderScrap() {
     el.held.textContent = `${fmt(S.inv[m])} lb`;
     el.pr.textContent = money(E.price(S, m));
     el.arrow.textContent = S.ev?.mat === m ? (S.ev.id === 'buyer' ? '▲ buyer' : '▼ glut') : f >= base * 1.08 ? '▲ high' : f <= base * 0.92 ? '▼ low' : 'usual';
-    el.row.classList.toggle('up', S.ev?.mat === m && S.ev.id === 'buyer');
-    el.row.classList.toggle('down', S.ev?.mat === m && S.ev.id === 'foundry');
+    el.row.classList.toggle('rise', S.ev?.mat === m && S.ev.id === 'buyer');
+    el.row.classList.toggle('fall', S.ev?.mat === m && S.ev.id === 'foundry');
     const can = S.inv[m] >= 0.05;
     el.btn.textContent = can ? `Sell ${money(E.quote(S, m))}` : 'Sell';
     el.btn.setAttribute('aria-disabled', String(!can));

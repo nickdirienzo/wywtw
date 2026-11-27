@@ -610,8 +610,8 @@ function renderExchange(full) {
     el.held.textContent = `${fmt(S.inv[m])} ${E.MATS[m].unit}`;
     el.pr.textContent = money(E.price(S, m));
     el.arrow.textContent = S.ev?.mat === m ? (S.ev.id === 'rumour' ? '▲ rumour' : '▼ glut') : f >= base * 1.08 ? '▲ high' : f <= base * 0.92 ? '▼ low' : 'usual';
-    el.row.classList.toggle('up', S.ev?.mat === m && S.ev.id === 'rumour');
-    el.row.classList.toggle('down', S.ev?.mat === m && S.ev.id === 'glut');
+    el.row.classList.toggle('rise', S.ev?.mat === m && S.ev.id === 'rumour');
+    el.row.classList.toggle('fall', S.ev?.mat === m && S.ev.id === 'glut');
     const can = S.inv[m] >= 0.5;
     el.btn.textContent = can ? `Sell ${money(E.quote(S, m))}` : 'Sell';
     el.btn.setAttribute('aria-disabled', String(!can));
@@ -1074,7 +1074,7 @@ function awayNote(got) {
 // What the column badge counts: affordable things in the catalogue.
 const affordable = () => over() ? 0 : cells().filter(canBuy).length;
 return {
-  id: 'wilt', init, show, tick: dt => { if (!over()) tick(dt); }, draw, musicKey, awayNote, affordable, say,
+  id: 'wilt', stage, init, show, tick: dt => { if (!over()) tick(dt); }, draw, musicKey, awayNote, affordable, say,
   showAlert: (title, text, quote) => showAlert(title, text, quote),
   debug: { A, sfx, long: ['finale', 'gust'], S: () => S, E, dbg: () => ({ gale, ptr }) },
 };

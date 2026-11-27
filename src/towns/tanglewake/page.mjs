@@ -524,8 +524,8 @@ function renderExchange(full) {
     el.held.textContent = `${fmt(S.inv[m])} ${T.MATS[m].unit}`;
     el.pr.textContent = money(T.price(S, m));
     el.arrow.textContent = S.ev?.mat === m ? (S.ev.id === 'rumour' ? '▲ collector' : '▼ glut') : f >= base * 1.08 ? '▲ high' : f <= base * 0.92 ? '▼ low' : 'usual';
-    el.row.classList.toggle('up', S.ev?.mat === m && S.ev.id === 'rumour');
-    el.row.classList.toggle('down', S.ev?.mat === m && S.ev.id === 'glut');
+    el.row.classList.toggle('rise', S.ev?.mat === m && S.ev.id === 'rumour');
+    el.row.classList.toggle('fall', S.ev?.mat === m && S.ev.id === 'glut');
     const can = S.inv[m] >= 0.05;
     el.btn.textContent = can ? `Sell ${money(T.quote(S, m))}` : 'Sell';
     el.btn.setAttribute('aria-disabled', String(!can));
@@ -797,7 +797,7 @@ function show() { skyCache = null; xSig = ''; shop.reset(); rope.reset(); flight
 function awayNote(got) { return got && got.catches ? `Tanglewake: your ${S.corm} cormorants fished out ${fmt(got.catches)} things, and the auction sold them${S.up.gull ? ' through the gull' : ''}: ${money(got.cash)}.` : null; }
 const affordable = () => over() ? 0 : cells().filter(canBuy).length;
 return {
-  id: 'tanglewake', init, show, tick: dt => { if (!over()) tick(dt); }, draw: drawFrame, musicKey, awayNote, affordable, say,
+  id: 'tanglewake', stage, init, show, tick: dt => { if (!over()) tick(dt); }, draw: drawFrame, musicKey, awayNote, affordable, say,
   showAlert: (title, text, q) => alert.show(title, text, q, { icon: BOTTLE_ICON }),
   debug: { sfx, long: ['finale', 'horn'], S: () => S, T },
 };
