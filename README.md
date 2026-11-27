@@ -1,9 +1,10 @@
 # Wilt Your Way to Wealth
 
-A cozy incremental game about finding value in forgotten things, played on a little fictional
-computer. It boots with one game installed, *Wilt Your Way to Wealth*. Finish it and a disk turns up
-with another, and so on through five. Each game has its own world, money and ending, and installed games keep running while
-you play something else. See [docs/design.md](docs/design.md).
+A cozy incremental game about finding value in forgotten things and helping small communities
+prosper. You're a travelling tinkerer on a small coast. In Lowmarsh you help a wilted flower grow its
+kite-recycling business; when it reaches its milestone, a heron writes from Tanglewake. Each business
+keeps its own money and keeps working while you're elsewhere, and the businesses can start trading
+with each other. See [docs/design.md](docs/design.md).
 
 ## Play
 
@@ -13,30 +14,29 @@ Static files, no build step, works offline:
 npm run serve          # http://localhost:8080/
 ```
 
-Debug: add `?debug` to the URL for `window.__game` (`__game.finish('wilt')` finishes a game). Playtest links: `#skip-to-reel`, `#skip-to-scrap`, `#skip-to-polish`, `#skip-to-sink` finish every game before the target, install it and open it (`#skip-to-second-game` still works).
+Debug: add `?debug` to the URL for `window.__game`. `#skip-to-tanglewake` helps the flower reach its milestone and takes you to Tanglewake.
 
 ## Check
 
 ```sh
-npm test               # golden Lowmarsh sim, pacing sims, the computer model (installs, saves, migration)
-npm run check          # browser check (Playwright): boot → play → finish → disk → install → switch → reload, migration, offline, touch, phone
-npm run sim            # both games back to back on the computer model, seeded
+npm test               # golden Lowmarsh sim, pacing sims, the world (travel, letters, arrangements, saves, migration)
+npm run check          # browser check (Playwright): Lowmarsh → milestone → letter → Tanglewake → back, arrangements, migration, offline, touch, phone
+npm run sim            # both towns back to back on the world model, seeded (--no-links to compare)
 node sim/tanglewake.mjs 30 3 -v     # the fishing game alone: [sitting minutes] [hours away]
 ```
 
 ## Layout
 
-- `src/app.mjs`: the computer's shell (boot, desktop, menu bar, windows, installer, audio, frame loop)
-- `src/apps.mjs`: the software library; `src/computer.mjs`: installs, completions, saves, migration
-- `src/towns/lowmarsh/`: *Wilt Your Way to Wealth* (the original game's economy, page, music and art)
-- `src/towns/tanglewake/`: *Reel Your Way to Riches* (Tanglewake)
-- `src/towns/tinspar/`: *Scrap Your Way to Success*; `src/towns/pearlwick/`: *Polish Your Way to
-  Prosperity*; `src/towns/cove/`: *Sink Your Way to the Top*
-- `src/games.mjs`: the browser side of the library; `docs/game-contract.md`: how to add a game
-- `src/core/`: shared primitives (seeded RNG, commodity market, formatting, 1-bit drawing kit,
-  tweens/particles/rope, tooltips/shop/alerts); `src/os/`: the computer's icons
-- `sim/`, `tests/`: seeded sims, golden output, tests
-- `vendor/`: the Incremendle audio/music/sprite kit, Strudel, self-hosted fonts
+- `src/app.mjs`: the shell (the coast road, travel, letters, catalogue modal, saving, audio)
+- `src/towns.mjs`, `src/world.mjs`, `src/links.mjs`: the towns, the player's journey and saves, the
+  arrangements between businesses
+- `src/towns/lowmarsh/`, `src/towns/tanglewake/`: each town's economy, page, music and text
+- `src/text/letters.mjs`: letters; `src/pages.mjs`, `src/ui/`: browser wiring and road markers
+- `src/core/`: shared primitives (seeded RNG, commodity market and exchange, formatting, 1-bit drawing
+  kit, tweens/particles/rope, tooltips/shop/alerts)
+- `src/towns/{tinspar,pearlwick,cove}/`: provisional prototypes from an earlier direction, not in the
+  game (see `docs/revision-audit.md`)
+- `sim/`, `tests/`: seeded sims, golden output, tests; `docs/`: design, the audit, adding a town
 
 ## License
 
