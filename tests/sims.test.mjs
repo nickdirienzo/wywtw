@@ -25,17 +25,15 @@ for (const seed of [11, 12, 13]) {
   });
 }
 
-test('the whole computer: each finished game turns up the next; all five stand on their own', () => {
+test('the coast so far: the flower’s milestone opens Tanglewake; both businesses stand on their own', () => {
   const c = runCampaign({ seed: 7 });
-  const { C } = c;
-  assert.deepEqual(c.unlocked, ['tanglewake'], 'finishing the first game turns up the second');
-  assert.ok(C.apps.wilt.ended && C.apps.wilt.post, 'the hill is finished and still running');
-  assert.ok(C.apps.tanglewake.ended, 'the fishing game is finished');
-  assert.equal(c.arrive.fishCash, 0, 'the fishing game starts with nothing from the hill');
-  assert.ok(c.tTangle / 60 > 80 && c.tTangle / 60 < 170, `fishing game ${Math.round(c.tTangle / 60)} min`);
-  for (const x of c.later) assert.ok(!x.missing && x.played > 0, `${x.id} turned up and was played`);
-  assert.deepEqual(C.installed, ['wilt', 'tanglewake', 'tinspar', 'pearlwick', 'cove']);
-  assert.deepEqual(Object.keys(C.completed).sort(), ['cove', 'pearlwick', 'tanglewake', 'tinspar', 'wilt']);
-  assert.ok(c.total / 60 > 300 && c.total / 60 < 540, `all five ${Math.round(c.total / 60)} min`);
-  assert.ok(c.lowBg > 50, `the hill keeps earning in the background (${c.lowBg.toFixed(0)}/s, its own money)`);
+  const { W } = c;
+  assert.equal(c.letters[0], 'invite:tanglewake', 'the heron writes');
+  assert.ok(W.towns.lowmarsh.ended && W.towns.lowmarsh.post, 'the hill is finished and still running');
+  assert.ok(W.towns.tanglewake.ended, 'the heron’s business reaches its milestone');
+  assert.equal(c.arrive.fishCash, 0, 'the heron starts with its own money, none of the flower’s');
+  assert.ok(c.tTangle / 60 > 80 && c.tTangle / 60 < 170, `Tanglewake ${Math.round(c.tTangle / 60)} min`);
+  assert.ok(c.total / 60 > 150 && c.total / 60 < 260, `both ${Math.round(c.total / 60)} min`);
+  assert.ok(c.lowBg > 50, `the hill keeps earning in the background (${c.lowBg.toFixed(0)}/s, the flower's money)`);
+  for (const id of ['kelp', 'string']) assert.ok(W.links[id]?.moved > 0 && W.links[id]?.paid > 0, `the ${id} arrangement moved goods and money`);
 });

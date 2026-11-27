@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import * as E from '../src/towns/tinspar/economy.mjs';
 import { rng, setRandom } from '../src/core/rng.mjs';
 import { runScrap } from '../sim/tinspar.mjs';
-import { APPS } from '../src/apps.mjs';
+import { PROTOTYPES as APPS } from '../src/towns/prototypes.mjs';
 
 const fresh = (seed = 5) => { setRandom(rng(seed)); return E.newState(); };
 const byName = (m, n) => m.parts.find(p => p.n === n);

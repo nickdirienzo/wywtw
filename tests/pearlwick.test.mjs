@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { runPolish } from '../sim/pearlwick.mjs';
 import * as E from '../src/towns/pearlwick/economy.mjs';
 import { rng, setRandom } from '../src/core/rng.mjs';
-import { loadApp } from '../src/computer.mjs';
+import { loadPrototype as loadApp } from '../src/towns/prototypes.mjs';
 
 const here = new URL('..', import.meta.url).pathname;
 const fresh = (seed = 5) => { setRandom(rng(seed)); return E.newState(); };
@@ -162,7 +162,7 @@ test('the finale, the ending and the postgame', () => {
   S.post = true; E.step(S, 10); assert.ok(S.t > t, 'the postgame runs');
 });
 
-test('saves round-trip through the computer', () => {
+test('saves round-trip', () => {
   const S = fresh(); onBench(S); E.restore(S); S.up.loupe = 1; S.lv.glue = 2;
   const back = loadApp('pearlwick', JSON.parse(JSON.stringify(S)));
   assert.equal(back.bench.shards.length, S.bench.shards.length);

@@ -131,7 +131,7 @@ export function newState() {
 // ---------- Derived numbers ----------
 export const pierX = S => PIER_X[S.tier];
 export const reach = S => [130, 165, 200, 225, 250][S.tier];   // how far out from the pier's end glints lie
-export const strength = S => LINES.line.strength[S.lv.line];
+export const strength = S => LINES.line.strength[S.lv.line] * (S.boost?.line || 1);   // boost: from an arrangement with another town
 export const reelSpeed = S => LINES.reel.speed[S.lv.reel];
 export const hookR = (S, item) => (S.up.rod ? 14 : 11) * (item && S.up.magnet && ITEMS[item].yield.iron ? 1.6 : 1);
 export const scatter = S => S.up.rod ? 4 : 9;

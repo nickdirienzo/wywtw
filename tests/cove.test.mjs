@@ -7,8 +7,7 @@ import { runSink } from '../sim/cove.mjs';
 import * as E from '../src/towns/cove/economy.mjs';
 import * as Reef from '../src/towns/cove/reef.mjs';
 import { rng, setRandom } from '../src/core/rng.mjs';
-import * as Computer from '../src/computer.mjs';
-import { APPS } from '../src/apps.mjs';
+import { PROTOTYPES as APPS, loadPrototype } from '../src/towns/prototypes.mjs';
 
 const purchases = r => r.log.filter(([, w]) => !/^( {2}[~!.]|---|\*\*\*| {4}\[)/.test(w));
 
@@ -175,11 +174,9 @@ test('cranes and contracts gate the bigger, stranger things', () => {
 });
 test('the crews and the otter keep going in the background', () => {
   setRandom(rng(4));
-  const C = Computer.loadComputer(null);
-  C.available.push('cove'); Computer.install(C, 'cove');
-  const S = C.apps.cove; S.cash = 5e4; S.lv.permit = 1; S.crews = 3; S.boats = 2; S.drops = 10; S.up.otter = 1;
+  const S = APPS.cove.create(); S.cash = 5e4; S.lv.permit = 1; S.crews = 3; S.boats = 2; S.drops = 10; S.up.otter = 1;
   const d0 = S.drops;
-  for (let i = 0; i < 3000; i++) Computer.tick(C, 0.1, 'wilt');
+  for (let i = 0; i < 3000; i++) APPS.cove.background(S, 0.1);
   assert.ok(S.drops > d0, 'the crews sank things');
   assert.ok(S.earned > 0, 'the otter sold the rent');
 });
@@ -214,11 +211,10 @@ test('the finale: the island permit, a spring low tide, a keystone through the s
   const json = JSON.parse(JSON.stringify(S));
   assert.ok(E.islandTop(json, S.island.c + 4) > E.ROWS, 'the island stays dry at any tide');
 });
-test('saves round-trip through the computer', () => {
+test('saves round-trip', () => {
   const S = E.newState(); S.cash = 500;
   E.drop(S, 'bathtub', 40);
-  const C = Computer.loadComputer(null); C.available.push('cove'); Computer.install(C, 'cove'); C.apps.cove = S;
-  const C2 = Computer.loadComputer(Computer.saveComputer(C)), S2 = C2.apps.cove;
+  const S2 = loadPrototype('cove', JSON.parse(JSON.stringify(S)));
   assert.equal(S2.objs.length, S.objs.length); assert.equal(S2.lv.permit, 0);
   assert.equal(E.grid(S2).nookN, E.grid(S).nookN);
 });
