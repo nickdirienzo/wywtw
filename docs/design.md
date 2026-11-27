@@ -77,13 +77,26 @@ Five games with slightly ridiculous, aspirational titles, like a shelf of questi
 software from one forgotten publisher. That shared voice hints that they belong together without
 ever saying their worlds are connected. The titles are for brainstorming, not trademark-cleared.
 
-| Title | Setting | Verb (the input) | Economic feel |
+| Title | Setting | Verb (the input) | What it produces (bulk commodities) |
 |---|---|---|---|
-| Wilt Your Way to Wealth | Lowmarsh | **Scrub**: drag under a speed limit | Bulk commodities; selling too much at once floods the price |
-| Reel Your Way to Riches | Tanglewake | **Hold and release**: keep the tension in rhythm | An auction with few bidders: timing |
-| Scrap Your Way to Success | Tinspar | **Sequence**: take things apart in the right order | Fulfilling orders for specific parts |
-| Polish Your Way to Prosperity | Pearlwick | **Judge and fit**: appraise, reassemble, restore or recycle | Every object unique: one-off offers |
-| Sink Your Way to the Top | a cove (name TBD) | **Place and settle**: put weight in the water, let it come to rest | Long-term yield: a reef that grows and draws visitors |
+| Wilt Your Way to Wealth | Lowmarsh | **Scrub**: drag under a speed limit | Paper, string, silk, bamboo, ripstop, gold thread |
+| Reel Your Way to Riches | Tanglewake | **Hold and release**: keep the tension in rhythm | Sea glass, rubber, iron, copper, brass, pearls |
+| Scrap Your Way to Success | Tinspar | **Sequence**: take things apart in the right order | Industrial materials and spare parts |
+| Polish Your Way to Prosperity | Pearlwick | **Judge and fit**: appraise, reassemble, restore or recycle | Collectibles, antiques, luxury goods |
+| Sink Your Way to the Top | a cove (name TBD) | **Place and settle**: put weight in the water, let it come to rest | What the reef yields: shellfish, sponges, coral, pearls… |
+
+**One economy, five ways to work.** Every game has the same money side, Wilt Your Way to Wealth's:
+
+- **Bulk materials go into an inventory**, and you sell them on the game's own market (`createMarket`
+  in `src/core/market.mjs`). You are the only seller: each sale sags the price and it climbs back
+  with time, and fair value drifts. So producing more doesn't always mean earning more.
+- **A broker** (the magpie, the gull…) sells the easy part of anything at or above its usual price.
+- **A "more buyers" line** (Advertise, Auction Lots…) deepens the market.
+- **Rumours and gluts** move one material's price.
+- **Time away** sells what was made, at half the usual price or three quarters through the broker.
+
+The shared pieces are in `src/core/exchange.mjs`. Only the hands-on action differs between games.
+Sharing the money side is what will let a later Exchange trade one game's goods against another's.
 
 Five genuinely different hands-on experiences, not five ways of collecting objects:
 

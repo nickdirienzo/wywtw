@@ -32,6 +32,16 @@ Wiring it into the computer takes one entry in `src/apps.mjs` (headless) and one
 - `GOAL`, `ready(S)`, `startShowdown(S)` (the finale), and `items/bought/buy…` for the catalogue.
 - Randomness only through `R()` from `src/core/rng.mjs`, so sims and tests are repeatable.
 - Every game owns its money. Nothing from any other game: no shared stock, no shared wallet.
+- **The money side is the same in every game: Wilt Your Way to Wealth's bulk-commodity economy.**
+  Income comes only from selling materials on the game's market. There are no orders, offers or
+  fees.
+  - Define `MATS` (name, unit, base price, depth, unlock tier) and build the market with
+    `createMarket`. Keep `S.inv` (units held) and `S.mk` (the market book).
+  - Use `src/core/exchange.mjs`: `autoSell` for the broker upgrade, `priceEvent`/`endPriceEvent`
+    for rumours and gluts, and `awaySales` (or the same shape) for time away.
+  - Add a "more buyers" upgrade line that multiplies market depth.
+  - The page's market strip is `createExchange` from the same file: the same rows, the same Sell
+    button, and a price chart once a ticker-like upgrade is bought.
 
 ## Page (`page.mjs`)
 
