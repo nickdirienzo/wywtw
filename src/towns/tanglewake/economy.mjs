@@ -1,4 +1,4 @@
-// The fishing game (working title; see src/apps.mjs), set in Tanglewake harbour: the rules. The page
+// Reel Your Way to Riches, set in Tanglewake harbour: the rules. The page
 // and the pacing sim (sim/tanglewake.mjs) both import this.
 //
 // Everything the river loses ends up in Tanglewake harbour. A heron on the end of the pier fishes it

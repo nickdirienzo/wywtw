@@ -29,7 +29,7 @@ node sim/tanglewake.mjs 30 3 -v     # the fishing game alone: [sitting minutes] 
 - `src/app.mjs`: the computer's shell (boot, desktop, menu bar, windows, installer, audio, frame loop)
 - `src/apps.mjs`: the software library; `src/computer.mjs`: installs, completions, saves, migration
 - `src/towns/lowmarsh/`: *Wilt Your Way to Wealth* (the original game's economy, page, music and art)
-- `src/towns/tanglewake/`: the fishing game (working title)
+- `src/towns/tanglewake/`: *Reel Your Way to Riches* (Tanglewake)
 - `src/core/`: shared primitives (seeded RNG, commodity market, formatting, 1-bit drawing kit,
   tweens/particles/rope, tooltips/shop/alerts); `src/os/`: the computer's icons
 - `sim/`, `tests/`: seeded sims, golden output, tests

@@ -11,18 +11,14 @@ import { APPS } from './apps.mjs';
 import { clock } from './core/fmt.mjs';
 import { hideTip, reduced } from './core/ui.mjs';
 import * as Icons from './os/icons.mjs';
-import { createLowmarsh } from './towns/lowmarsh/page.mjs';
-import { createSoundtrack as wiltSong } from './towns/lowmarsh/music.mjs';
-import { createTanglewake } from './towns/tanglewake/page.mjs';
-import { createSoundtrack as fishingSong } from './towns/tanglewake/music.mjs';
+import { GAMES } from './games.mjs';
 
 const $ = id => document.getElementById(id);
 const DEBUG = new URLSearchParams(location.search).has('debug') || location.hash === '#debug';
 // Playtest link: finishes Wilt Your Way to Wealth, installs the fishing game and opens it.
 const JUMP = location.hash === '#skip-to-second-game' || location.hash === '#jump-to-tanglewake';
 const KEY = 'wywtw:save', UI_KEY = 'wywtw:ui', OLD_KEY = 'di:15:save';
-const MAKERS = { wilt: createLowmarsh, tanglewake: createTanglewake };
-const SONGS = { wilt: wiltSong, tanglewake: fishingSong };
+const iconOf = id => GAMES[id].icon();
 const title = id => APPS[id].title;
 
 // ---------- The computer's state ----------
@@ -44,8 +40,8 @@ const songs = {};
 let music = null, musicError = null;
 function song() {
   const id = C.focus;
-  if (!id || !pages[id]) return ['desktop', music.strudel.silence, 0.5];   // the desktop is quiet
-  songs[id] ||= SONGS[id](music.strudel);
+  if (!id || !pages[id] || !GAMES[id].song) return [id ? 'quiet:' + id : 'desktop', music.strudel.silence, 0.5];   // the desktop (and a game without its soundtrack yet) is quiet
+  songs[id] ||= GAMES[id].song(music.strudel);
   return songs[id](pages[id].musicKey());
 }
 createMusic(A, { song }).then(m => { music = m; m.update(); }).catch(e => { musicError = e; console.warn('music', e); });
@@ -62,20 +58,61 @@ const os = {
 const pages = {};
 function page(id) {
   if (!pages[id] && C.installed.includes(id)) {
+    const el = buildWindow(id);
     const app = {
-      state: C.apps[id], A, ui, base: './', save, saveUi,
+      id, state: C.apps[id], A, ui, base: './', save, saveUi, title: title(id),
+      // built windows: where the page draws and runs its catalogue (see docs/game-contract.md)
+      root: el?.body, barRight: el?.barR, shopEls: el?.shop,
       musicUpdate: () => music?.update(),
       finished: (gid, lines) => { (C.endings ||= {})[gid] = { at: Date.now(), lines }; const o = Computer.tick(C, 0, C.focus); for (const u of o.unlocked) diskArrived(u); renderAll(); save(); },
       shopState: (gid, st) => shopState(gid, st),
       refresh: () => renderAll(),
     };
-    pages[id] = MAKERS[id](app);
+    pages[id] = GAMES[id].make(app);
     pages[id].ready = pages[id].init();
   }
   return pages[id];
 }
 
 // ---------- Windows ----------
+// A built game gets: a section with its window (close box, title, a status slot on the right of the
+// title bar, an empty body), a catalogue button in the menu bar, and a catalogue modal.
+function buildWindow(id) {
+  if (GAMES[id].static) return null;
+  if ($(`${id}-win`)) return built[id];
+  const sec = document.createElement('section'); sec.dataset.for = id; sec.dataset.off = '';
+  sec.innerHTML = `<div class="win" id="${id}-win"><div class="bar"><button type="button" class="closebox" aria-label="Close"></button><h2></h2><span class="bar-r" id="${id}-barR"></span></div><div class="appbody" id="${id}-body"></div></div>`;
+  sec.querySelector('h2').textContent = title(id);
+  sec.querySelector('.closebox').setAttribute('aria-label', `Close ${title(id)}`);
+  sec.querySelector('.closebox').addEventListener('click', closeApp);
+  document.querySelector('#apps main').append(sec);
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'mb shopbtn'; btn.id = `${id}-shopBtn`; btn.dataset.for = id; btn.hidden = true;
+  btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', `${id}-cwin`);
+  btn.append(GAMES[id].shopLabel || 'Catalogue', ' '); const aff = document.createElement('span'); aff.id = `${id}-afford`; btn.append(aff);
+  document.querySelector('.menubar .spacer').before(btn);
+  const pop = document.createElement('div');
+  pop.className = 'win pop'; pop.id = `${id}-cwin`; pop.dataset.for = id; pop.hidden = true;
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-label', GAMES[id].shopLabel || 'Catalogue');
+  pop.innerHTML = `<div class="bar"><h2></h2></div><button class="close" type="button" data-pop-close aria-label="Close">×</button><div class="popbody"><div id="${id}-shop" class="shop"></div><details id="${id}-bought" class="boughtbox" hidden><summary>Bought · <span id="${id}-boughtN">0</span></summary><div class="shelf" id="${id}-shelf"></div></details></div>`;
+  pop.querySelector('h2').textContent = GAMES[id].shopLabel || 'Catalogue';
+  $('tip').before(pop);
+  POP[id] = { btn: btn.id, pop: pop.id };
+  wirePop(id);
+  return (built[id] = { body: $(`${id}-body`), barR: $(`${id}-barR`),
+    shop: { shopEl: $(`${id}-shop`), affordEl: aff, shelfEl: $(`${id}-bought`), shelfList: $(`${id}-shelf`), shelfCount: $(`${id}-boughtN`) } });
+}
+const built = {};
+// Only the open game's window, button and catalogue show; palettes for built games come from their page.
+function showOnly(id) {
+  for (const el of document.querySelectorAll('[data-for]')) el.toggleAttribute('data-off', el.dataset.for !== id);
+  const pal = id && pages[id]?.palette, st = document.body.style;
+  for (const k of ['ink', 'paper', 'pink', 'mint', 'thistle']) { if (pal?.[k]) st.setProperty('--' + k, pal[k]); else st.removeProperty('--' + k); }
+  if (pal) {
+    st.backgroundColor = pal.thistle;
+    st.backgroundImage = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='${encodeURIComponent(pal.ink)}' fill-opacity='.45'/%3E%3Crect x='2' y='2' width='1' height='1' fill='${encodeURIComponent(pal.ink)}' fill-opacity='.45'/%3E%3C/svg%3E")`;
+  } else { st.backgroundColor = ''; st.backgroundImage = ''; }
+}
 async function launch(id, from = null) {
   if (!Computer.isInstalled(C, id)) return;
   closeMenus();
@@ -86,6 +123,7 @@ async function launch(id, from = null) {
   const p = page(id); await p.ready;
   if (was !== id) { os.open(); zoom(from, $('apps')); }
   document.body.dataset.app = id;
+  showOnly(id);
   p.show();
   syncPops();
   music?.update();
@@ -99,6 +137,7 @@ function closeApp() {
   if (popOpen) setPop(popOpen, false);
   Computer.closeApp(C);
   document.body.dataset.app = 'desktop';
+  showOnly(null);
   os.close();
   syncPops(); music?.update(); renderAll(); save();
   if (icon) zoom($('apps'), icon, true);
@@ -135,7 +174,7 @@ function renderDesktop() {
     b.type = 'button'; b.className = 'icon' + (it.kind === 'disk' ? ' disk' : '') + (fresh.has(it.kind + it.id) ? ' fresh' : '');
     b.dataset.id = it.id; b.setAttribute('role', 'listitem');
     const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-    Icons.paint(c, it.kind === 'disk' ? Icons.disk() : Icons.APP_ICONS[it.id]());
+    Icons.paint(c, it.kind === 'disk' ? Icons.disk() : iconOf(it.id));
     const label = document.createElement('span');
     label.textContent = it.kind === 'disk' ? `${title(it.id)} Disk` : title(it.id);
     b.append(c, label);
@@ -190,7 +229,6 @@ function notice(text, buttons, icon = Icons.glyph()) {
   row.querySelector('.def')?.focus();
 }
 
-const FILES = { tanglewake: ['tides.dat', 'harbour wall', 'nine kinds of salvage', 'a heron', 'waders (2)', 'a pink lanyard', 'cormorants', 'the auction', 'kelp', 'a shanty in D'] };
 let installing = null;
 function openInstaller(id, from) {
   closeMenus();
@@ -209,7 +247,7 @@ function runInstall(id) {
   installing = id;
   const go = $('instGo'); go.disabled = true;
   $('instProg').hidden = false;
-  const files = FILES[id] || ['files'];
+  const files = GAMES[id].files || ['files'];
   const total = reduced ? 600 : 3200, t0 = performance.now();
   os.whirr();
   const stepFn = () => {
@@ -256,12 +294,12 @@ function renderSwitcher() {
   };
   item('Desktop', Icons.glyph(), !C.focus, closeApp);
   const hr = document.createElement('hr'); m.append(hr);
-  for (const id of C.installed) item(title(id), Icons.APP_ICONS[id](), C.focus === id, () => launch(id));
+  for (const id of C.installed) item(title(id), iconOf(id), C.focus === id, () => launch(id));
 }
 $('deskBtn').addEventListener('click', () => { closeMenus(); closeApp(); });
 function renderMenubar() {
   $('appName').textContent = C.focus ? title(C.focus) : 'Desktop';
-  Icons.paint($('switchIcon'), C.focus ? Icons.APP_ICONS[C.focus]() : Icons.glyph());
+  Icons.paint($('switchIcon'), C.focus ? iconOf(C.focus) : Icons.glyph());
   for (const el of document.querySelectorAll('[data-app-title]')) el.textContent = title(el.dataset.appTitle);
 }
 function tickClock() { const d = new Date(); $('clock').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }
@@ -272,7 +310,7 @@ Icons.paint($('glyph'), Icons.glyph());
 // The scene keeps its full size; the game keeps running behind a dithered shade. The button counts
 // what's affordable and pulses when something new turns up. Esc, the close box, the button again or
 // a click on the shade closes it. It never opens by itself.
-const POP = { wilt: { btn: 'shopBtn', pop: 'cwin' }, tanglewake: { btn: 'tw-shopBtn', pop: 'tw-cwin' } };
+const POP = Object.fromEntries(Object.entries(GAMES).filter(([, g]) => g.static).map(([id, g]) => [id, g.shop]));
 const shopAvail = {};
 let popOpen = null;          // which game's catalogue is open (not saved: a modal starts closed)
 function shopState(id, { open, fresh: isNew = false }) {
@@ -304,7 +342,8 @@ let chromeWas = 0;
 function placePops() {
   if (!C.focus) return;
   const root = document.documentElement.style;
-  const stage = $(C.focus === 'tanglewake' ? 'tw-stage' : 'stage'), win = stage.closest('.win');
+  const stage = pages[C.focus]?.stage || $(GAMES[C.focus].stage), win = stage?.closest('.win');
+  if (!win) return;
   const chrome = Math.round($('menubar').offsetHeight + 12 + (win.offsetHeight - stage.offsetHeight) + 30);
   if (Math.abs(chrome - chromeWas) > 2) { chromeWas = chrome; root.setProperty('--chrome', `${chrome}px`); }
   if (!popOpen) return;
@@ -320,10 +359,12 @@ function placePops() {
 }
 addEventListener('scroll', placePops, { passive: true });
 addEventListener('resize', placePops);
-for (const [id, { btn, pop }] of Object.entries(POP)) {
+function wirePop(id) {
+  const { btn, pop } = POP[id];
   $(btn).addEventListener('click', () => setPop(id, popOpen !== id));
   $(pop).querySelector('[data-pop-close]').addEventListener('click', () => setPop(id, false));
 }
+for (const id of Object.keys(POP)) wirePop(id);
 $('shade').addEventListener('pointerdown', e => { e.preventDefault(); if (popOpen) setPop(popOpen, false); });
 // Any click outside the open catalogue (and outside its button, its tooltip and dialogs) closes it.
 document.addEventListener('pointerdown', e => {
@@ -416,7 +457,7 @@ async function welcomeBack(got, secs) {
   for (const id of Object.keys(got)) { const p = page(id); await p.ready; const n = p.awayNote(got[id]); if (n) notes.push(n); }
   if (!notes.length) return;
   const text = `${clock(Math.min(secs, 2 * 3600))} away. ${notes.join(' ')}`;
-  if (C.focus) pages[C.focus].showAlert('While you were away', text, C.focus === 'wilt' ? 'The secret to wealth is to sleep while you earn. / I nap and they pay me. It’s easy to learn.' : 'Unattended. Profitable.');
+  if (C.focus) pages[C.focus].showAlert('While you were away', text, GAMES[C.focus].awayQuote || '');
   else notice(text, [{ label: 'OK', def: true, go: () => {} }]);
 }
 
@@ -442,7 +483,7 @@ async function start() {
   const secs = (Date.now() - (C.lastSeen || Date.now())) / 1000;
   await booting;
   renderAll();
-  if (C.focus) await launch(C.focus); else { document.body.dataset.app = 'desktop'; music?.update(); }
+  if (C.focus) await launch(C.focus); else { document.body.dataset.app = 'desktop'; showOnly(null); music?.update(); }
   if (imported) pages.wilt?.say('Welcome back to Tumble Hill: your hill came with you.');
   if (secs > 60) welcomeBack(Computer.away(C, secs), secs);
   save();

@@ -2,13 +2,13 @@
 // computer. Headless (no DOM): the computer model, the sims and the tests import it. Each game's page
 // and music live beside its economy and are wired up by the shell (src/app.mjs).
 //
-// Undecided on purpose (each gets its own creative pass, not an incidental name chosen in code):
-//   - the computer's own name: the shell never shows one;
-//   - the fishing game's final title: it ships under the working title below, in one place.
+// The games are a series of slightly ridiculous, aspirational titles, as if from one forgotten 1980s
+// publisher's self-help line. They are brainstorming titles, not trademark-cleared names.
+// Undecided on purpose (each gets its own creative pass, not an incidental name chosen in code): the
+// computer's own name (the shell never shows one) and the publisher's name.
 import * as L from './towns/lowmarsh/economy.mjs';
 import * as T from './towns/tanglewake/economy.mjs';
 
-export const FISHING_WORKING_TITLE = 'Tanglewake';   // TBD: the fishing game's real title
 
 export const APPS = {
   wilt: {
@@ -33,9 +33,8 @@ export const APPS = {
   },
   tanglewake: {
     id: 'tanglewake',
-    title: FISHING_WORKING_TITLE,
-    short: FISHING_WORKING_TITLE,
-    workingTitle: true,
+    title: 'Reel Your Way to Riches',
+    short: 'Reel',
     version: '1.0',
     place: 'Tanglewake',
     E: T,

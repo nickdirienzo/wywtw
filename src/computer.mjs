@@ -28,10 +28,11 @@ export function loadApp(id, got = {}) {
   const E = APPS[id].E;
   const S = Object.assign(APPS[id].create(), got);
   const fresh = E.newState();
-  S.lv = Object.assign(fresh.lv, got.lv || {});
-  S.inv = Object.assign(fresh.inv, got.inv || {});
+  // Nested records get merged so new fields get defaults (games that have them).
+  if (fresh.lv) S.lv = Object.assign(fresh.lv, got.lv || {});
+  if (fresh.inv) S.inv = Object.assign(fresh.inv, got.inv || {});
   S.up = Object.assign({}, got.up || {});
-  S.mk = E.market.loadBook(got.mk);
+  if (E.market?.loadBook) S.mk = E.market.loadBook(got.mk);
   if (typeof S.cash !== 'number' || !isFinite(S.cash)) S.cash = 0;
   return S;
 }

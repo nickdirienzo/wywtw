@@ -23,8 +23,7 @@ These get their own creative pass. They are not names to make up in code, so the
 open:
 
 - **The computer's name.** Nothing in the shell shows one. The About box says "System Software 1.0".
-- **The fishing game's title.** It ships under the working title *Tanglewake* (its town), set in
-  one place: `FISHING_WORKING_TITLE` in `src/apps.mjs`.
+- **The publisher's name.** The titles hint at one forgotten publisher; it has no name or logo yet.
 - **The overall story** and **the detailed economy between games.**
 - **Exchange and Mail** (below). They aren't built or hinted at: no icons, no disabled menu items,
   no text that mentions them.
@@ -72,6 +71,36 @@ resets and nothing multiplies, and there's no global currency.
 - When the page has been closed, each game catches up with its own offline rules (capped at 2
   hours), and one "While you were away" note covers them all.
 
+## The series
+
+Five games with slightly ridiculous, aspirational titles, like a shelf of questionable 1980s self-help
+software from one forgotten publisher. That shared voice hints that they belong together without
+ever saying their worlds are connected. The titles are for brainstorming, not trademark-cleared.
+
+| Title | Setting | Verb (the input) | Economic feel |
+|---|---|---|---|
+| Wilt Your Way to Wealth | Lowmarsh | **Scrub**: drag under a speed limit | Bulk commodities; selling too much at once floods the price |
+| Reel Your Way to Riches | Tanglewake | **Hold and release**: keep the tension in rhythm | An auction with few bidders: timing |
+| Scrap Your Way to Success | Tinspar | **Sequence**: take things apart in the right order | Fulfilling orders for specific parts |
+| Polish Your Way to Prosperity | Pearlwick | **Judge and fit**: appraise, reassemble, restore or recycle | Every object unique: one-off offers |
+| Sink Your Way to the Top | a cove (name TBD) | **Place and settle**: put weight in the water, let it come to rest | Long-term yield: a reef that grows and draws visitors |
+
+Five genuinely different hands-on experiences, not five ways of collecting objects:
+
+- **Wilt and Polish** both risk becoming "rub a surface clean". So Pearlwick's heart is the decision
+  (restore or recycle) and fitting broken pieces back together. Polishing is a light finish, where
+  overdoing it strips the patina.
+- **Reel and Sink** both risk becoming "things out of the water". So Sink inverts it: it puts things
+  *into* the sea on purpose, building an artificial reef. You climb by sinking, and the reef rises
+  until it breaks the surface: the top. It's also the natural place, one day, for the other games'
+  leftovers (with Exchange), without anything saying so now.
+- The alternative kept on file for Sink: a diving game about controlling buoyancy (venting and
+  filling ballast to hover in a band of the water), a slow, analogue feel against Reel's fast tension.
+
+Each game has its own protagonist, title, tactile mechanic, local economy, automation, soundtrack and
+ending. Finishing one turns up the next one's disk. Music and sound effects for the last three games
+get their own pass. Until then they're quiet, with every sound moment named in their code.
+
 ## The games
 
 ### Wilt Your Way to Wealth (Lowmarsh)
@@ -82,7 +111,7 @@ Its seeded sim reproduces the original's output line for line (`tests/golden/`).
 own. A single line hints at what comes next: "Somebody tall stands at the back, in waders, taking
 notes."
 
-### The fishing game (Tanglewake; working title)
+### Reel Your Way to Riches (Tanglewake)
 
 A heron in waders fishes everything the river loses out of Tanglewake harbour and sells it at the
 Harbour Auction, on the way to nine figures. Tap a glint to cast; hold to reel. Holding raises the
