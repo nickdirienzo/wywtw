@@ -12,6 +12,12 @@ import { createSoundtrack as wiltSong } from './towns/lowmarsh/music.mjs';
 import { createTanglewake } from './towns/tanglewake/page.mjs';
 import { createSoundtrack as reelSong } from './towns/tanglewake/music.mjs';
 import * as Icons from './os/icons.mjs';
+import { createScrap } from './towns/tinspar/page.mjs';
+import * as ScrapIcon from './towns/tinspar/icon.mjs';
+import { createPolish } from './towns/pearlwick/page.mjs';
+import * as PolishIcon from './towns/pearlwick/icon.mjs';
+import { createSink } from './towns/cove/page.mjs';
+import * as SinkIcon from './towns/cove/icon.mjs';
 
 export const GAMES = {
   wilt: {
@@ -25,4 +31,7 @@ export const GAMES = {
     files: ['tides.dat', 'harbour wall', 'nine kinds of salvage', 'a heron', 'waders (2)', 'a pink lanyard', 'cormorants', 'the auction', 'kelp', 'a shanty in D'],
     awayQuote: 'Unattended. Profitable.',
   },
+  tinspar: { make: createScrap, icon: ScrapIcon.icon, ...ScrapIcon.META },
+  pearlwick: { make: createPolish, icon: PolishIcon.icon, ...PolishIcon.META },
+  cove: { make: createSink, icon: SinkIcon.icon, ...SinkIcon.META },
 };

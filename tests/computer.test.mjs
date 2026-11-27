@@ -18,8 +18,9 @@ test('a fresh computer has one game installed, nothing waiting, the desktop open
   assert.deepEqual(Object.keys(C.apps), ['wilt']);
 });
 
-test('the library is exactly the two games (nothing else exists yet, not even disabled)', () => {
-  assert.deepEqual(APP_IDS, ['wilt', 'tanglewake']);
+test('the library is the five games in order, each unlocking the next; nothing else exists (no Exchange or Mail yet)', () => {
+  assert.deepEqual(APP_IDS, ['wilt', 'tanglewake', 'tinspar', 'pearlwick', 'cove']);
+  for (let i = 0; i < APP_IDS.length; i++) assert.equal(APPS[APP_IDS[i]].unlocks, APP_IDS[i + 1] ?? null);
 });
 
 test('finishing Wilt Your Way to Wealth makes the fishing game available, once', () => {

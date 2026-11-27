@@ -167,7 +167,7 @@ async function journey() {
   await page.waitForSelector('#tw-ending:not([hidden])', { timeout: 5000 });
   await page.screenshot({ path: `${out}9-fishing-ending.png`, fullPage: true });
   await page.click('#tw-againBtn');
-  if (await page.evaluate(() => window.__game.C.available.length)) fail('nothing should be waiting after the second game (not yet)');
+  if ((await page.evaluate(() => window.__game.C.available.join())) !== 'tinspar') fail('finishing the second game should turn up the third disk');
   await page.close();
 }
 

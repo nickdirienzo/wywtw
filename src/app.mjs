@@ -488,7 +488,9 @@ async function start() {
   if (secs > 60) welcomeBack(Computer.away(C, secs), secs);
   save();
   if (DEBUG) window.__game = { C, A, Computer, pages, launch, closeApp, save, music: () => music, install: id => { Computer.install(C, id); renderAll(); },
-    finish: id => { const S = C.apps[id]; S.ended = true; S.tier = 4; S.earned = Math.max(S.earned, APPS[id].E.GOAL); } };
+    finish: id => { const S = C.apps[id]; S.ended = true; S.tier = 4; S.earned = Math.max(S.earned, APPS[id].E.GOAL); },
+    // Playtesting a game directly: make it available, install it and open it.
+    open: async id => { if (!C.installed.includes(id)) { if (!C.available.includes(id)) C.available.push(id); Computer.install(C, id); ui.announced[id] = 1; } renderAll(); await launch(id); } };
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 start();

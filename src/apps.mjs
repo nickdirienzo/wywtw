@@ -8,6 +8,9 @@
 // computer's own name (the shell never shows one) and the publisher's name.
 import * as L from './towns/lowmarsh/economy.mjs';
 import * as T from './towns/tanglewake/economy.mjs';
+import * as Scrap from './towns/tinspar/economy.mjs';
+import * as Polish from './towns/pearlwick/economy.mjs';
+import * as Sink from './towns/cove/economy.mjs';
 
 
 export const APPS = {
@@ -38,7 +41,7 @@ export const APPS = {
     version: '1.0',
     place: 'Tanglewake',
     E: T,
-    unlocks: null,
+    unlocks: 'tinspar',
     create: () => { const S = T.newState(); for (let i = 0; i < 3; i++) T.addGlint(S); return S; },
     complete: S => !!S.ended,
     // Nobody holding the rod: the line goes slack and the hook comes home; cormorants and the gull work on.
@@ -46,6 +49,26 @@ export const APPS = {
       if (S.cast) S.cast = null;
       return T.step(S, dt);
     },
+  },
+  // The three below are wired up with the same shape; each game's economy module provides
+  // newState, step (its own automation) and offline.
+  tinspar: {
+    id: 'tinspar', title: 'Scrap Your Way to Success', short: 'Scrap', version: '1.0', place: 'Tinspar',
+    E: Scrap, unlocks: 'pearlwick',
+    create: () => Scrap.newState(), complete: S => !!S.ended,
+    background: (S, dt) => Scrap.step(S, dt, { background: true }),
+  },
+  pearlwick: {
+    id: 'pearlwick', title: 'Polish Your Way to Prosperity', short: 'Polish', version: '1.0', place: 'Pearlwick',
+    E: Polish, unlocks: 'cove',
+    create: () => Polish.newState(), complete: S => !!S.ended,
+    background: (S, dt) => Polish.step(S, dt, { background: true }),
+  },
+  cove: {
+    id: 'cove', title: 'Sink Your Way to the Top', short: 'Sink', version: '1.0', place: 'the cove',
+    E: Sink, unlocks: null,
+    create: () => Sink.newState(), complete: S => !!S.ended,
+    background: (S, dt) => Sink.step(S, dt, { background: true }),
   },
 };
 export const APP_IDS = Object.keys(APPS);
