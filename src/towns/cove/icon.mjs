@@ -1,11 +1,26 @@
-// PLACEHOLDER icon, replaced by the real game.
+// The cove's desktop icon: a barge on the surface, something sinking, the reef below. In the system's
+// ink and paper, with the cove's coral and gold.
 import * as Sprites from '../../../vendor/kit/sprites.mjs';
 export const icon = () => Sprites.pixel(`
+  ................
+  ......k.........
+  .....kkk........
+  ......k.........
+  ..kkkkkkkkkk....
+  wkwwwwwwwwwwkwww
+  w.kkkkkkkkkk.w.w
+  ..w....pp...w...
+  .......pp.......
+  ...w...........w
+  ..kkk......kk...
+  .kyyyk....kppk..
+  .kk.kkkkkkk..k..
+  kkpkkyykkkkkkpkk
   kkkkkkkkkkkkkkkk
-  kwwwwwwwwwwwwwwk
-  kwwwwwwwwwwwwwwk
-  kwwwwwwkkwwwwwwk
-  kwwwwwwkkwwwwwwk
-  kwwwwwwwwwwwwwwk
-  kkkkkkkkkkkkkkkk`, { k: '#232338', w: '#f4f3ec' });
-export const META = { shopLabel: 'Catalogue', files: ['files'], awayQuote: '' };
+  kkkkkkkkkkkkkkkk`, { k: '#232338', w: '#9fb8c8', p: '#ef6f5a', y: '#f4c04e' });
+
+export const META = {
+  shopLabel: 'Site Office',
+  files: ['the cove', 'a barge', 'seabed.dat', 'three bathtubs', 'a crab (estate agent)', 'stamp duty tables', 'fish (pending)', 'a granite keystone', 'tide tables'],
+  awayQuote: 'Income property. Fully let. Owner absent.',
+};
