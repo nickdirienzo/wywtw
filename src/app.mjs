@@ -12,7 +12,9 @@ import { createTanglewake } from './towns/tanglewake/page.mjs';
 import { createSoundtrack as tanglewakeSong } from './towns/tanglewake/music.mjs';
 
 const $ = id => document.getElementById(id);
-const DEBUG = new URLSearchParams(location.search).has('debug');
+const DEBUG = new URLSearchParams(location.search).has('debug') || location.hash === '#debug';
+// Playtest link: #jump-to-tanglewake finishes Tumble Hill and opens the coast road with $50,000.
+const JUMP = location.hash === '#jump-to-tanglewake';
 const KEY = 'wywtw:save', UI_KEY = 'wywtw:ui', OLD_KEY = 'di:15:save';
 
 // ---------- The world ----------
@@ -187,8 +189,10 @@ $('loadBtn').addEventListener('click', () => {
   try { localStorage.setItem(KEY, text.startsWith('{') && JSON.parse(text).towns ? text : World.saveWorld(World.loadWorld(text))); } catch (e) {}
   location.reload();
 });
+// Two clicks to start over (no browser confirm: some hosts block it).
+let resetArmed = 0;
 $('resetBtn').addEventListener('click', () => {
-  if (!confirm('Start over from the beginning? Every town, and all your money, will be gone.')) return;
+  if (Date.now() - resetArmed > 4000) { resetArmed = Date.now(); $('resetBtn').textContent = 'Really start over?'; $('saveMsg').textContent = 'Every town and all your money will be gone. Click again to start over.'; return; }
   saving = false; try { localStorage.removeItem(KEY); localStorage.removeItem(UI_KEY); } catch (e) {}
   location.reload();
 });
@@ -227,6 +231,10 @@ async function start() {
   for (const id of W.open) ensurePage(id);
   await Promise.all(Object.values(pages).map(p => p.ready));
   if (imported) page().say('Welcome back to Tumble Hill: your Incremendle hill came with you.');
+  if (JUMP && !W.open.includes('tanglewake')) {
+    const L = W.towns.lowmarsh; L.ended = true; L.post = true; L.tier = 4; L.earned = Math.max(L.earned, 1e6); L.wormN = Math.max(L.wormN, 20);
+    app.openRoad(); W.cash += 50000; await pages.tanglewake.ready; await travel('tanglewake');
+  }
   // Time away, all towns at once
   if (W.lastSeen) {
     const secs = (Date.now() - W.lastSeen) / 1000;
