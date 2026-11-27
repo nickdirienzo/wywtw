@@ -45,7 +45,6 @@ export function loadWorld(raw) {
   const got = typeof raw === 'string' ? JSON.parse(raw) : raw;
   // An Incremendle save of the original game (one town, its own cash): carry it over.
   if (got && got.towns == null && got.mk && got.kites != null) {
-    W.cash = got.cash || 0;
     W.towns.lowmarsh = loadTown(L, got);
     W.lastSeen = got.lastSeen || Date.now();
     if (W.towns.lowmarsh.ended) openRoad(W);

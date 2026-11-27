@@ -50,7 +50,7 @@ export const LINES = {
             levels: ['Cotton Reel', 'Bicycle Wheel', 'Kettle Winch', 'Capstan', 'Steam Winch'] },
   line:   { name: 'Line', costs: [8400, 180000, 1_920_000, 14_400_000, 72_000_000],
             strength: [1, 1.3, 1.7, 2.2, 2.8, 3.6],
-            yards: [300, 1500, 5000, 15000, 0], gold: [0, 0, 0, 0, 60],
+            yards: [4000, 20000, 60000, 150000, 0], gold: [0, 0, 0, 0, 300],
             levels: ['Doubled String', 'Braided String', 'Waxed Cord', 'Plaited Hawser', 'Gold-Thread Leader'] },
   lots:   { name: 'Auction Lots', costs: [36000, 600000, 6_000_000, 36_000_000], depth: [1, 2.5, 6, 15, 40],
             levels: ['Chalkboard', 'Printed Catalogue', 'Telegraph Bids', 'Wireless Hour'] },
