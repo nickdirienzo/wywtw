@@ -256,3 +256,17 @@ test('the finale: six figures and the last bay bring in the Great Engine; stripp
   assert.ok(APPS.tinspar.milestone(S));
 });
 
+
+test('nobody at the bench: a yard full of machines too hard for the apprentices doesn’t stop the Works', () => {
+  setRandom(rng(3));
+  const S = E.newState(); S.post = true; S.ended = true; S.tier = E.MAX_TIER; S.appr = 6; S.yardLv = 4; S.up.clerk = 1;
+  const top = E.TIER_MACHINE[E.MAX_TIER];
+  assert.ok(E.TPL[top].tier > E.easyTier(S), 'the newest machines are beyond the apprentices');
+  S.yard = Array(E.yardCap(S)).fill(top);
+  const before = S.earned, m0 = S.machines;
+  for (let i = 0; i < 36000; i++) APPS.tinspar.background(S, 0.1);   // an hour
+  assert.ok(S.machines > m0 + 20, `the apprentices kept working (${S.machines - m0} machines)`);
+  assert.ok(S.earned > before, 'and the clerk kept selling');
+  assert.ok(S.yard.length <= E.yardCap(S));
+  setRandom(Math.random);
+});

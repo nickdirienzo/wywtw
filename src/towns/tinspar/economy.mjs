@@ -515,6 +515,9 @@ export function step(S, dt, { background = false } = {}) {
       j.left -= dt * apprSpeed(S);
       if (j.left <= 0) { out.appr.push({ type: j.type, i, ...apprStrip(S, j.type) }); S.jobs[i] = null; }
     }
+    // Nobody at the bench: when the yard is full of machines too hard for the apprentices, the carter
+    // takes the oldest away again (for nothing), so there's room for ones they can strip.
+    if (background && S.appr && S.yard.length >= yardCap(S) && !S.yard.some(k => TPL[k].tier <= easyTier(S))) out.sentBack = S.yard.shift();
   }
   market.step(S, dt);
   if (S.up.clerk) {
