@@ -39,7 +39,7 @@ function fillShell() {
   set('#soundTitle', line(UI.sound.title));
   const lbl = document.querySelectorAll('#soundDlg label');
   lbl[0].firstChild.nodeValue = line(UI.sound.effects) + ' '; lbl[1].firstChild.nodeValue = line(UI.sound.music) + ' ';
-  set('#muteLbl', line(UI.sound.mute));
+  set('#muteLbl', line(UI.sound.mute)); set('#testSound', line(UI.sound.test));
   set('#saveTitle', line(UI.save.title)); set('#saveAbout', line(UI.save.about));
   $('saveCode').setAttribute('aria-label', line(UI.save.code)); set('#copyCode', line(UI.save.copy));
   set('#savePaste', line(UI.save.paste)); $('loadCode').setAttribute('aria-label', line(UI.save.pasteLabel));
@@ -346,11 +346,23 @@ function syncSound() {
     : !music ? line(M.loading) : !A.unlocked ? line(M.tap)
     : music.playing ? line(M.playing) + (ios ? line(M.ios) : '')
     : s.muted || !s.music ? line(M.off) : line(M.starting);
+  const St = UI.sound.state;
+  $('audioState').textContent = A.error ? line(St.error, A.error.message || A.error) : line(St[A.state] || St.suspended);
 }
 $('sfxVol').addEventListener('input', e => setAudio({ sfx: e.target.value / 100 }));
 $('musicVol').addEventListener('input', e => setAudio({ music: e.target.value / 100 }));
 $('muteAll').addEventListener('change', e => setAudio({ muted: e.target.checked }));
 dlg('soundBtn', $('soundDlg'), syncSound);
+A.onChange(() => { if ($('soundDlg').open) syncSound(); });
+// A plain chime straight from Web Audio (not the music engine): if this is silent, sound itself isn't
+// reaching the speaker. Clicking it is a gesture, so it also starts the sound.
+$('testSound').addEventListener('click', () => {
+  A.unlock();
+  // straight to the speaker, past the volume sliders and mute: this checks the device, not the settings
+  const chime = () => [523, 659, 784].forEach((f, i) => A.tone({ type: 'triangle', freq: f, dur: 0.18, vol: 0.12, at: A.now + 0.05 + i * 0.12, bus: A.ctx.destination }));
+  if (A.ready) chime(); else A.ctx?.resume().then(chime, () => {});
+  setTimeout(syncSound, 300);
+});
 const encode = s => btoa(unescape(encodeURIComponent(s)));
 const decode = s => decodeURIComponent(escape(atob(s.trim())));
 dlg('saveBtn', $('saveDlg'), () => { save(); $('saveCode').value = encode(World.saveWorld(W)); $('saveMsg').textContent = ''; $('resetBtn').textContent = line(UI.save.reset); });

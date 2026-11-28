@@ -18,12 +18,13 @@ export const settings = () => ({
 });
 
 export function createAudio({ sfxTrim = 1, musicTrim = 1 } = {}) {
-  let ctx = null, master, sfx, music, noiseBuf, unlocked = false;
+  let ctx = null, master, sfx, music, noiseBuf, unlocked = false, lastError = null;
   let cfg = settings();
   const listeners = new Set();
   const A = {
     get ctx() { return ctx; }, get sfx() { return sfx; }, get music() { return music; }, get noise() { return noiseBuf; },
     get ready() { return !!ctx && ctx.state === 'running'; },
+    get state() { return ctx ? ctx.state : 'none'; }, get error() { return lastError; },
     get unlocked() { return unlocked; },
     get soundOn() { return !cfg.muted && cfg.sfx > 0; }, get musicOn() { return !cfg.muted && cfg.music > 0; },
     get now() { return ctx ? ctx.currentTime : 0; },
@@ -40,12 +41,20 @@ export function createAudio({ sfxTrim = 1, musicTrim = 1 } = {}) {
     sfx.gain.setTargetAtTime(curve(cfg.sfx) * sfxTrim, t, 0.02);
     music.gain.setTargetAtTime(curve(cfg.music) * musicTrim, t, 0.08);
   }
+  // iOS (Safari 17+): play through the ring/silent switch, like a music app. Asked for before the
+  // context exists, and again at each gesture until it sticks.
+  const playback = () => { try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {} };
+  playback();
+
   // The context exists before the first gesture (suspended) so Strudel can share it.
   function ensure() {
     if (ctx) return ctx;
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return null;
     ctx = new C();
+    // iOS can stop it at any time ("interrupted": a call, the lock screen, another app's audio). Say
+    // so, so the music knows; the next tap starts it again.
+    ctx.onstatechange = emit;
     master = ctx.createGain();
     // A gentle compressor keeps stacked sounds from clipping.
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
@@ -57,20 +66,43 @@ export function createAudio({ sfxTrim = 1, musicTrim = 1 } = {}) {
     apply();
     return ctx;
   }
+  // Start (or restart) sound inside a tap, click or key press, the only time iOS allows it. Runs on
+  // every gesture until the context is running, whatever stopped it ('suspended' or iOS's
+  // 'interrupted'), and does nothing once it is.
   function unlock() {
-    // iOS: play through the ring/silent switch, like a music app (Safari 17+).
-    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+    playback();
     if (!ensure()) return;
-    if (unlocked && ctx.state === 'running') return;
-    unlocked = true;
-    if (ctx.state === 'suspended') ctx.resume().then(emit, () => {});
-    emit();
+    if (ctx.state !== 'running' && ctx.state !== 'closed') {
+      // a silent sample started inside the gesture wakes iOS's audio output
+      try { const b = ctx.createBufferSource(); b.buffer = ctx.createBuffer(1, 1, 22050); b.connect(ctx.destination); b.start(0); } catch (e) {}
+      try { ctx.resume().then(() => { lastError = null; emit(); }, e => { lastError = e; emit(); }); } catch (e) { lastError = e; }
+      silentSwitch();
+    }
+    if (!unlocked) { unlocked = true; emit(); }
   }
   ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, unlock, true));
+
+  // iOS before 17 has no audioSession: Web Audio obeys the ring/silent switch unless a media element is
+  // playing. A looping, silent <audio> started in the gesture lifts that. Only there, and only once.
+  let silentEl = null;
+  function silentSwitch() {
+    if (silentEl || navigator.audioSession) return;
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
+    if (!ios) return;
+    try {
+      const n = 4410, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);   // 0.1 s of 16-bit silence
+      const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 44100, true); v.setUint32(28, 88200, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+      silentEl = new Audio(URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
+      silentEl.loop = true; silentEl.setAttribute('playsinline', ''); silentEl.volume = 0.01;
+      silentEl.play().catch(() => { silentEl = null; });
+    } catch (e) { silentEl = null; }
+  }
   // Keep playing in a background tab: people leave the music on while they work. (Browsers
   // don't throttle audible tabs, so the music keeps time.) Wake the context if the OS paused it.
   document.addEventListener('visibilitychange', () => {
-    if (ctx && unlocked && !document.hidden && ctx.state === 'suspended') ctx.resume().then(emit, () => {});
+    if (ctx && unlocked && !document.hidden && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().then(emit, () => {});
   });
   // The Sound panel (this tab) and other tabs.
   const reload = () => { cfg = settings(); apply(); emit(); };

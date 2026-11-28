@@ -104,6 +104,16 @@ export const TEXT = {
       off: { text: 'Music is off.' },
       starting: { text: 'Music: starting…' },
     },
+    test: { when: 'a button that plays a short chime, to check sound works', text: 'Play a test sound' },
+    // What the browser's audio is doing, for working out why there's no sound.
+    state: {
+      when: 'under the test button: the browser’s audio, for troubleshooting',
+      running: { text: 'Sound is on.' },
+      suspended: { text: 'Sound is waiting for a tap.' },
+      interrupted: { text: 'Your device paused the sound (a call, the lock screen or another app). Tap to start it again.' },
+      none: { text: 'This browser has no sound.' },
+      error: { text: why => `Sound couldn’t start: ${why}` },
+    },
   },
 
   save: {
