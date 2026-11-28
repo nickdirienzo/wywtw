@@ -15,8 +15,14 @@ Static files, no build step, works offline:
 npm run serve          # http://localhost:8080/
 ```
 
-Debug: add `?debug` to the URL for `window.__game`. `#skip-to-tanglewake`, `#skip-to-tinspar`,
-`#skip-to-pearlwick` and `#skip-to-cove` finish every town before it and take you there.
+**Playtesting:** add `?playtest` to the URL. It keeps a separate save, and its panel can take you to any
+town at any point in its game (early, mid, late, the finale, the ending), run time faster, trigger
+events, preview letters and endings, and show all the game's text as a script. `#skip-to-tinspar`
+(and `-tanglewake`, `-pearlwick`, `-cove`) open a playtest save at that town. `?debug` exposes
+`window.__game`.
+
+**Writing:** every word the player reads is in a content file: `src/towns/<town>/text.mjs`,
+`src/text/letters.mjs`, `src/text/interface.mjs`. See [src/text/README.md](src/text/README.md).
 
 ## Check
 

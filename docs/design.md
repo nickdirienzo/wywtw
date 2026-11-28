@@ -19,8 +19,9 @@ The engineering is no longer the main constraint; the game needs authorship. Nex
    is rewritten.
 4. **Economic balancing** from real play: pacing, automation, trade between towns.
 
-No further substantial features from the coding agent for now. Useful in the meantime: extracting
-all player-facing text into content files, and better playtesting tools.
+**A moratorium on new gameplay systems.** There's enough game; the priority is finding which parts
+deserve to survive. The two engineering tasks that support that are done: every player-facing word
+is in content files (see "Writing"), and there are playtesting tools (see "Playtesting").
 
 | Topic | Status | Direction |
 |---|---|---|
@@ -275,13 +276,17 @@ pass.
 - **Process:** first extract every player-facing string into content files; then establish each
   character (who they are, what they want, how they speak, how they relate to the others, what makes
   their town memorable); then rewrite.
-- **Where the text lives:**
-  - `src/towns/lowmarsh/text.mjs` and `src/towns/tanglewake/text.mjs`: log lines, purchase lines,
-    event texts, growth lines;
-  - `src/text/letters.mjs`: letters;
-  - the endings: `index.html` (`section#ending`, `section#tw-ending`).
-- **Not yet extracted:** one-off lines inside each `page.mjs` (`say(...)`) and upgrade descriptions
-  (each `economy.mjs`). They are next.
+- **Where the text lives:** every word the player reads is in a content file, apart from gameplay
+  code (`src/text/README.md` explains the layout):
+  - `src/towns/<town>/text.mjs`: each town's cast, then its chapters in the order a player meets
+    them (arrival, playing, growing, catalogue, market, events, finale, ending, after, away,
+    interface). Each line says who says it and when;
+  - `src/text/letters.mjs`: the letters, with who writes each and when it arrives;
+  - `src/text/interface.mjs`: the road, travel, the post, arrangements, saving, sound, about.
+- **Reading it as a script:** open the game with `?playtest`, choose **Read the script**: any town,
+  the letters or the interface, by chapter or by character.
+- **The extraction moved words without changing them.** The editorial pass starts from exactly what
+  the prototypes said.
 - **New copy in this revision** is limited to what the structure needs: four letters, the travel
   line, arrangement descriptions, and panel headings that name each business and its proprietor.
 
@@ -325,6 +330,27 @@ pass.
 `node sim/pace.mjs` prints this table (each town on seeds 11–14, the coast on seeds 7–9, what each
 arrangement paid): run it before and after a balance change. `npm run sim` plays all five towns on the world model (`--two` for the first two, `--no-links` to
 compare without arrangements). Each town also has its own sim (`node sim/<town>.mjs`).
+
+## Playtesting
+
+Open the game with **`?playtest`**. It uses its own save (`wywtw:playtest:save`), so the real game is
+never touched; a small "Playtest save" tag shows in the corner. The **Playtest** button opens:
+
+- **Go to:** any town at a checkpoint: just arrived, early (10 minutes in), mid-game (30% of the way
+  to its milestone), late (75%), the finale ready, the ending, after the ending. The towns before it
+  are finished; the chosen one is played to that point by its sim's bot, so a mid-game save has the
+  upgrades and helpers a player would have. A seed makes it repeatable.
+- **Time:** ×1, ×4, ×16, ×64; skip ahead 1 minute, 10 minutes or an hour of every business's
+  automation.
+- **The town now:** how far along it is, its till (with top-ups), and a button for each of its
+  events.
+- **Endings:** jump to any town's ending.
+- **Letters:** preview any letter (nothing is delivered or agreed).
+- **Text:** the script reader.
+- **Back to my game** and **Clear playtest save.**
+
+The `#skip-to-<town>` links still work; they now open a playtest save too.
+`src/playtest/checkpoints.mjs` builds the worlds headlessly; `src/playtest/panel.mjs` is the panel.
 
 ## Code
 

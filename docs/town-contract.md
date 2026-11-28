@@ -11,7 +11,7 @@ kit. Lowmarsh and Tanglewake are the reference.
 |---|---|
 | `economy.mjs` | The rules, with no DOM: state, time, buying, the ending, time away. Imported by the page, its sim and its tests. |
 | `page.mjs` | `create<Town>(app)`: draws the business's scene and runs its catalogue, in the town's panel in `index.html`. |
-| `text.mjs` | The town's narrative text (log lines, purchase lines, event texts), separate from gameplay logic. |
+| `text.mjs` | Every word the player reads in this town: `CAST` and `TEXT` in chapters, each line with who and when (`src/text/README.md`). Gameplay code reads it through `src/text/line.mjs`. |
 | `music.mjs` | Its soundtrack (optional until its sound pass). |
 | `sim/<town>.mjs` | A seeded pacing sim with a "reasonable player" bot. |
 | `tests/…` | Pacing across seeds, and the economy's rules. |
