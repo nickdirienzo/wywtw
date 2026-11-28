@@ -149,7 +149,7 @@ export const TPL = {
     { n: 'gearA', k: 'bgear', r: [74, 34, 32, 32], d: 2, f: 1 },
     { n: 'gearB', k: 'bgear', r: [116, 30, 28, 28], d: 2, f: 1 },
     { n: 'spring', k: 'mainspring', r: [80, 72, 30, 30], d: 2, f: 1 },
-    { n: 'gearC', k: 'bgear', r: [120, 62, 26, 26], d: 2, f: 0, rests: ['spring'], opt: 0.7 },
+    { n: 'gearC', k: 'bgear', r: [110, 78, 26, 26], d: 2, f: 0, rests: ['pendulum'], opt: 0.7 },   // sits on the pendulum's hanger
     { n: 'pendulum', k: 'pendulum', r: [104, 104, 22, 40], d: 2, f: 1, p: [[11, 3]] },
     { n: 'chime', k: 'bell', r: [158, 108, 26, 20], d: 1, f: 1 },
   ] },
@@ -197,7 +197,7 @@ export const TPL = {
     { n: 'rod', k: 'rod', r: [200, 110, 66, 10], d: 3, f: 2 },
     { n: 'flywheel', k: 'flywheel', r: [236, 48, 62, 62], d: 4, f: 1, b: 1 },
     { n: 'gearA', k: 'bgear', r: [170, 122, 30, 30], d: 3, f: 1 },
-    { n: 'gearB', k: 'bgear', r: [140, 124, 26, 26], d: 3, f: 0, rests: ['gearA'] },
+    { n: 'gearB', k: 'bgear', r: [140, 126, 26, 26], d: 3, f: 0, rests: ['bed'] },   // loose, sitting on the bedplate
     { n: 'valveA', k: 'valve', r: [244, 122, 26, 26], d: 3, f: 2 },
     { n: 'valveB', k: 'valve', r: [272, 122, 26, 26], d: 3, f: 2 },
   ] },
