@@ -8,18 +8,22 @@ import * as E from './economy.mjs';
 import { createArt } from './art.mjs';
 import { createDraw, line, textSprite } from '../../core/draw.mjs';
 import { createParticles, createShake, ease } from '../../core/anim.mjs';
-import { tipWire, showTip, hideTip, tipOpenFor, createShop, createLog, createAlert, drawSpark, reduced, pick } from '../../core/ui.mjs';
+import { tipWire, showTip, hideTip, tipOpenFor, createShop, createLog, createAlert, drawSpark, reduced } from '../../core/ui.mjs';
 import { createExchange } from '../../core/exchange.mjs';
 import { fmt, money } from '../../core/fmt.mjs';
 import { clock } from '../../core/fmt.mjs';
+import { line as words, nth } from '../../text/line.mjs';
+import { TEXT } from './text.mjs';
+
+// Every word the player reads is in text.mjs.
+const T = TEXT, I = TEXT.interface, B = I.buttons, SC = I.scene, ST = I.status, TIPS = I.tips;
+const HOUSES = E.HOUSE_IDS.map(h => T.growing.houses[h]);
 
 // Walnut ink on old ivory, brass and baize for the accents, a rose-taupe desktop: an antiques shop.
 export const PAL = { INK: '#4a3428', PAPER: '#f6efe2', PINK: '#d9a84e', MINT: '#9cc3a2', THISTLE: '#c9b3a8' };
 const { INK, PAPER, PINK: BRASS, MINT: BAIZE, THISTLE: TAUPE } = PAL;
 const W = E.W, H = E.H, WALL = 104;
 export const gns = money;   // (Pearlwick once counted in guineas; the coast uses one currency now)
-const cap = s => s[0].toUpperCase() + s.slice(1);
-const an = s => (/^[aeiouéAEIOU]/.test(s) ? 'an ' : 'a ') + s;
 
 export function createPolish(app) {
 const S = app.state, ID = app.id;
@@ -54,41 +58,42 @@ if (!document.getElementById('pearlwick-style')) {
 }
 app.root.innerHTML = `
   <div class="stagewrap"><canvas class="scene" id="${ID}-stage" width="${W}" height="${H}" tabindex="0"
-    aria-label="The shop on Pearlwick promenade. Tap the object on the bench to turn it over, then Restore or Recycle. Drag shards into the outline; tap a shard to turn it. Hold on the mended piece to polish, and stop in time. Keyboard: Space takes, turns over or places; R restores, X recycles; arrow keys pick and turn a shard; hold Space to polish, D when done."></canvas>
+    aria-label="${I.stage.text}"></canvas>
     <div class="alert" id="${ID}-alert" role="status" hidden></div></div>
   <div class="status" id="${ID}-status">
-    <span class="tipped" id="${ID}-benchBox" tabindex="0" aria-describedby="tip"><b id="${ID}-benchName">the bench</b> · <span id="${ID}-benchNote"></span></span>
-    <span class="tipped gauge" id="${ID}-gauge" tabindex="0" aria-describedby="tip"><span>patina</span><i><b id="${ID}-gaugeFill"></b></i><em id="${ID}-gaugeWord">—</em></span>
-    <span class="tipped" id="${ID}-boxBox" tabindex="0" aria-describedby="tip">📦 <b id="${ID}-boxN">0</b> in the box</span>
+    <span class="tipped" id="${ID}-benchBox" tabindex="0" aria-describedby="tip"><b id="${ID}-benchName">${ST.bench.text}</b> · <span id="${ID}-benchNote"></span></span>
+    <span class="tipped gauge" id="${ID}-gauge" tabindex="0" aria-describedby="tip"><span>${ST.patina.text}</span><i><b id="${ID}-gaugeFill"></b></i><em id="${ID}-gaugeWord">${ST.gauge.idle.text}</em></span>
+    <span class="tipped" id="${ID}-boxBox" tabindex="0" aria-describedby="tip">📦 <b id="${ID}-boxN">0</b> ${ST.box.text}</span>
     <span class="tipped" id="${ID}-apprBox" tabindex="0" aria-describedby="tip" hidden>🧢 <b id="${ID}-apprN">0</b> <span id="${ID}-apprNote"></span></span>
-    <span class="tipped" id="${ID}-repBox" tabindex="0" aria-describedby="tip">repute <b id="${ID}-rep">☆☆☆☆☆</b></span>
+    <span class="tipped" id="${ID}-repBox" tabindex="0" aria-describedby="tip">${ST.repute.text} <b id="${ID}-rep">☆☆☆☆☆</b></span>
   </div>
   <div class="pw-acts" id="${ID}-acts"></div>
   <div class="market" id="${ID}-xwin" hidden>
-    <div class="mhead"><b>The Pearlwick Trade · <span id="${ID}-cash">$0</span></b><span class="xnote" id="${ID}-xnote"></span></div>
+    <div class="mhead"><b>${T.market.title.text} · <span id="${ID}-cash">$0</span></b><span class="xnote" id="${ID}-xnote"></span></div>
     <div class="xrows" id="${ID}-xrows"></div>
     <div class="stock" id="${ID}-stock"></div>
   </div>
   <div class="meter" id="${ID}-meter" tabindex="0" aria-describedby="tip">
-    <div class="lbl"><span>A quarter of a million dollars: <b id="${ID}-earned">$0</b> of $250,000 taken</span><span id="${ID}-incRate"></span></div>
+    <div class="lbl"><span>${words(I.meter, `<b id="${ID}-earned">$0</b>`, gns(E.GOAL))}</span><span id="${ID}-incRate"></span></div>
     <div class="track"><b id="${ID}-meterFill"></b></div>
     <div class="goalnote" id="${ID}-goalNote" hidden></div>
-    <button type="button" class="mac def facebtn" id="${ID}-faceBtn" hidden>Open the Pier Ballroom</button>
+    <button type="button" class="mac def facebtn" id="${ID}-faceBtn" hidden>${T.finale.button.text}</button>
   </div>
   <div class="log" id="${ID}-log" aria-live="polite"></div>`;
 const section = app.root.closest('section') || app.root.parentElement;
 const endEl = document.createElement('section');
 endEl.className = 'win ending'; endEl.id = `${ID}-ending`; endEl.hidden = true;
-endEl.innerHTML = `<div class="bar"><h2>Pearlwick · the promenade</h2></div><div class="body">
-  <p>Fourteen pieces, and the last one goes in with a click you feel in your shell. The tortoise steps back. The great mirror of the Pier Ballroom is whole again, gold in every seam, and for the first time in years the ballroom can see itself.</p>
-  <p class="sail">LOT 1 · A MIRROR · WHOLE · PROVENANCE: PEARLWICK</p>
-  <p>They rehang it that same evening. The band remembers the old tunes. Mrs Fennimore dances with the Colonel; the Misses Pell dance with each other; the very quiet man dances, very quietly, with nobody, and seems content. Everybody who ever bought a teapot from the shop is there, and every one of them, sooner or later, touches the mirror, though there is a card beside it that asks them not to.</p>
-  <p class="rhyme">“Lot 1. A mirror. Whole. Condition: reflective. Estimate: beyond. Provenance: Pearlwick.”</p>
-  <p>Somebody asks whether the reel of string on the shop windowsill is for sale. It is not.</p>
+const END = T.ending;
+endEl.innerHTML = `<div class="bar"><h2>${END.heading.text}</h2></div><div class="body">
+  <p>${END.whole.text}</p>
+  <p class="sail">${END.lot.text}</p>
+  <p>${END.dance.text}</p>
+  <p class="rhyme">${END.rhyme.text}</p>
+  <p>${END.string.text}</p>
   <p class="stats" id="${ID}-endStats"></p>
-  <div class="btns"><button id="${ID}-againBtn" class="endbtn" type="button">Keep restoring</button></div></div>`;
+  <div class="btns"><button id="${ID}-againBtn" class="endbtn" type="button">${END.again.text}</button></div></div>`;
 section.append(endEl);
-if (app.barRight) app.barRight.innerHTML = `the promenade · <span id="${ID}-tierLbl"></span>`;
+if (app.barRight) app.barRight.innerHTML = `${I.heading.text} · <span id="${ID}-tierLbl"></span>`;
 
 // ---------- Drawing ----------
 const stage = $('stage'), ctx = stage.getContext('2d');
@@ -137,7 +142,7 @@ function background() {
   box(g, DOOR.x + 6, DOOR.y + 52, DOOR.w - 12, 34, null); g.fillStyle = dither(4, INK); g.fillRect(DOOR.x + 7, DOOR.y + 53, DOOR.w - 14, 32);
   g.fillStyle = BRASS; g.fillRect(DOOR.x + 6, DOOR.y + 58, 4, 3);
   // the gilt sign
-  if (S.up.sign) { const sp = txt('ANTIQUES & RESTORATIONS', 8, BRASS); box(g, 228 - (sp.width >> 1) - 4, 1, sp.width + 8, 13, INK); g.drawImage(sp, 228 - (sp.width >> 1), 2); }
+  if (S.up.sign) { const sp = txt(T.catalogue.sign.painted.text, 8, BRASS); box(g, 228 - (sp.width >> 1) - 4, 1, sp.width + 8, 13, INK); g.drawImage(sp, 228 - (sp.width >> 1), 2); }
   // the counter and the baize mat
   g.fillStyle = TAUPE; g.fillRect(0, WALL, W, H - WALL);
   for (let y = WALL + 4; y < H; y += 7) { g.fillStyle = dither(4, INK); g.fillRect(0, y, 120, 1); }
@@ -212,13 +217,13 @@ let touchT = 0;
 // Bought things on the walls, the counter, the tortoise. The picture is the payoff.
 function drawProps(g, t) {
   if (S.up.bell) { const sw = bellT > 0 && !reduced ? Math.round(Math.sin(bellT * 24) * 2) : 0; ln(g, DOOR.x + 28, DOOR.y - 6, DOOR.x + 28 + sw, DOOR.y - 2); g.drawImage(art.BELL, DOOR.x + 25 + sw, DOOR.y - 3); }
-  if (S.up.broker) { box(g, DOOR.x + 9, DOOR.y + 56, 38, 24, PAPER); g.drawImage(txt('AUCTION', 8), DOOR.x + 11, DOOR.y + 57); g.drawImage(txt('DAILY', 8), DOOR.x + 11, DOOR.y + 67); }
+  if (S.up.broker) { box(g, DOOR.x + 9, DOOR.y + 56, 38, 24, PAPER); g.drawImage(txt(nth(SC.auction, 0), 8), DOOR.x + 11, DOOR.y + 57); g.drawImage(txt(nth(SC.auction, 1), 8), DOOR.x + 11, DOOR.y + 67); }
   if (S.lv.buyers) for (let i = 0; i < S.lv.buyers; i++) { const x = 102 + i * 5, y = 74; g.fillStyle = PAPER; g.fillRect(x, y, 4, 6); box(g, x, y, 4, 6, null); }
   if (S.up.aspidistra) { const x = 320, y = WALL - 2; g.fillStyle = BRASS; g.fillRect(x, y - 8, 10, 8); box(g, x, y - 8, 10, 8, null); g.fillStyle = INK; for (const [dx, dy] of [[-6, -20], [-2, -24], [3, -26], [8, -22], [13, -17]]) ln(g, x + 5, y - 8, x + 5 + dx, y - 8 + dy, INK); g.fillStyle = BAIZE; for (const [dx, dy] of [[-5, -18], [-1, -21], [3, -23], [7, -19], [11, -15]]) g.fillRect(x + 5 + dx, y - 8 + dy, 3, 3); }
   if (S.up.ledger) { g.fillStyle = PAPER; g.fillRect(4, 132, 24, 14); box(g, 4, 132, 24, 14, null); g.fillStyle = INK; for (let i = 0; i < 5; i++) g.fillRect(7 + i * 4, 128 + (i % 2), 2, 5); }
   if (S.up.manual) { g.fillStyle = INK; g.fillRect(96, 196, 20, 8); g.fillStyle = BRASS; g.fillRect(98, 197, 16, 1); g.fillRect(98, 202, 16, 1); }
   // glue pot on the mat, labelled by level
-  if (S.lv.glue) { const x = 128, y = 240; g.fillStyle = PAPER; g.fillRect(x, y, 12, 12); box(g, x, y, 12, 12, null); g.fillStyle = BRASS; g.fillRect(x + 2, y + 4, 8, 4); g.fillStyle = INK; g.fillRect(x + 5, y - 4, 2, 4); g.drawImage(txt('HFM'[S.lv.glue - 1], 7), x + 3, y + 2); }
+  if (S.lv.glue) { const x = 128, y = 240; g.fillStyle = PAPER; g.fillRect(x, y, 12, 12); box(g, x, y, 12, 12, null); g.fillStyle = BRASS; g.fillRect(x + 2, y + 4, 8, 4); g.fillStyle = INK; g.fillRect(x + 5, y - 4, 2, 4); g.drawImage(txt(E.LINES.glue.levels[S.lv.glue - 1][0], 7), x + 3, y + 2); }
   if (S.up.chamois) { g.fillStyle = BRASS; g.fillRect(378, 240, 14, 10); g.fillStyle = dither(4, INK); g.fillRect(378, 240, 14, 10); box(g, 378, 240, 14, 10, null); }
   if (S.up.lamp && !S.show) {
     // clamped to the mat's far corner: two arms and a brass shade, angled down at the work
@@ -234,9 +239,9 @@ let bellT = 0;
 // The tortoise, at the left end of the bench. Blinks. Wears what it has been given.
 let blinkT = 3;
 function drawTortoise(g, t) {
-  const T = Sprites.scaleUp(art.TORTOISE, 2);
+  const TS = Sprites.scaleUp(art.TORTOISE, 2);
   const bob = reduced ? 0 : Math.round(Math.sin(t * 1.3) * 1);
-  g.drawImage(T, TORT.x, TORT.y + bob);
+  g.drawImage(TS, TORT.x, TORT.y + bob);
   blinkT -= 1 / 60;
   if (blinkT < 0.12 && blinkT > 0) { g.fillStyle = PAPER; g.fillRect(TORT.x + 62, TORT.y + bob + 14, 2, 2); g.fillStyle = INK; g.fillRect(TORT.x + 61, TORT.y + bob + 15, 4, 1); }
   if (blinkT <= 0) blinkT = 2 + Math.random() * 4;
@@ -251,7 +256,7 @@ function drawBox(g, t) {
   for (let i = Math.min(2, n) - 1; i >= 0; i--) { const m = art.mini(S.box[i].kind); g.drawImage(m, BOX.x + 6 + i * 14, BOX.y - m.height + 8); }
   g.fillStyle = BRASS; g.fillRect(BOX.x, BOX.y + 6, BOX.w, BOX.h - 6); box(g, BOX.x, BOX.y + 6, BOX.w, BOX.h - 6, null);
   g.fillStyle = INK; g.fillRect(BOX.x, BOX.y + 16, BOX.w, 1); g.fillRect(BOX.x, BOX.y + 26, BOX.w, 1);
-  g.drawImage(txt(['BUNGALOW', 'VILLA', 'RECTORY', 'MANOR', 'THE HALL'][S.tier], 7), BOX.x + 2, BOX.y + 7);
+  g.drawImage(txt(HOUSES[S.tier].box.text, 7), BOX.x + 2, BOX.y + 7);
   g.drawImage(txt(`${n}`, 10), BOX.x + 15, BOX.y + 17);
   if (!S.bench && n && !over() && !reduced && Math.sin(t * 6) > 0) { g.fillStyle = INK; g.fillRect(BOX.x + BOX.w + 2, BOX.y + 16, 3, 3); }
 }
@@ -322,8 +327,8 @@ function objRect(o) { const K = E.KINDS[o.kind], l = L(o); return { x: l.ox - K.
 function drawBench(g, t, dt) {
   const o = S.bench;
   if (!o) {
-    if (!S.box.length && !over()) label(g, 'waiting for the carter…', E.BENCH.ox, 176, 12);
-    else if (!over()) label(g, 'tap the box for the next thing', E.BENCH.ox, 178);
+    if (!S.box.length && !over()) label(g, SC.waiting.text, E.BENCH.ox, 176, 12);
+    else if (!over()) label(g, SC.tapBox.text, E.BENCH.ox, 178);
     return;
   }
   const r = objRect(o), SS = art.shards(o);
@@ -341,7 +346,7 @@ function drawBench(g, t, dt) {
     if (slide) g.scale(sc, sc); else if (flip) g.scale(1, Math.abs(sc) < 0.05 ? 0.05 : Math.abs(sc));
     g.drawImage(img, -r.w / 2, -r.h / 2); g.restore();
     if (o.phase === 'judged' && !flip && !slide) drawTicket(g, o);
-    if (o.phase === 'arrive' && !flip && !slide && !over()) label(g, o.seeds?.length ? `in ${o.n} pieces · tap to turn it over` : 'tap to turn it over', E.BENCH.ox, E.BENCH.y + E.BENCH.h - 17);
+    if (o.phase === 'arrive' && !flip && !slide && !over()) label(g, o.seeds?.length ? words(SC.tapBroken, o.n) : SC.tap.text, E.BENCH.ox, E.BENCH.y + E.BENCH.h - 17);
     return;
   }
   if (o.phase === 'fit') {
@@ -371,7 +376,7 @@ function drawBench(g, t, dt) {
       g.drawImage(Sprites.scaleUp(art.CLOTH, 2), Math.round(cx - 8), Math.round(cy - 5));
       if (f.patina < 0.98 && Math.random() < 0.5) parts.emit(1, cx, cy + 4, { color: INK, speed: 20, life: 0.5, gravity: 60 });
     }
-    if (!over()) label(g, polishing() ? (f.patina < 0.98 ? 'too much! the patina is going' : 'polishing…') : 'hold to polish · stop at the line', L(o).ox, Math.min(H - 15, Math.round(r.y + r.h + 4)));
+    if (!over()) label(g, polishing() ? (f.patina < 0.98 ? SC.tooMuch.text : SC.polishing.text) : SC.hold.text, L(o).ox, Math.min(H - 15, Math.round(r.y + r.h + 4)));
   }
 }
 let tmpC = null;
@@ -396,8 +401,9 @@ function drawShard(g, o, i, t, dt) {
 function drawTicket(g, o) {
   const x = 326, y = 114, w = 68;
   const K = E.KINDS[o.kind];
-  const lines = K.special ? ['LOT 0', 'string, reel', 'unopened', 'very good', 'not for sale'] :
-    [`LOT ${o.lot}`, o.maker.slice(0, 13), o.era, o.rarity === 'a reproduction' ? 'REPRODUCTION' : o.rarity, o.plate ? 'silver plate' : `cond. ${Math.round(o.cond * 100)}%`, `est ~${gns(E.estValue(S, o))}`, `scrap ~${gns(E.scrapValue(S, o))}`];
+  const TK = SC.ticket;
+  const lines = K.special ? [...TK.string.text] :
+    [words(TK.lot, o.lot), o.maker.slice(0, 13), o.era, o.rarity === E.REPRODUCTION ? TK.reproduction.text : o.rarity, o.plate ? TK.plate.text : words(TK.cond, Math.round(o.cond * 100)), words(TK.est, gns(E.estValue(S, o))), words(TK.scrap, gns(E.scrapValue(S, o)))];
   const h = 8 + lines.length * 11;
   g.fillStyle = dither(6, INK); g.fillRect(x + 3, y + 3, w, h);
   g.fillStyle = PAPER; g.fillRect(x, y, w, h); box(g, x, y, w, h, null);
@@ -493,7 +499,7 @@ stage.addEventListener('keydown', e => {
     act(); if (e.repeat && o?.phase !== 'polish') return;
     if (!o) takeNext();
     else if (o.phase === 'arrive') startAppraise();
-    else if (o.phase === 'judged') say('Restore it (R) or recycle it (X)?');
+    else if (o.phase === 'judged') say(T.playing.whichOne.text);
     else if (o.phase === 'fit') { const i = nextUnfit(o, 0, sel); if (i >= 0) { const tg = E.target(o, o.shards[i]); o.shards[i].x = tg.x; o.shards[i].y = tg.y; dropShard(o, i); } }
     else if (o.phase === 'polish') { if (k === 'enter') doneBtn(); else keyHold = true; }
     return;
@@ -529,7 +535,7 @@ function takeNext() {
   if (S.bench || over()) return;
   const o = E.takeNext(S); if (!o) { sfx.deny(); return; }
   sfx.take(); slide = reduced ? null : { t: 0 }; flip = null;
-  if (S.lotN <= 3 && S.restored + S.recycled === 0) say('Out of the box: tap it to turn it over and read the marks underneath. Then restore it or recycle it.');
+  if (S.lotN <= 3 && S.restored + S.recycled === 0) say(T.arrival.firstTake.text);
   save(); hud(); acts(true);
 }
 function startAppraise() {
@@ -540,31 +546,31 @@ function startAppraise() {
 function appraised() {
   const o = S.bench; if (!o || o.phase !== 'arrive') return;
   E.appraise(S); sfx.marks();
-  if (E.KINDS[o.kind].special) say('Lot 0. A reel of string. Unopened. Very good. Provenance: none given.', true);
+  if (E.KINDS[o.kind].special) say(T.playing.string.appraised.text, true);
   else say(lotOf(o), true);
   save(); hud(); acts(true);
 }
 function doRestore() {
   const o = S.bench; if (!o || flip) return;
   if (!E.canRestore(S)) { sfx.deny(); return; }
-  if (E.KINDS[o.kind].special && !o.finale) { E.keep(S); sfx.keep(); say('Lot 0. A reel of string. Kept. On the windowsill. Not for sale.', true); save(); hud(); acts(true); return; }
+  if (E.KINDS[o.kind].special && !o.finale) { E.keep(S); sfx.keep(); say(T.playing.string.kept.text, true); save(); hud(); acts(true); return; }
   const wasKnown = o.known;
   E.restore(S); sfx.restore(); sel = 0;
   order_ = { id: null, list: [] };
   const SS = art.shards(o);   // the shards fly out from where they sit in the object
-  if (!wasKnown) say(`Restored sight unseen. Lot ${o.lot}: ${o.maker}, ${o.era}, ${o.rarity}. A gamble.`);
-  else if (S.restored === 0 && !o.finale) say('Drag each shard into the outline. It snaps in near its spot if it’s the right way up: tap a shard to turn it. A wrong fit has to be re-glued, and that costs grade.');
+  if (!wasKnown) say(words(T.playing.sightUnseen, o.lot, o.maker, o.era, o.rarity));
+  else if (S.restored === 0 && !o.finale) say(T.arrival.firstRestore.text);
   void SS; save(); hud(); acts(true);
 }
 function doRecycle() {
   const o = S.bench; if (!o || flip || o.finale) return;
-  if (E.KINDS[o.kind].special) { sfx.deny(); say('Not that. Not for scrap.'); return; }
+  if (E.KINDS[o.kind].special) { sfx.deny(); say(T.playing.string.notForScrap.text); return; }
   const r = objRect(o);
   const got = E.recycle(S); sfx.recycle();
   recycleAnim = reduced ? null : { kind: o.kind, x: r.x + r.w / 2, y: r.y + r.h / 2, t: 0 };
-  floaters.push({ x: r.x + r.w / 2, y: r.y + 10, t: 0, text: `+${fmt(got)} boxes of oddments` });
-  if (S.recycled === 1) say(`Recycled, for its ${E.STUFF[o.mat].name}: ${fmt(got)} boxes of oddments, at once. Restoring takes longer and makes far finer stock, if the piece is worth it.`);
-  else if (Math.random() < 0.3 || log.since > 12) say(`Lot ${o.lot}. ${cap(an(E.KINDS[o.kind].name))}. Recycled. ${cap(E.STUFF[o.mat].name)}: boxed, as oddments. Sentiment: none.`, true);
+  floaters.push({ x: r.x + r.w / 2, y: r.y + 10, t: 0, text: words(SC.recycled, fmt(got)) });
+  if (S.recycled === 1) say(words(T.arrival.firstRecycle, E.STUFF[o.mat].name, fmt(got)));
+  else if (Math.random() < 0.3 || log.since > 12) say(words(T.playing.recycled, o.lot, E.KINDS[o.kind].name, E.STUFF[o.mat].name), true);
   save(); hud(); acts(true); renderShop();
 }
 function dropShard(o, i) {
@@ -572,12 +578,12 @@ function dropShard(o, i) {
   if (r === 'fit') {
     sfx.fit(); const tg = E.target(o, o.shards[i]);
     parts.emit(8, tg.x, tg.y, { colors: [BRASS, PAPER], speed: 30, life: 0.4, gravity: 0 });
-    if (o.phase === 'polish') { if (S.restored === 0 && !o.finale) say('Whole again. Now a light polish: hold on it, and stop at the line on the patina gauge. Too much takes the patina off, and the value with it.'); else if (o.finale) say('Whole. Every seam in gold. Now the lightest of polishes, and no more.'); }
+    if (o.phase === 'polish') { if (S.restored === 0 && !o.finale) say(T.arrival.firstWhole.text); else if (o.finale) say(T.finale.whole.text); }
   } else if (r === 'misfit') {
     sfx.misfit(); shake.add(2.5);
     const tg = E.target(o, o.shards[i]); parts.emit(6, tg.x, tg.y, { color: INK, speed: 25, life: 0.4 });
-    floaters.push({ x: tg.x, y: tg.y - 8, t: 0, text: `re-glued −${Math.round(E.misfitCost(S) * 100)}%` });
-    if (o.misfits === 1 || Math.random() < 0.35) say(pick([`Lot ${o.lot}. Glued. Crooked. Unglued. Regrettable.`, 'Re-glued. Grade: diminished. Dignity: intact.', `Lot ${o.lot}. Fitted, wrongly. Estimate: revised downward.`]), true);
+    floaters.push({ x: tg.x, y: tg.y - 8, t: 0, text: words(SC.misfit, Math.round(E.misfitCost(S) * 100)) });
+    if (o.misfits === 1 || Math.random() < 0.35) say(words(T.playing.misfit, o.lot), true);
   } else sfx.drop();
   hud(); acts(); save();
 }
@@ -590,66 +596,50 @@ function doneBtn() {
   if (pc.finale) { S.mirrorSeeds = o.seeds; finishShowdown(pc); return; }
   sfx.shelve();
   if (!reduced) { const k = Math.max(0, stockShown().lastIndexOf(pc.kind)), p = slotPos(k); flights.push({ kind: pc.kind, x0: r.x + r.w / 2, y0: r.y + r.h / 2, x1: p.x, y1: p.y - 10, t: 0, dur: 0.6 }); }
-  floaters.push({ x: r.x + r.w / 2, y: r.y, t: 0, text: `+${fmt(pc.units)} ${E.MATS[pc.cat].unit} of ${E.MATS[pc.cat].name.toLowerCase()}` });
-  if (f.patina < 0.85) say(pick([`Lot ${pc.lot}. Polished. Overpolished. Patina: departed. Estimate: lower.`, `Lot ${pc.lot}. Shiny. Too shiny. Collectors: suspicious.`]), true);
-  else if (f.shine > 0.85) { if (Math.random() < 0.5 || S.restored < 3) say(pick([`Lot ${pc.lot}. Polished. Just so. Patina: present. Estimate: pleasing.`, `Lot ${pc.lot}. Mended. Gleaming, modestly. Provenance: this bench.`]), true); }
-  else if (Math.random() < 0.4) say(`Lot ${pc.lot}. Mended. A little dull. Honest, though.`, true);
-  if (S.restored === 1) say(`Into stock: ${fmt(pc.units)} ${E.MATS[pc.cat].unit} of ${E.MATS[pc.cat].name.toLowerCase()}. Sell it on the trade below. Sell a lot at once and the price sags; it climbs back in a while.`);
+  floaters.push({ x: r.x + r.w / 2, y: r.y, t: 0, text: words(SC.shelved, fmt(pc.units), E.MATS[pc.cat].unit, E.MATS[pc.cat].name.toLowerCase()) });
+  const SH = T.playing.shelved;
+  if (f.patina < 0.85) say(words(SH.overpolished, pc.lot), true);
+  else if (f.shine > 0.85) { if (Math.random() < 0.5 || S.restored < 3) say(words(SH.justSo, pc.lot), true); }
+  else if (Math.random() < 0.4) say(words(SH.dull, pc.lot), true);
+  if (S.restored === 1) say(words(T.arrival.firstStock, fmt(pc.units), E.MATS[pc.cat].unit, E.MATS[pc.cat].name.toLowerCase()));
   save(); hud(); acts(true); renderMarket(true); renderShop();
 }
 function touchSign() {
   S.touches = (S.touches || 0) + 1; touchT = 0.5; sfx.touch();
-  say(S.touches === 1 ? 'Lot 3. A card. “Please Do Not Touch.” Touched. By you. Estimate: hypocritical.' : `“Please Do Not Touch.” Touched ${S.touches} times now.`, S.touches === 1);
+  say(S.touches === 1 ? T.catalogue.touch.touched.text : words(T.catalogue.touch.touchedAgain, S.touches), S.touches === 1);
 }
 
 // ---------- Words: the tortoise speaks only in lot descriptions ----------
 const log = createLog($('log'), '🏷');
 const say = (t, q) => { if (t) log.say(t, q); };
-const PROV = ['optimistic', 'a bungalow', 'a cupboard under the stairs', 'a vicar, allegedly', 'unclear', 'a great-aunt', 'disputed', 'the seaside', 'impeccable (unverified)', 'a hatbox', 'a sea captain, possibly', 'a very long story'];
-function condWords(c) { return c > 0.9 ? 'Fine.' : c > 0.78 ? 'Good. Chipped, a little.' : c > 0.64 ? 'Chipped. Charming.' : c > 0.52 ? 'In pieces. Promising.' : 'Shattered. Hopeful.'; }
-function rarWords(o) { return o.fake ? 'A reproduction. Regrettable. ' : o.plate ? 'Silver plate, not silver. Disappointing. ' : o.rarity === 'very rare' ? 'Very rare. Ahem. ' : o.rarity === 'rare' ? 'Rare. ' : o.rarity === 'uncommon' ? 'Uncommon. ' : ''; }
+const AP = T.playing.appraised;
+function condWords(c) { return nth(AP.condition, c > 0.9 ? 0 : c > 0.78 ? 1 : c > 0.64 ? 2 : c > 0.52 ? 3 : 4); }
+function rarWords(o) { const W_ = AP.rarity, RN = E.RARITY.map(r => r[0]); return o.fake ? W_.reproduction : o.plate ? W_.plate : o.rarity === RN[3] ? W_.veryRare : o.rarity === RN[2] ? W_.rare : o.rarity === RN[1] ? W_.uncommon : ''; }
 function lotOf(o) {
   const K = E.KINDS[o.kind];
-  return `Lot ${o.lot}. ${cap(an(K.name))}, ${o.maker}, ${o.era}. ${condWords(o.cond)} ${rarWords(o)}Provenance: ${pick(PROV)}.`;
+  return words(AP.lot, o.lot, K.name, o.maker, o.era, condWords(o.cond), rarWords(o), words(AP.provenance));
 }
-const stockLot = m => `Lot. ${E.MATS[m].name}. ${fmt(S.inv[m])} ${E.MATS[m].unit}, mended, on the shelf. Estimate: ${gns(E.quote(S, m))} the lot.`;
-const BUY_LINES = {
-  bell: 'Lot 1. A bell, brass, over a door. Rings. Estimate: one ring per collector.',
-  loupe: 'Lot 2. A loupe. Small. Sees everything. Provenance: a jeweller, retired.',
-  touch: 'Lot 3. A card. “Please Do Not Touch.” Touched already. Estimate: futile.',
-  lamp: 'Lot 4. A lamp, anglepoise. Bends. Illuminating. Provenance: a dentist.',
-  chamois: 'Lot 5. A chamois leather. Soft. Discreet. Knows when to stop.',
-  turntable: 'Lot 6. A cake stand. Revolves. Cakeless. Provenance: a tea room, closed.',
-  window: 'Lot 7. A cushion, velvet, in a window. Admired from the promenade. Estimate: footfall.',
-  aspidistra: 'Lot 8. An aspidistra. Indestructible. Obligatory. Provenance: every shop, ever.',
-  ledger: 'Lot 9. A ledger, of prices. Pencil. Smudged. Indispensable.',
-  broker: 'Lot. An auctioneer, retired, unretiring. Gavel: his own. Voice: carries.',
-  manual: 'Lot 10. A manual, handwritten. Chapter one: patience. Chapter two: more patience.',
-  telescope: 'Lot 11. A telescope, brass. Pointed at the pier. The ballroom: shut. Estimate: wistful.',
-  sign: 'Lot 12. A sign, gilt. Visible from the bandstand. Provenance: us.',
-  cosy: 'Lot 13. A tea cosy. Knitted. Worn as a hat. Condition: snug.',
-};
+const stockLot = m => words(T.playing.onTheShelf, E.MATS[m].name, fmt(S.inv[m]), E.MATS[m].unit, gns(E.quote(S, m)));
+// what the tortoise says when each thing is bought
+const G = T.growing;
+const BUY_LINES = Object.fromEntries(E.UP_IDS.map(id => [id, T.catalogue[id].bought.text]));
 const LINE_LINES = {
-  houses: ['Lot. A villa, cleared. Vases. Clocks. Cruets. A dog, china, unimpressed.', 'Lot. The rectory, cleared. Urns. Tureens. A barometer, insisting on rain.', 'Lot. The manor, cleared. Punch bowls. Dials. An épergne, which nobody can spell.', 'Lot. The Hall, cleared at last. Mirrors. Globes. A harp. Estimate: considerable.'],
-  glue: ['Lot. Hide glue, in a pot. Smells. Holds.', 'Lot. Fish glue. Smells worse. Holds better.', 'Lot. Museum glue. Odourless. Invisible. Worth it.'],
-  buyers: ['Lot. A printed catalogue. Typeset. Misprints: charming. Buyers: more.', 'Lot. A gaslit saleroom. Ambience: considerable. Bidders: more.', 'Lot. Telephone bidders. Disembodied. Generous.', 'Lot. Agents, overseas. Cables: frequent. Buyers: everywhere.'],
+  houses: HOUSES.slice(1).map(h => h.bought.text),
+  glue: [G.glue.hide, G.glue.fish, G.glue.museum].map(l => l.bought.text),
+  buyers: [G.buyers.catalogue, G.buyers.saleroom, G.buyers.telephone, G.buyers.overseas].map(l => l.bought.text),
 };
-const REP_LINES = { contacts: 'Lot. A calling card, from a clearance man. Boxes: more, sooner.', shelf: 'Lot. A display cabinet, glazed. Everything in it looks dearer.', appr: 'Lot. An apprentice, in a flat cap. Keen. Glues, mostly straight. Provenance: a nephew.' };
+const REP_LINES = { contacts: G.contacts.bought.text, shelf: G.cabinets.bought.text, appr: G.apprentices.bought.text };
 
 // ---------- Alerts ----------
 const alert = createAlert($('alert'), { mark: '🏷', now: () => S.t });
-const EV_TEXT = {
-  collector: () => ['A famous collector in town', `Word on the promenade: a famous collector is in Pearlwick, buying ${E.MATS[S.ev.mat].name.toLowerCase()}. It fetches 1.8 times the usual price for 45 seconds. Sell.`, 'Lot. A famous collector. Monocled. Solvent. Estimate: high.'],
-  dealer: () => ['A dealer clearing stock', `A dealer from out of town is dumping ${E.MATS[S.ev.mat].name.toLowerCase()} on the trade. The price is down to about half for 45 seconds. Hold yours.`, 'Lot. A dealer, in a hurry. Stock: excessive. Outlook: patience.'],
-  grand: () => S.evCount.grand === 1
-    ? ['A grand house clearance', 'The old harbourmaster’s house up the coast at Tanglewake has been cleared at last. Three fine things come down in one box, a cut above the usual.', 'Lot. Three items, fine. Smell faintly of the sea. Provenance: a harbourmaster.']
-    : ['A grand house clearance', 'A house on the cliffs has been cleared. Three fine things arrive in one box, a cut above the usual.', 'Lot. Three items, fine. Provenance: the cliffs.'],
-  mist: () => ['Sea mist', 'A sea mist rolls up the promenade. The glue won’t take: shards have to go in closer to snap, and the apprentices work slowly, for 40 seconds.', 'Lot. A sea mist. Damp. Glue: reluctant. Estimate: patience.'],
-  rain: () => ['Rain on the promenade', 'Everybody clears their attic when it rains: boxes come twice as fast, for 35 seconds.', 'Lot. Rain. Persistent. Attics: emptied.'],
-  scrapman: () => ['The scrap man', 'The scrap man’s cart is on the promenade and he’s paying double for oddments, for 40 seconds. Sell the boxes now.', 'Lot. A scrap man, with cart. Pays double. Asks no questions.'],
-};
+// [title, announcement, the tortoise's lot]
+function evText(id) {
+  const ev = T.events[id], said = id === 'grand' ? (S.evCount.grand === 1 ? ev.first : ev.later) : ev;
+  const good = S.ev.mat ? E.MATS[S.ev.mat].name.toLowerCase() : '';
+  return [ev.name.text, words(said.announce, good), said.quote.text];
+}
 function eventStarted() {
-  const [title, text, q] = EV_TEXT[S.ev.id]();
+  const [title, text, q] = evText(S.ev.id);
   sfx.alert(); alert.show(title, text, q, { icon: art.ALERT_ICON, until: S.ev.until });
 }
 
@@ -657,15 +647,15 @@ function eventStarted() {
 const stars = () => { const n = Math.min(5, Math.floor(S.rep / 20) + (S.rep > 0 ? 1 : 0)); return '★'.repeat(n) + '☆'.repeat(5 - n); };
 const STATUS_TIPS = {
   benchBox: () => {
-    const o = S.bench;
-    const foot = !o ? `${S.box.length} in the box` : o.phase === 'fit' ? `${o.shards.filter(s => s.fit).length} of ${o.shards.length} shards fitted · grade ${Math.round(o.grade * 100)}%\na wrong fit costs ${Math.round(E.misfitCost(S) * 100)}% grade · shards snap within ${E.snapR(S).toFixed(0)} px` : o.known && !E.KINDS[o.kind].special ? `${o.maker} · ${o.era} · ${o.rarity}\nrestored: about ${fmt(E.estUnits(S, o))} ${E.MATS[o.cat].unit} of ${E.MATS[o.cat].name.toLowerCase()} (~${gns(E.estValue(S, o))})\nrecycled: ${fmt(E.scrapUnits(S, o))} boxes of oddments (~${gns(E.scrapValue(S, o))})` : 'not appraised yet: turn it over';
-    return { id: 'benchBox', name: 'On the bench', desc: 'One thing at a time. Turn it over to read its marks; restore it (slow, valuable) or recycle it for its materials (instant, modest). Restoring means fitting the shards, then a light polish.', foot };
+    const o = S.bench, TB = TIPS.bench;
+    const foot = !o ? words(TB.empty, S.box.length) : o.phase === 'fit' ? words(TB.fitting, o.shards.filter(s => s.fit).length, o.shards.length, Math.round(o.grade * 100), Math.round(E.misfitCost(S) * 100), E.snapR(S).toFixed(0)) : o.known && !E.KINDS[o.kind].special ? words(TB.judged, o.maker, o.era, o.rarity, fmt(E.estUnits(S, o)), E.MATS[o.cat].unit, E.MATS[o.cat].name.toLowerCase(), gns(E.estValue(S, o)), fmt(E.scrapUnits(S, o)), gns(E.scrapValue(S, o))) : TB.unseen.text;
+    return { id: 'benchBox', name: TB.name.text, desc: TB.desc.text, foot };
   },
-  gauge: () => ({ id: 'gauge', name: 'Patina', desc: 'Polishing raises the shine (worth up to a quarter more), faster the longer you hold. Past the line it strips the patina, and an old thing without its patina is worth half. Stop at the line.', foot: S.bench?.phase === 'polish' ? (() => { const f = E.finish(S.bench, S); return `shine ${Math.round(f.shine * 100)}% · patina ${Math.round(f.patina * 100)}% · value ×${f.mult.toFixed(2)}`; })() : 'nothing to polish' }),
-  boxBox: () => ({ id: 'boxBox', name: 'The clearance box', desc: 'House clearances arrive here, one thing at a time. Contacts bring them sooner; grander houses bring finer things.', foot: `one every ${E.arriveEvery(S).toFixed(1)}s · room for ${E.boxCap(S)}` }),
-  apprBox: () => ({ id: 'apprBox', name: 'Apprentices', desc: `They take the simple things out of the box (up to ${E.apprMax(S)} shards), and restore them slowly and not quite straight. Junk they recycle. They keep working when the shop is shut.`, foot: `${S.appr} apprentices · ${S.apprMade} pieces restored so far` }),
-  repBox: () => ({ id: 'repBox', name: 'Reputation', desc: 'Good restorations get talked about on the promenade. Reputation brings buyers: every market is deeper, so prices sag less when you sell. Over-polished or crooked work lowers it.', foot: `${Math.round(S.rep)} of 100 · markets ×${E.repDepth(S).toFixed(2)} deeper` }),
-  meter: () => ({ id: 'meter', name: 'A quarter of a million dollars', desc: 'Every dollar the shop has taken. The tortoise has promised itself a quarter of a million, and then something rather grander than a teapot.', foot: `${gns(S.earned)} of ${gns(E.GOAL)}${S.tier < 4 ? '\nthe finest things come from the Hall' : ''}` }),
+  gauge: () => ({ id: 'gauge', name: TIPS.gauge.name.text, desc: TIPS.gauge.desc.text, foot: S.bench?.phase === 'polish' ? (() => { const f = E.finish(S.bench, S); return words(TIPS.gauge.polishing, Math.round(f.shine * 100), Math.round(f.patina * 100), f.mult.toFixed(2)); })() : TIPS.gauge.idle.text }),
+  boxBox: () => ({ id: 'boxBox', name: TIPS.box.name.text, desc: TIPS.box.desc.text, foot: words(TIPS.box.foot, E.arriveEvery(S).toFixed(1), E.boxCap(S)) }),
+  apprBox: () => ({ id: 'apprBox', name: TIPS.apprentices.name.text, desc: words(TIPS.apprentices.desc, E.apprMax(S)), foot: words(TIPS.apprentices.foot, S.appr, S.apprMade) }),
+  repBox: () => ({ id: 'repBox', name: TIPS.repute.name.text, desc: TIPS.repute.desc.text, foot: words(TIPS.repute.foot, Math.round(S.rep), E.repDepth(S).toFixed(2)) }),
+  meter: () => ({ id: 'meter', name: TIPS.meter.name.text, desc: TIPS.meter.desc.text, foot: `${words(TIPS.meter.foot, gns(S.earned), gns(E.GOAL))}${S.tier < 4 ? '\n' + T.finale.meterHint.text : ''}` }),
 };
 for (const [id, f] of Object.entries(STATUS_TIPS)) tipWire($(id), f, null);
 
@@ -690,44 +680,44 @@ function acts(force) {
   if (sig !== actSig || force) {
     actSig = sig; actsEl.replaceChildren();
     const hint = t => { const s = document.createElement('span'); s.className = 'hint'; s.textContent = t; actsEl.append(s); };
-    if (phase === 'over') hint('The ballroom is open.');
-    else if (phase === 'empty') { actsEl.append(mk('Next from the box', takeNext, { disabled: !S.box.length, hot: S.box.length > 0 })); hint(S.box.length ? '' : 'The box is empty: the carter is on his way.'); }
-    else if (phase === 'flip') hint('Turning it over…');
+    if (phase === 'over') hint(T.ending.hint.text);
+    else if (phase === 'empty') { actsEl.append(mk(B.next.text, takeNext, { disabled: !S.box.length, hot: S.box.length > 0 })); hint(S.box.length ? '' : B.empty.text); }
+    else if (phase === 'flip') hint(B.turning.text);
     else if (phase === 'arrive' || phase === 'judged') {
       const special = E.KINDS[o.kind].special;
-      if (phase === 'arrive') actsEl.append(mk('Turn it over', startAppraise, { hot: true }));
-      if (special) actsEl.append(mk('Keep it', doRestore, { hot: phase === 'judged', id: 'restore' }));
+      if (phase === 'arrive') actsEl.append(mk(B.turnOver.text, startAppraise, { hot: true }));
+      if (special) actsEl.append(mk(B.keep.text, doRestore, { hot: phase === 'judged', id: 'restore' }));
       else {
-        actsEl.append(mk(phase === 'judged' ? `Restore · ~${gns(E.estValue(S, o))}` : 'Restore', doRestore, { disabled: !E.canRestore(S), id: 'restore' }));
-        actsEl.append(mk(`Recycle · ${fmt(E.scrapUnits(S, o))} boxes`, doRecycle, { id: 'recycle' }));
+        actsEl.append(mk(phase === 'judged' ? words(B.restoreFor, gns(E.estValue(S, o))) : B.restore.text, doRestore, { disabled: !E.canRestore(S), id: 'restore' }));
+        actsEl.append(mk(words(B.recycle, fmt(E.scrapUnits(S, o))), doRecycle, { id: 'recycle' }));
       }
     } else if (phase === 'fit') {
       if (kbMode) {
-        actsEl.append(mk('◂ Shard', () => { sel = nextUnfit(o, -1, sel); }), mk('Shard ▸', () => { sel = nextUnfit(o, 1, sel); }), mk('Turn ↻', () => { const i = nextUnfit(o, 0, sel); if (i >= 0) turnShard(o, i); }), mk('Place', () => { const i = nextUnfit(o, 0, sel); if (i >= 0) { const tg = E.target(o, o.shards[i]); o.shards[i].x = tg.x; o.shards[i].y = tg.y; dropShard(o, i); } }, { hot: true }));
-      } else hint(ptr.touch ? 'Drag each shard into the outline. Tap a shard to turn it.' : 'Drag each shard into the outline. Click (or right-click while dragging, or scroll) to turn it.');
+        actsEl.append(mk(B.prevShard.text, () => { sel = nextUnfit(o, -1, sel); }), mk(B.nextShard.text, () => { sel = nextUnfit(o, 1, sel); }), mk(B.turn.text, () => { const i = nextUnfit(o, 0, sel); if (i >= 0) turnShard(o, i); }), mk(B.place.text, () => { const i = nextUnfit(o, 0, sel); if (i >= 0) { const tg = E.target(o, o.shards[i]); o.shards[i].x = tg.x; o.shards[i].y = tg.y; dropShard(o, i); } }, { hot: true }));
+      } else hint(ptr.touch ? B.dragTouch.text : B.dragMouse.text);
     } else if (phase === 'polish') {
-      actsEl.append(mk('Polish (hold)', null, { hold: true, hot: true }), mk('Done', doneBtn, { id: 'done' }));
+      actsEl.append(mk(B.polish.text, null, { hold: true, hot: true }), mk(B.done.text, doneBtn, { id: 'done' }));
       hint('');
     }
   }
   const done = actsEl.querySelector('[data-k="done"]');
-  if (done && o?.phase === 'polish') done.textContent = o.finale ? 'Done: hang it' : `Done · ${fmt(E.unitsOf(S, o))} ${E.MATS[o.cat].unit}`;
+  if (done && o?.phase === 'polish') done.textContent = o.finale ? T.finale.done.text : words(B.doneFor, fmt(E.unitsOf(S, o)), E.MATS[o.cat].unit);
 }
 
 // ---------- The Pearlwick trade: the shared commodity market ----------
 let saleT = 0;
 const ex = createExchange({
   rowsEl: $('xrows'), noteEl: $('xnote'), cashEl: $('cash'), market: E.market, S,
-  mats: () => E.unlockedMats(S), charts: () => !!S.up.ledger, palette: PAL, draw, verb: 'Sold',
+  mats: () => E.unlockedMats(S), charts: () => !!S.up.ledger, palette: PAL, draw, verb: T.market.sold.text,
   canSell: () => !over() && !S.show, onDeny: () => sfx.deny(),
   onSell: (m, q, got) => {
     sfx.sell(); saleT = 3; if (S.up.bell) { sfx.bell(); bellT = 1; }
     if (S.up.touch && Math.random() < 0.5) { S.touches = (S.touches || 0) + 1; touchT = 0.5; }
-    if (S.sold <= got + 1e-9) say(`Sold. A man in a boater takes the lot, and the price dips: sell a little at a time, or wait for it to climb back.`);
-    else if (log.since > 12 && Math.random() < 0.35) say(`Lot. ${E.MATS[m].name}, ${fmt(q)} ${E.MATS[m].unit}. Sold. ${gns(got)}. Wrapped in newspaper.`, true);
+    if (S.sold <= got + 1e-9) say(T.arrival.firstSale.text);
+    else if (log.since > 12 && Math.random() < 0.35) say(words(T.market.soldLot, E.MATS[m].name, fmt(q), E.MATS[m].unit, gns(got)), true);
     save(); hud(); renderShop();
   },
-  evLabel: m => S.ev?.mat === m ? (S.ev.id === 'dealer' ? { text: '▼ glut', rise: false } : { text: S.ev.id === 'scrapman' ? '▲ scrap man' : '▲ collector', rise: true }) : null,
+  evLabel: m => S.ev?.mat === m ? (S.ev.id === 'dealer' ? { text: T.events.dealer.label.text, rise: false } : { text: S.ev.id === 'scrapman' ? T.events.scrapman.label.text : T.events.collector.label.text, rise: true }) : null,
   money: gns, fmt, ui: { tipWire, showTip, tipOpenFor, drawSpark },
 });
 function renderMarket(full) {
@@ -736,37 +726,38 @@ function renderMarket(full) {
   $('cash').textContent = gns(S.cash);
   if (!show || over()) return;
   ex.render(full);
-  $('stock').textContent = S.up.broker ? 'The auctioneer sells the easy part of anything fetching its usual price or better.' : '';
+  $('stock').textContent = S.up.broker ? T.market.auctioneer.note.text : '';
 }
 
 // ---------- The catalogue ----------
 const with_ = patch => { const s = { ...S, lv: { ...S.lv }, up: { ...S.up }, ev: null }; patch(s); return s; };
-const HOUSE_NAMES = ['Villa Clearances', 'The Rectory', 'The Manor', 'The Hall'];
-const HOUSE_DESC = ['Clear the villas along the cliff road: vases, carriage clocks, cruets, china dogs.', 'Clear the old rectory: silver tea urns, tureens, barometers, oil lamps.', 'Clear the manor: punch bowls, longcase dials, épergnes.', 'Clear the Hall itself: Venetian mirrors, library globes, a gilded harp. And the keys to something.'];
+const HOUSE_NAMES = HOUSES.slice(1).map(h => h.name.text);
+const HOUSE_DESC = HOUSES.slice(1).map(h => h.desc.text);
 function lineTip(id) {
   const lv = id === 'houses' ? S.tier : S.lv[id], s2 = with_(s => { if (id === 'houses') s.tier++; else s.lv[id]++; });
-  if (id === 'houses') { const ks = E.KIND_IDS.filter(k => E.KINDS[k].tier === S.tier + 1); return { id: 'l:houses', name: HOUSE_NAMES[S.tier], desc: HOUSE_DESC[S.tier], foot: `new: ${ks.map(k => E.KINDS[k].name).join(', ')}\na typical piece ${gns(E.TIER_BASE[S.tier])} → ${gns(E.TIER_BASE[S.tier + 1])}\n${gns(E.lineCostOf(S, id))}` }; }
-  if (id === 'glue') return { id: 'l:glue', name: E.LINES.glue.levels[lv], desc: 'Better glue: a wrong fit costs less grade to put right, and shards take from a little further off.', foot: `a wrong fit costs ${Math.round(E.misfitCost(S) * 100)}% → ${Math.round(E.misfitCost(s2) * 100)}% grade · snaps within ${E.snapR(S).toFixed(1)} → ${E.snapR(s2).toFixed(1)} px\n${gns(E.lineCostOf(S, id))}` };
-  return { id: 'l:buyers', name: E.LINES.buyers.levels[lv], desc: 'More buyers on the Pearlwick trade: every market is deeper, so prices sag less when you sell a lot at once.', foot: `price halves after ${fmt(E.depth(S, 'bricabrac') * Math.LN2)} → ${fmt(E.depth(s2, 'bricabrac') * Math.LN2)} pieces of bric-à-brac (every line ×${(E.depthMult(s2) / E.depthMult(S)).toFixed(1)})\n${gns(E.lineCostOf(S, id))}` };
+  if (id === 'houses') { const ks = E.KIND_IDS.filter(k => E.KINDS[k].tier === S.tier + 1); return { id: 'l:houses', name: HOUSE_NAMES[S.tier], desc: HOUSE_DESC[S.tier], foot: words(G.houses.foot, ks.map(k => E.KINDS[k].name).join(', '), gns(E.TIER_BASE[S.tier]), gns(E.TIER_BASE[S.tier + 1]), gns(E.lineCostOf(S, id))) }; }
+  if (id === 'glue') return { id: 'l:glue', name: E.LINES.glue.levels[lv], desc: G.glue.desc.text, foot: words(G.glue.foot, Math.round(E.misfitCost(S) * 100), Math.round(E.misfitCost(s2) * 100), E.snapR(S).toFixed(1), E.snapR(s2).toFixed(1), gns(E.lineCostOf(S, id))) };
+  return { id: 'l:buyers', name: E.LINES.buyers.levels[lv], desc: G.buyers.desc.text, foot: words(G.buyers.foot, fmt(E.depth(S, 'bricabrac') * Math.LN2), fmt(E.depth(s2, 'bricabrac') * Math.LN2), (E.depthMult(s2) / E.depthMult(S)).toFixed(1), gns(E.lineCostOf(S, id))) };
 }
 function upEffect(id) {
   const s2 = with_(s => { s.up[id] = 1; });
-  if (id === 'loupe') return `turning it over ${E.appraiseTime(S).toFixed(1)}s → ${E.appraiseTime(s2).toFixed(2)}s · marks on every shard`;
-  if (id === 'lamp') return `shards snap within ${E.snapR(S).toFixed(1)} → ${E.snapR(s2).toFixed(1)} px · the seams show in the outline`;
-  if (id === 'turntable') return `shards the right way up ${Math.round(E.pRightWay(S) * 100)}% → ${Math.round(E.pRightWay(s2) * 100)}%`;
-  if (id === 'chamois') return 'the shine is worth up to +25% → +30% · slows near the line';
-  if (id === 'window') return `every market ×${E.depthMult(S).toFixed(2)} → ×${E.depthMult(s2).toFixed(2)} deep`;
-  if (id === 'ledger') return 'price charts: none → two minutes of every line';
-  if (id === 'broker') return 'selling while you mend (and while you’re away, at three quarters, not half): no → yes';
-  if (id === 'manual') return `apprentices take up to ${E.apprMax(S)} → ${E.apprMax(s2)} shards · a quarter faster · straighter`;
-  if (id === 'sign') return 'reputation from good work ×1 → ×1.5';
+  const fx = T.catalogue[id]?.effect;
+  if (id === 'loupe') return words(fx, E.appraiseTime(S).toFixed(1), E.appraiseTime(s2).toFixed(2));
+  if (id === 'lamp') return words(fx, E.snapR(S).toFixed(1), E.snapR(s2).toFixed(1));
+  if (id === 'turntable') return words(fx, Math.round(E.pRightWay(S) * 100), Math.round(E.pRightWay(s2) * 100));
+  if (id === 'chamois') return words(fx);
+  if (id === 'window') return words(fx, E.depthMult(S).toFixed(2), E.depthMult(s2).toFixed(2));
+  if (id === 'ledger') return words(fx);
+  if (id === 'broker') return words(fx);
+  if (id === 'manual') return words(fx, E.apprMax(S), E.apprMax(s2));
+  if (id === 'sign') return words(fx);
   return '';
 }
-const upTip = u => { const fx = upEffect(u.id); return { id: u.id, name: u.name, desc: u.desc, foot: (fx ? fx + '\n' : '') + gns(u.cost) + (u.kind === 'odd' ? ' · does very little' : '') }; };
+const upTip = u => { const fx = upEffect(u.id); return { id: u.id, name: u.name, desc: u.desc, foot: (fx ? fx + '\n' : '') + gns(u.cost) + (u.kind === 'odd' ? ' · ' + T.catalogue.odd.text : '') }; };
 const REP_TIP = {
-  contacts: () => ({ id: 'r:contacts', name: 'Clearance Contacts', desc: 'Another house-clearance man with your card in his pocket. Boxes come sooner, and the box holds more.', foot: `one every ${E.arriveEvery(S).toFixed(1)}s → ${E.arriveEvery(with_(s => s.contacts++)).toFixed(1)}s · room for ${E.boxCap(S)} → ${E.boxCap(with_(s => s.contacts++))}\nyou have ${S.contacts} · ${gns(E.contactCost(S))}` }),
-  shelf: () => ({ id: 'r:shelf', name: 'Display Cabinets', desc: 'Another glazed cabinet. Restored stock shows better in it: every piece you mend counts for a little more.', foot: `stock from each piece ×${E.cabinetMult(S).toFixed(2)} → ×${E.cabinetMult(with_(s => s.shelfLv++)).toFixed(2)}\nyou have ${S.shelfLv} · ${gns(E.shelfCost(S))}` }),
-  appr: () => ({ id: 'r:appr', name: 'Apprentice', desc: `A young apprentice in a flat cap. Takes simple things out of the box (up to ${E.apprMax(S)} shards) and restores them, slowly and not quite straight; recycles junk. Works on when you’re away.`, foot: `you have ${S.appr} · each takes about ${Math.round(E.apprTime(S, 3))}s over a three-shard teapot\n${gns(E.apprCost(S))}` }),
+  contacts: () => ({ id: 'r:contacts', name: G.contacts.name.text, desc: G.contacts.desc.text, foot: words(G.contacts.foot, E.arriveEvery(S).toFixed(1), E.arriveEvery(with_(s => s.contacts++)).toFixed(1), E.boxCap(S), E.boxCap(with_(s => s.contacts++)), S.contacts, gns(E.contactCost(S))) }),
+  shelf: () => ({ id: 'r:shelf', name: G.cabinets.name.text, desc: G.cabinets.desc.text, foot: words(G.cabinets.foot, E.cabinetMult(S).toFixed(2), E.cabinetMult(with_(s => s.shelfLv++)).toFixed(2), S.shelfLv, gns(E.shelfCost(S))) }),
+  appr: () => ({ id: 'r:appr', name: G.apprentices.tipName.text, desc: words(G.apprentices.desc, E.apprMax(S)), foot: words(G.apprentices.foot, S.appr, Math.round(E.apprTime(S, 3)), gns(E.apprCost(S))) }),
 };
 const near = c => S.earned >= c * 0.3 || S.cash >= c * 0.5;
 function cells() {
@@ -789,8 +780,8 @@ function cells() {
 const canBuy = c => !over() && !S.show && E.canAfford(S, c.cost());
 const shop = createShop({
   ...app.shopEls, cells, canBuy, seen: () => S.seen, t: () => S.t, sfx, boughtList: () => over() ? [] : E.bought(S),
-  boughtTip: u => ({ id: 'bought:' + u.id, name: u.name, desc: u.desc, joke: BUY_LINES[u.id] ? `“${BUY_LINES[u.id]}”` : '', foot: u.kind === 'odd' ? 'Bought · did very little' : 'Bought', inline: true }),
-  ui: app.ui, uiKey: 'pwBought', emptyText: () => S.restored + S.recycled > 0 ? 'Nothing yet. Keep judging, keep mending.' : '', money: gns,
+  boughtTip: u => ({ id: 'bought:' + u.id, name: u.name, desc: u.desc, joke: BUY_LINES[u.id] ? `“${BUY_LINES[u.id]}”` : '', foot: u.kind === 'odd' ? T.catalogue.boughtOdd.text : T.catalogue.bought.text, inline: true }),
+  ui: app.ui, uiKey: 'pwBought', emptyText: () => S.restored + S.recycled > 0 ? T.catalogue.empty.text : '', money: gns,
 });
 function renderShop() { const n = shop.render(); app.shopState(ID, { open: !(over() || (!cells().length && S.restored + S.recycled === 0)), fresh: shop.hasNew(), n }); return n; }
 function after(line) { hideTip(); if (line) say(line, true); bgCache = null; save(); renderShop(); hud(); renderMarket(true); acts(true); }
@@ -799,14 +790,14 @@ function buyRep(id) {
   sfx.buy();
   const n = E.repCount(S, id);
   after(n === 1 || Math.random() < 0.15 ? REP_LINES[id] : '');
-  if (id === 'appr' && n === 1) say('An apprentice, in a flat cap, at the end of the bench. It will take the simple things out of the box and mend them, slowly and not quite straight, and recycle the junk. It keeps working while you’re away.');
+  if (id === 'appr' && n === 1) say(G.apprentices.first.text);
 }
 function buyLine(id) {
   if (!E.buyLine(S, id)) { sfx.deny(); return; }
   if (id === 'houses') { sfx.houses(); shake.add(1.5); after(LINE_LINES.houses[S.tier - 1]); }
   else { sfx.buy(); after(LINE_LINES[id][S.lv[id] - 1]); }
 }
-function doBuy(id) { if (!E.buy(S, id)) { sfx.deny(); return; } sfx.buy(); if (id === 'bell') bellT = 1; after(BUY_LINES[id]); if (id === 'broker') say('The auctioneer takes a stool by the door. Every few seconds he sells the easy part of anything fetching its usual price or better, and he keeps at it while you’re away.'); }
+function doBuy(id) { if (!E.buy(S, id)) { sfx.deny(); return; } sfx.buy(); if (id === 'bell') bellT = 1; after(BUY_LINES[id]); if (id === 'broker') say(T.catalogue.broker.arrives.text); }
 
 // ---------- The finale ----------
 function startShowdown() {
@@ -815,8 +806,8 @@ function startShowdown() {
   E.startShowdown(S); order_ = { id: null, list: [] };
   $('faceBtn').hidden = true;
   sfx.finale(); sfx.alert();
-  say('Lot 1. A mirror. The Pier Ballroom’s own. Fourteen pieces. Provenance: the storm of ’09.', true);
-  alert.show('The Pier Ballroom', 'The town has sent round the keys to the Pier Ballroom. Its great mirror came down in the storm years ago and has lain in a crate since: fourteen pieces, and nobody would touch it. Fit them, the right way up. Then the lightest of polishes, and no more.', '', { ok: 'Begin', icon: art.ALERT_ICON });
+  say(T.finale.opened.text, true);
+  alert.show(T.finale.alert.title, T.finale.alert.body.text, '', { ok: T.finale.alert.ok.text, icon: art.ALERT_ICON });
   save(); renderShop(); hud(); renderMarket(true); acts(true); app.refresh();
 }
 $('faceBtn').addEventListener('click', startShowdown);
@@ -828,18 +819,18 @@ function end(resumed, q = S.grade ?? 1) {
   save();
   endEl.hidden = false; app.shopState(ID, { open: false }); $('xwin').hidden = true; alert.hide();
   const grade = Math.round(q * 100);
-  $('endStats').textContent = `${clock(S.t || 0)} on the promenade · ${S.restored} pieces restored · ${S.recycled} recycled · ${gns(Math.max(S.earned, E.GOAL))} taken · the mirror at ${grade}%`;
+  $('endStats').textContent = words(END.stats, clock(S.t || 0), S.restored, S.recycled, gns(Math.max(S.earned, E.GOAL)), grade);
   if (!resumed) {
     sfx.finale();
-    say('Lot 1. A mirror. Whole. Condition: reflective. Provenance: Pearlwick.', true);
-    app.finished(ID, [`⏱ ${clock(S.t || 0)}`, `💰 ${gns(Math.max(S.earned, E.GOAL))} taken`, `🏺 ${S.restored} restored`, `🪞 the mirror at ${grade}%`]);
+    say(END.said.text, true);
+    app.finished(ID, [words(END.card.time, clock(S.t || 0)), words(END.card.taken, gns(Math.max(S.earned, E.GOAL))), words(END.card.restored, S.restored), words(END.card.mirror, grade)]);
     setTimeout(() => endEl.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), 600);
-  } else say('The ballroom is open on Saturdays now. The tortoise goes, and does not dance, and enjoys it enormously.');
+  } else say(END.resumed.text);
   hud(); acts(true);
 }
 $('againBtn').addEventListener('click', () => {
   endEl.hidden = true; S.post = true;
-  say('Lot. A shop, reopened. Boxes: arriving. Teapots: chipped, as ever. Estimate: more of the same, gladly.', true);
+  say(T.after.reopened.text, true);
   save(); renderMarket(true); renderShop(); hud(); acts(true); app.refresh();
   scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
 });
@@ -848,20 +839,20 @@ $('againBtn').addEventListener('click', () => {
 let incRate = 0; const incWin = [];
 function hud() {
   const o = S.bench;
-  $('benchName').textContent = over() ? 'the great mirror' : !o ? 'the bench is clear' : o.finale ? 'the ballroom mirror' : E.KINDS[o.kind].name;
-  $('benchNote').textContent = !o ? `${S.box.length ? 'next from the box' : 'waiting for the carter'}` : o.phase === 'arrive' ? (flip ? 'turning it over…' : 'not yet appraised') : o.phase === 'judged' ? (E.KINDS[o.kind].special ? 'not for sale' : `est ~${gns(E.estValue(S, o))} · scrap ~${gns(E.scrapValue(S, o))}`) : o.phase === 'fit' ? `${o.shards.filter(s => s.fit).length}/${o.shards.length} fitted · grade ${Math.round(o.grade * 100)}%` : `grade ${Math.round(o.grade * 100)}%`;
+  $('benchName').textContent = over() ? END.bench.text : !o ? ST.clear.text : o.finale ? T.finale.bench.text : E.KINDS[o.kind].name;
+  $('benchNote').textContent = !o ? `${S.box.length ? ST.next.text : ST.waiting.text}` : o.phase === 'arrive' ? (flip ? ST.turning.text : ST.unseen.text) : o.phase === 'judged' ? (E.KINDS[o.kind].special ? ST.notForSale.text : words(ST.judged, gns(E.estValue(S, o)), gns(E.scrapValue(S, o)))) : o.phase === 'fit' ? words(ST.fitting, o.shards.filter(s => s.fit).length, o.shards.length, Math.round(o.grade * 100)) : words(ST.grade, Math.round(o.grade * 100));
   $('boxN').textContent = S.box.length;
-  $('apprBox').hidden = !S.appr; $('apprN').textContent = S.appr; $('apprNote').textContent = S.appr === 1 ? 'apprentice' : 'apprentices';
+  $('apprBox').hidden = !S.appr; $('apprN').textContent = S.appr; $('apprNote').textContent = S.appr === 1 ? ST.apprentice.text : ST.apprentices.text;
   $('rep').textContent = stars();
   $('status').hidden = over();
   actsEl.hidden = over();
   const shown = S.ended ? Math.max(S.earned, E.GOAL) : S.earned;
   $('earned').textContent = gns(shown);
   $('meterFill').style.width = `${Math.min(100, shown / E.GOAL * 100)}%`;
-  const tl = $('tierLbl'); if (tl) tl.textContent = S.ended ? (S.post ? 'open, and the ballroom too' : 'the ballroom, reopened') : S.show ? 'the Pier Ballroom' : ['bungalow clearances', 'villa clearances', 'the rectory', 'the manor', 'the Hall'][S.tier];
+  const tl = $('tierLbl'); if (tl) tl.textContent = S.ended ? (S.post ? T.after.status.text : END.status.text) : S.show ? T.finale.status.text : HOUSES[S.tier].status.text;
   const ready = E.ready(S), rich = S.earned >= E.GOAL && !S.show && !S.ended;
   $('goalNote').hidden = !rich;
-  $('goalNote').textContent = ready ? 'A quarter of a million. And the keys to the Pier Ballroom have come with the Hall’s last box…' : 'A quarter of a million! But the finest things, and a certain set of keys, are in the Hall. Clear it.';
+  $('goalNote').textContent = ready ? T.finale.readyNote.text : T.finale.notYet.text;
   $('faceBtn').hidden = !ready;
   $('incRate').textContent = incRate > 0.05 ? `${gns(incRate)}/s` : '';
   $('cash').textContent = gns(S.cash);
@@ -873,8 +864,9 @@ function gauge() {
     $('gaugeFill').style.width = `${Math.min(100, o.polish / max * 100)}%`;
     g.style.setProperty('--sweet', `${o.sweet / max * 100}%`);
     g.classList.toggle('over', f.patina < 0.98);
-    $('gaugeWord').textContent = f.patina < 0.6 ? 'stripped!' : f.patina < 0.98 ? 'too much' : f.shine > 0.93 ? 'just so' : f.shine > 0.4 ? 'gleaming' : 'dull';
-  } else { $('gaugeFill').style.width = '0%'; g.classList.remove('over'); $('gaugeWord').textContent = '—'; }
+    const GW = ST.gauge;
+    $('gaugeWord').textContent = f.patina < 0.6 ? GW.stripped : f.patina < 0.98 ? GW.tooMuch : f.shine > 0.93 ? GW.justSo : f.shine > 0.4 ? GW.gleaming : GW.dull;
+  } else { $('gaugeFill').style.width = '0%'; g.classList.remove('over'); $('gaugeWord').textContent = ST.gauge.idle.text; }
 }
 
 // ---------- Frame ----------
@@ -888,10 +880,10 @@ function tick(dt) {
   if (out.broker) {
     sfx.broker(); saleT = 2;
     const [m, q] = out.broker[0];
-    $('xnote').textContent = `🔨 The auctioneer sold ${fmt(q)} ${E.MATS[m].unit} of ${E.MATS[m].name.toLowerCase()} · ${gns(out.broker.reduce((a, x) => a + x[2], 0))}`;
+    $('xnote').textContent = words(T.market.auctioneer.sold, fmt(q), E.MATS[m].unit, E.MATS[m].name.toLowerCase(), gns(out.broker.reduce((a, x) => a + x[2], 0)));
     renderShop();
   }
-  for (const a of out.appr) { sfx.apprentice(); if (a.units && S.apprMade === 1) say('Your apprentice has mended something and put it in stock. Not quite straight. The trade doesn’t seem to mind much.'); }
+  for (const a of out.appr) { sfx.apprentice(); if (a.units && S.apprMade === 1) say(G.apprentices.firstMended.text); }
   if (out.appr.length) renderMarket(true);
   // the next thing comes out of the box by itself, after a moment
   if (!S.bench && S.box.length && !S.show && !over()) { autoT += dt; if (autoT > 0.7) { autoT = 0; takeNext(); } } else autoT = 0;
@@ -909,7 +901,7 @@ function tick(dt) {
   if (rateT > 0.25) { rateT = 0; incRate = incWin.length > 1 ? (S.earned - incWin[0][1]) / Math.max(1, S.t - incWin[0][0]) : 0; renderMarket(S.histT < 0.3); renderShop(); hud(); acts(); }
   gauge();
   alert.step(() => S.ev == null);
-  if (E.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say('A quarter of a million dollars. And in the Hall’s last box, wrapped in a duster: the keys to the Pier Ballroom. Press “Open the Pier Ballroom” when you’re ready.'); hud(); }
+  if (E.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say(T.finale.ready.text); hud(); }
 }
 let autoT = 0;
 function drawFrame(t, dt) {
@@ -945,8 +937,8 @@ function drawFrame(t, dt) {
 async function init() {
   try { await document.fonts.load('700 16px "Pixelify Sans"'); } catch (e) {}
   if (S.ended && !S.post) end(true);
-  else if (S.restored + S.recycled === 0 && !S.bench) say('A shop on Pearlwick promenade, and a box from a house clearance. Take the first thing out, turn it over, and judge it: restore it, or recycle it.');
-  else say('Lot. A shop. Open. Boxes: waiting. Proprietor: present, eventually.', true);
+  else if (S.restored + S.recycled === 0 && !S.bench) say(T.arrival.welcome.text);
+  else say(T.away.back.text, true);
   renderMarket(true); renderShop(); hud(); acts(true);
 }
 function show() {
@@ -955,7 +947,7 @@ function show() {
   renderMarket(true); renderShop(); hud(); acts(true);
   if (S.ended && !S.post) { endEl.hidden = false; app.shopState(ID, { open: false }); }
 }
-function awayNote(got) { return got && got.pieces ? `Pearlwick: your ${S.appr} apprentice${S.appr > 1 ? 's' : ''} mended ${got.pieces} small thing${got.pieces > 1 ? 's' : ''}, and the trade bought them${S.up.broker ? ' through the auctioneer' : ''}: ${gns(got.cash)}.` : null; }
+function awayNote(got) { return got && got.pieces ? words(T.away.note, S.appr, got.pieces, !!S.up.broker, gns(got.cash)) : null; }
 const affordable = () => over() ? 0 : cells().filter(canBuy).length;
 return {
   id: ID, palette: { ink: INK, paper: PAPER, pink: BRASS, mint: BAIZE, thistle: TAUPE }, stage,

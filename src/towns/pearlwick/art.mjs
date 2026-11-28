@@ -4,7 +4,9 @@
 // gold seams once it's mended, the underside with its marks, and the characters.
 import * as Sprites from '../../../vendor/kit/sprites.mjs';
 import { BAYER, textSprite } from '../../core/draw.mjs';
-import { KINDS, inside } from './economy.mjs';
+import { KINDS, inside, RARITY } from './economy.mjs';
+import { TEXT } from './text.mjs';
+const MARKS = TEXT.interface.scene.underside;
 
 export function createArt(P) {
   const { INK, PAPER, PINK: BRASS, MINT: BAIZE, THISTLE: TAUPE } = P;
@@ -160,8 +162,9 @@ export function createArt(P) {
     for (let i = 0; i < w * h; i++) if (im.data[i * 4 + 3]) { const x = i % w, y = (i / w) | 0; const col = BAYER[(y & 3) * 4 + (x & 3)] < 6 ? C.t : C.w; const e = im.data[i * 4] === C.k[0] && im.data[i * 4 + 1] === C.k[1] && im.data[i * 4 + 2] === C.k[2]; if (!e) { im.data[i * 4] = col[0]; im.data[i * 4 + 1] = col[1]; im.data[i * 4 + 2] = col[2]; } }
     g.putImageData(im, 0, 0);
     if (KINDS[o.kind].special) return c;
-    const lines = [o.maker.split(/[ &.]/)[0].toUpperCase().slice(0, 9), o.fake ? 'REPRO' : o.plate ? 'E.P.N.S.' : o.era.toUpperCase()];
-    if (!o.fake && (o.rarity === 'rare' || o.rarity === 'very rare')) lines.push(o.rarity === 'very rare' ? '✠ ✠' : '✠');
+    const rare = RARITY[2][0], veryRare = RARITY[3][0];
+    const lines = [o.maker.split(/[ &.]/)[0].toUpperCase().slice(0, 9), o.fake ? MARKS.reproduction.text : o.plate ? MARKS.plate.text : o.era.toUpperCase()];
+    if (!o.fake && (o.rarity === rare || o.rarity === veryRare)) lines.push(o.rarity === veryRare ? '✠ ✠' : '✠');
     lines.forEach((t, i) => { const s = textSprite(t, 9, i === 1 && (o.fake || o.plate) ? INK : INK); g.drawImage(s, Math.round((w - s.width) / 2), Math.round(h / 2 - lines.length * 6 + i * 12)); });
     return c;
   }
