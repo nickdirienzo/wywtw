@@ -5,11 +5,17 @@
 import * as Sprites from '../../../vendor/kit/sprites.mjs';
 import * as E from './economy.mjs';
 import { createArt } from './art.mjs';
-import { createDraw, line, textSprite } from '../../core/draw.mjs';
+import { createDraw, line as drawLine, textSprite } from '../../core/draw.mjs';
 import { createTweens, createParticles, createShake, ease } from '../../core/anim.mjs';
 import { tipWire, showTip, hideTip, tipOpenFor, createShop, createLog, createAlert, drawSpark, reduced, pick } from '../../core/ui.mjs';
 import { createExchange } from '../../core/exchange.mjs';
 import { fmt, money, secs, clock } from '../../core/fmt.mjs';
+import { line, nth, all } from '../../text/line.mjs';
+import { TEXT } from './text.mjs';
+
+// Every word the player reads comes from text.mjs.
+const { arrival: A, playing: P, growing: G, catalogue: C, market: MK, events: EV, finale: F, ending: END, after: AFTER, away: AWAY, interface: UI } = TEXT;
+const ST = UI.status, TIP = UI.tips, SC = UI.scene, EP = END.page;
 
 // The Works' palette: soot on oily paper, rust, brass, and machine-shop green for the desktop.
 export const PAL = { INK: '#3d2b24', PAPER: '#f1e9d6', PINK: '#d97a4a', MINT: '#e5c25c', THISTLE: '#9aa596' };
@@ -32,40 +38,40 @@ const musicKey = () => null;
 const root = app.root;
 root.innerHTML = `
   <div class="stagewrap">
-    <canvas class="scene" id="${ID}-stage" width="400" height="260" tabindex="0" aria-label="Tinspar Works: a machine on the bench. Hold a screw to turn it out, then tap or drag a free part to lift it. Keyboard: arrow keys choose a screw, a part or a machine in the yard; hold Space or Enter on a screw to turn it out; press it on a part to lift it; F forces a part; X scraps the rest."></canvas>
+    <canvas class="scene" id="${ID}-stage" width="400" height="260" tabindex="0" aria-label="${line(UI.stage)}"></canvas>
     <div class="alert" id="${ID}-alert" role="status" hidden></div>
   </div>
   <div class="status" id="${ID}-status">
-    <span class="tipped" id="${ID}-benchBox" tabindex="0" aria-describedby="tip"><b id="${ID}-benchName">the bench is clear</b> · <span id="${ID}-benchParts"></span></span>
-    <span class="tipped gauge" id="${ID}-gauge" tabindex="0" aria-describedby="tip"><span>turn</span><i><b id="${ID}-gaugeFill"></b></i><em id="${ID}-gaugeWord">idle</em></span>
-    <span class="tipped" id="${ID}-yardBox" tabindex="0" aria-describedby="tip">⚙ <b id="${ID}-yardN">0</b> in the yard · <span id="${ID}-yardRate"></span></span>
-    <span class="tipped" id="${ID}-apprBox" tabindex="0" aria-describedby="tip" hidden>🐭 <b id="${ID}-apprN">0</b> · <span id="${ID}-apprRate">0</span>/min</span>
-    <button type="button" class="mac" id="${ID}-binBtn" hidden>Scrap the rest</button>
+    <span class="tipped" id="${ID}-benchBox" tabindex="0" aria-describedby="tip"><b id="${ID}-benchName">${line(ST.clear)}</b> · <span id="${ID}-benchParts"></span></span>
+    <span class="tipped gauge" id="${ID}-gauge" tabindex="0" aria-describedby="tip"><span>${line(ST.turn)}</span><i><b id="${ID}-gaugeFill"></b></i><em id="${ID}-gaugeWord">${line(ST.idle)}</em></span>
+    <span class="tipped" id="${ID}-yardBox" tabindex="0" aria-describedby="tip">${line(ST.yard, `<b id="${ID}-yardN">0</b>`, `<span id="${ID}-yardRate"></span>`)}</span>
+    <span class="tipped" id="${ID}-apprBox" tabindex="0" aria-describedby="tip" hidden>${line(ST.apprentices, `<b id="${ID}-apprN">0</b>`, `<span id="${ID}-apprRate">0</span>`)}</span>
+    <button type="button" class="mac" id="${ID}-binBtn" hidden>${line(ST.bin)}</button>
   </div>
   <div class="market" id="${ID}-xwin" hidden>
-    <div class="mhead"><b>Works market · <span id="${ID}-cash">$0</span></b><span class="xnote" id="${ID}-xnote"></span></div>
+    <div class="mhead"><b>${line(MK.heading, `<span id="${ID}-cash">$0</span>`)}</b><span class="xnote" id="${ID}-xnote"></span></div>
     <div class="xrows" id="${ID}-xrows"></div>
   </div>
   <div class="meter" id="${ID}-meter" tabindex="0" aria-describedby="tip">
-    <div class="lbl"><span>Six figures: <b id="${ID}-earned">$0</b> of ${money(E.GOAL)} earned</span><span id="${ID}-incRate"></span></div>
+    <div class="lbl"><span>${line(UI.meter, `<b id="${ID}-earned">$0</b>`, money(E.GOAL))}</span><span id="${ID}-incRate"></span></div>
     <div class="track"><b id="${ID}-meterFill"></b></div>
     <div class="goalnote" id="${ID}-goalNote" hidden></div>
-    <button type="button" class="mac def facebtn" id="${ID}-faceBtn" hidden>Strip the Great Engine</button>
+    <button type="button" class="mac def facebtn" id="${ID}-faceBtn" hidden>${line(F.button)}</button>
   </div>
   <div class="log" id="${ID}-log" aria-live="polite"></div>`;
 const section = root.closest('section') || root.parentElement;
 const endEl = document.createElement('section');
 endEl.className = 'win ending'; endEl.id = `${ID}-ending`; endEl.hidden = true;
 endEl.innerHTML = `
-  <div class="bar"><h2>Tinspar Works</h2></div>
+  <div class="bar"><h2>${line(EP.title)}</h2></div>
   <div class="body">
-    <p>The last bolt comes out of the bedplate, and the Great Engine is in pieces: every part numbered and laid out across the yard in rows, the way the manual says. It drove every lathe in the Works until the winter it seized. After that nobody could fix anything, and the yard filled up.</p>
-    <p>Inside the boiler, where nobody had looked for forty years, there was a tin box. In it is the first Tinspar Works manual, in pencil, in the Founder’s hand. Step 1 is: <i>Do not panic.</i></p>
-    <p class="sail">TINSPAR WORKS · OPEN FOR BUSINESS</p>
-    <p>Tomorrow the Foreman will put the Great Engine back together, better, and the lathes will turn again, and the town will bring its broken things to the gate instead of to the river. The market wants everything they can make. The yard is nearly empty. Tonight there is tea.</p>
-    <p class="rhyme">“Step 1. Put it all back together. Step 2. Better. Step 3. Tea.”</p>
+    <p>${line(EP.engine)}</p>
+    <p>${line(EP.tinBox)}</p>
+    <p class="sail">${line(EP.sign)}</p>
+    <p>${line(EP.tomorrow)}</p>
+    <p class="rhyme">${line(EP.foreman)}</p>
     <p class="stats" id="${ID}-endStats"></p>
-    <div class="btns"><button id="${ID}-againBtn" class="endbtn" type="button">Next machine, please</button></div>
+    <div class="btns"><button id="${ID}-againBtn" class="endbtn" type="button">${line(EP.again)}</button></div>
   </div>`;
 section.append(endEl);
 
@@ -83,7 +89,7 @@ if (!document.adoptedStyleSheets.some(s => s._tinspar)) try {
 const stage = $('stage'), ctx = stage.getContext('2d');
 const draw = createDraw(ctx);
 const dither = (lv, c = INK, bg = null) => draw.dither(lv, c, bg);
-const ln = (g, a, b, c, d, col = INK, w = 1) => line(g, a, b, c, d, col, w);
+const ln = (g, a, b, c, d, col = INK, w = 1) => drawLine(g, a, b, c, d, col, w);
 const txt = (s, size, col = INK) => textSprite(s, size, col);
 const tweens = createTweens(), parts = createParticles(), shake = createShake();
 const ART = createArt(PAL, draw);
@@ -141,7 +147,7 @@ function background() {
   // the notice board (cork)
   g.fillStyle = dither(5, PINK, PAPER); g.fillRect(BOARD.x, BOARD.y, BOARD.w, BOARD.h);
   ART.box(g, BOARD.x - 1, BOARD.y - 1, BOARD.w + 2, BOARD.h + 2); ART.box(g, BOARD.x, BOARD.y, BOARD.w, BOARD.h, MINT);
-  g.drawImage(txt('NOTICES', 10), BOARD.x + 3, BOARD.y);
+  g.drawImage(txt(line(SC.notices), 10), BOARD.x + 3, BOARD.y);
   // the pegboard
   g.fillStyle = dither(4, PINK, PAPER); g.fillRect(302, 4, 94, 42); ART.box(g, 302, 4, 94, 42);
   g.fillStyle = INK; for (let yy = 8; yy < 44; yy += 5) for (let xx = 306; xx < 394; xx += 5) g.fillRect(xx, yy, 1, 1);
@@ -158,7 +164,7 @@ function background() {
   g.fillStyle = dither(1, INK, null); g.fillRect(0, BENCH_Y + 8, W, H - BENCH_Y - 8);
   g.fillStyle = INK; for (let xx = 0; xx < W; xx += 33) g.fillRect(xx, H - 2, 20, 1);
   g.fillStyle = INK; g.fillRect(APX - 4, BENCH_Y + 10, 1, H - BENCH_Y - 12);
-  g.drawImage(txt('yard', 10), 4, BENCH_Y + 7); g.drawImage(txt('apprentices', 10), APX, BENCH_Y + 7);
+  g.drawImage(txt(line(SC.yard), 10), 4, BENCH_Y + 7); g.drawImage(txt(line(SC.apprentices), 10), APX, BENCH_Y + 7);
   return (bgCache = c);
 }
 
@@ -211,14 +217,14 @@ stage.addEventListener('pointerdown', e => {
   if (!m) {
     const yi = hitYard(x, y);
     if (yi >= 0) loadAt(yi);
-    else if (S.yard.length) say(`Step 1. Pick a machine from the yard, down by the door. Step 2. Tap it.`, true);
+    else if (S.yard.length) say(line(A.pickFromYard), true);
     return;
   }
   const fh = hitFast(x, y, ptr.touch ? 11 : 6);
   if (fh) { press = { kind: 'fast', ...fh }; sfx.pick(); return; }
   const p = hitPart(x, y);
   if (p) { press = { kind: 'part', pid: p.id, moved: false, strain: 0 }; return; }
-  if (hitYard(x, y) >= 0) say('Step 1. Finish the machine on the bench. Step 2. Then the next one. Step 3. Or scrap the rest.', true);
+  if (hitYard(x, y) >= 0) say(line(P.finishFirst), true);
 });
 stage.addEventListener('pointermove', e => {
   const [x, y] = toStage(e); ptr.x = x; ptr.y = y; ptr.inside = true; ptr.touch = e.pointerType !== 'mouse';
@@ -281,8 +287,8 @@ function loadAt(i) {
   if (E.cur(S) || over()) return;
   const m = E.loadMachine(S, i); if (!m) return;
   sfx.load(); benchIn = { t: 0 }; kbSel = 0;
-  if (S.machines === 0 && !S.saidHow) { S.saidHow = 1; say('Step 1. Find a screw you can reach: they wink. Step 2. Hold it until it comes out. Step 3. Lift whatever comes free. Step 4. Panic later, in your own time.', true); }
-  else if (log.since > 20 && Math.random() < 0.35) say(pick(LOAD_LINES)(E.TPL[m.type].name), true);
+  if (S.machines === 0 && !S.saidHow) { S.saidHow = 1; say(line(A.howTo), true); }
+  else if (log.since > 20 && Math.random() < 0.35) { const n = E.TPL[m.type].name; say(pick(all(P.load, n, cap(n))), true); }
   save(); hud();
 }
 function turnTick(dt) {
@@ -297,7 +303,7 @@ function turnTick(dt) {
     sfx.pop(); if (press === tgt) press = null; if (keyTurn === tgt) keyTurn = null;
     flying.push({ kind: 'screw', b: f.b, x: f.x, y: f.y, tx: TRAY.x + 8 + Math.random() * 50, ty: TRAY.y + 4, t: 0, dur: 0.5 });
     parts.emit(4, f.x, f.y, { colors: [INK, MINT], speed: 30, life: 0.35, gravity: 120 });
-    if (!S.saidScrew) { S.saidScrew = 1; say('Step 1. One out. Step 2. Put it in the tray. Step 3. Never, ever lose it.', true); }
+    if (!S.saidScrew) { S.saidScrew = 1; say(line(A.firstScrew), true); }
     hud();
   } else if (r === 'blocked') { press = keyTurn = null; }
 }
@@ -306,10 +312,10 @@ function explainStuck(p, dragged) {
   const m = E.cur(S), nf = E.fastened(p), q = E.coverOf(m, p);
   sfx.stuck(); wiggle = { pid: p.id, t: 0 };
   const name = E.kindName(p.k);
-  const word = n => p.fast.find(f => f.out < 1)?.b ? (n === 1 ? 'bolt' : 'bolts') : (n === 1 ? 'screw' : 'screws');
-  const force = !S.saidForce ? ' Step 3. Or drag it hard and force it, and accept the consequences.' : '';
-  if (q) say(`Step 1. The ${E.kindName(q.k)} is in front of the ${name}. Step 2. Lift that first.${force}`, true);
-  else if (nf) say(`Step 1. The ${name} is still held by ${nf} ${word(nf)}. Step 2. Turn ${nf === 1 ? 'it' : 'them'} out first.${force}`, true);
+  const bolts = !!p.fast.find(f => f.out < 1)?.b;
+  const force = !S.saidForce ? line(P.stuck.forceHint) : '';
+  if (q) say(line(P.stuck.covered, E.kindName(q.k), name, force), true);
+  else if (nf) say(line(P.stuck.held, name, nf, bolts, force), true);
   if (force) S.saidForce = 1;
 }
 function doLift(pid, force = false) {
@@ -321,20 +327,20 @@ function doLift(pid, force = false) {
   if (r.stuck) { explainStuck(p); return; }
   sfx.lift();
   flying.push({ kind: 'part', spr, x: from.x, y: from.y, w: p.w, h: p.h, tx: STORES.x + 40, ty: STORES.y + 20, t: 0, dur: 0.6, k: p.k });
-  if (r.how === 'bent') { sfx.bend(); shake.add(2); say(pick(BENT_LINES)(E.kindName(p.k)), true); }
-  else if (r.how === 'cracked') { sfx.crack(); shake.add(3); say(pick(CRACK_LINES)(E.kindName(p.k)), true); }
+  if (r.how === 'bent') { sfx.bend(); shake.add(2); say(pick(all(P.bent, E.kindName(p.k))), true); }
+  else if (r.how === 'cracked') { sfx.crack(); shake.add(3); say(pick(all(P.cracked, E.kindName(p.k))), true); }
   if (r.fell.length) {
     sfx.collapse(); shake.add(4 + r.fell.length * 1.5);
     for (const f of r.fell) { const q = m.parts[f.id]; fallAnim[f.id] = { from: q.fromY, t: 0 }; parts.emit(10, q.x + q.w / 2, m.floor, { colors: [INK, THISTLE, PAPER], speed: 50, spread: 2.4, life: 0.6, gravity: 140 }); }
     const broke = r.fell.filter(f => f.broke).length;
-    say(S.collapses === 1 ? `Step 1. Something was resting on that. Step 2. It is now resting on the bench${broke ? ', in pieces' : ''}. Step 3. Read the machine first: what sits on what.` : pick(COLLAPSE_LINES), true);
+    say(S.collapses === 1 ? line(A.firstCollapse, broke) : pick(all(P.collapse)), true);
   }
   const k = E.kindName(p.k);
   if (r.tray.to === 'stores') {
     sfx.stores();
     floaters.push({ x: p.x + p.w / 2, y: p.y, t: 0, text: `+${fmt(r.tray.q)} ${E.MATS[r.tray.mat].unit} ${E.MATS[r.tray.mat].name.toLowerCase()}` });
-    if (!S.saidStores) { S.saidStores = 1; say(`Step 1. The ${k} goes in the stores: ${fmt(r.tray.q)} ${E.MATS[r.tray.mat].unit} of ${E.MATS[r.tray.mat].name.toLowerCase()}. Step 2. Sell it at the market below. Step 3. Not all at once.`, true); }
-    else if (p.grade < E.SOUND && !S.saidGrade) { S.saidGrade = 1; say(`Step 1. A ${p.grade < 0.45 ? 'cracked' : 'bent'} ${k} is worth less than a sound one. Step 2. Considerably.`, true); }
+    if (!S.saidStores) { S.saidStores = 1; say(line(A.firstStores, k, fmt(r.tray.q), E.MATS[r.tray.mat].unit, E.MATS[r.tray.mat].name.toLowerCase()), true); }
+    else if (p.grade < E.SOUND && !S.saidGrade) { S.saidGrade = 1; say(line(A.firstDamaged, p.grade < 0.45, k), true); }
   }
   if (r.done) machineDone(r.done);
   save(); renderScrap(); hud();
@@ -342,97 +348,27 @@ function doLift(pid, force = false) {
 function machineDone(how) {
   if (how === 'engine') { finishShowdown(); return; }
   sfx.tray();
-  say(how === 'clean' ? pick(CLEAN_LINES) : pick(MESSY_LINES), true);
+  say(how === 'clean' ? pick(all(P.clean)) : pick(all(P.messy)), true);
 }
 function binRest() {
   if (!S.bench || S.show || over()) return;
   const r = E.binRest(S); if (!r) return;
   sfx.bin(); shake.add(1.5);
   parts.emit(16, 150, 180, { colors: [INK, THISTLE, PINK], speed: 60, life: 0.6, gravity: 150 });
-  say(pick(BIN_LINES), true);
+  say(pick(all(P.binned)), true);
   save(); renderScrap(); hud();
 }
 $('binBtn').addEventListener('click', binRest);
 
-// ---------- Words: the Foreman speaks only in numbered steps ----------
-const log = createLog($('log'), '🔧');
+// ---------- Words: the Foreman's (all in text.mjs) ----------
+const log = createLog($('log'), line(UI.logMark));
 const say = (t, q) => log.say(t, q);
-const LOAD_LINES = [
-  n => `Step 1. One ${n}. Step 2. Look at it properly. Step 3. Then touch it.`,
-  n => `Step 1. A ${n}. Step 2. Someone put this together, in some sequence. Step 3. Find it.`,
-  n => `Step 1. ${cap(n)} on the bench. Step 2. Sleeves up.`,
-];
-const BENT_LINES = [
-  n => `Step 1. The ${n} was still screwed in. Step 2. It is now a different shape.`,
-  n => `Step 1. Never force it. Step 2. See step 1. Step 3. One bent ${n}.`,
-];
-const CRACK_LINES = [
-  n => `Step 1. The ${n} was under something. Step 2. It is now in two pieces.`,
-  n => `Step 1. Pulled out from underneath. Step 2. Cracked. Step 3. Scrap.`,
-];
-const COLLAPSE_LINES = [
-  'Step 1. Do not panic. Step 2. That was the panic.',
-  'Step 1. Read the machine. Step 2. Then take it apart. Step 3. Not the other way round.',
-  'Step 1. Pick everything up. Step 2. Count the pieces. Step 3. Try not to count them twice.',
-  'Step 1. Reset the sign. Step 2. Yes, again.',
-];
-const CLEAN_LINES = [
-  'Step 1. Machine. Step 2. Parts. Step 3. Tea.',
-  'Step 1. Bench clear. Step 2. Not a scratch. Step 3. Next.',
-  'Step 1. Lefty-loosey. Step 2. Righty-tighty. Step 3. Next machine.',
-];
-const MESSY_LINES = ['Step 1. Sweep up. Step 2. Next.', 'Step 1. That could have gone better. Step 2. It could also have gone worse. Step 3. Next.'];
-const BIN_LINES = [
-  'Step 1. Frames and panels in the bins. Step 2. Half the metal, none of the fuss.',
-  'Step 1. Sweep the rest into the bins. Step 2. By the pound is still money.',
-];
-const CHATTER = [
-  'Step 1. Count the screws out. Step 2. Count them back in. Step 3. Accept the difference.',
-  'Step 1. Every machine was put together by someone. Step 2. Step by step. Step 3. Find the steps.',
-  'Step 1. A place for everything. Step 2. Everything in the tray.',
-  'Step 1. Measure twice. Step 2. Unscrew once.',
-  'Step 1. If it will not come, it is held. Step 2. Find out by what.',
-];
-const BUY_LINES = {
-  oil: 'Step 1. Oil the rusty ones. Step 2. Wait. Step 3. Turn. Step 4. Marvel.',
-  urn: 'Step 1. Fill the urn. Step 2. Wait for it to boil. Step 3. Keep waiting. Step 4. It is nearly there.',
-  lamp: 'Step 1. Switch on the lamp. Step 2. Look through the cover plates. Step 3. See what rests on what.',
-  spanners: 'Step 1. Unroll the spanners. Step 2. Find the one that fits. Step 3. It is the missing one. Step 4. Use the next size.',
-  clerk: 'Step 1. Here is the price book. Step 2. Here are your sleeve garters. Step 3. Never sell cheap.',
-  board: 'Step 1. Chalk up the prices. Step 2. Watch them. Step 3. Sell at the top.',
-  polish: 'Step 1. Polish the brass. Step 2. Admire the brass. Step 3. Sell the brass.',
-  loupe: 'Step 1. Screw in the eyeglass. Step 2. Squint. Step 3. Find the tiny screw.',
-  stripper: 'Step 1. Unwind the coil. Step 2. Slowly. Step 3. Do not let go.',
-  crane: 'Step 1. Raise the crane. Step 2. Let the apprentices ride it. Step 3. Once each. Then work.',
-  sign: 'Step 1. Hang the sign. Step 2. Paint the number. Step 3. Paint it again.',
-  caps: 'Step 1. One cap each. Step 2. No swapping. Step 3. Very smart.',
-  bins: 'Step 1. Tin in the tin bin. Step 2. Iron in the iron bin. Step 3. Do not argue about the bronze.',
-  manual: 'Step 1. Read the manual. Step 2. All of it. Step 3. Step 3 is on page forty.',
-  portrait: 'Step 1. Hang the Founder. Step 2. Straighten the Founder. Step 3. Do not catch the Founder’s eye.',
-  whistle: 'Step 1. Pull the cord. Step 2. Cover your ears. Step 3. That was step 2.',
-  bunting: 'Step 1. Hang the bunting. Step 2. Do not ask what for. Step 3. Admire it.',
-};
-const BAY_LINES = [
-  'Step 1. Clear the second bay. Step 2. Sewing machines. Step 3. Mind the needles.',
-  'Step 1. Clear the third bay. Step 2. Typewriters. Step 3. Do not type anything rude.',
-  'Step 1. Clear the fourth bay. Step 2. Mantel clocks. Step 3. They are all wrong. Step 4. Twice a day they are right.',
-  'Step 1. Clear the fifth bay. Step 2. Telephones. Step 3. If one rings, do not answer it.',
-  'Step 1. Open the big doors. Step 2. Steam pumps. Step 3. Stand well back.',
-];
-const LINE_LINES = {
-  driver: ['Step 1. A proper screwdriver. Step 2. Not the bent one. Step 3. Hide the bent one.', 'Step 1. Ratchet. Step 2. Click. Step 3. Click.', 'Step 1. Brace. Step 2. Bit. Step 3. Elbow.', 'Step 1. Wheel brace. Step 2. Spin it. Step 3. Wheee. Step 4. Quietly.', 'Step 1. Connect the steam. Step 2. Point it at a screw. Step 3. Do not point it at an apprentice.'],
-  buyers: ['Step 1. A card in the post office window. Step 2. “Tinspar Works. Metal. Parts. Ask.”', 'Step 1. An advert in the Gazette. Step 2. Spelled right, mostly.', 'Step 1. Tinspar Works, under M for Machine Parts. Step 2. And under T, for some reason.', 'Step 1. A telephone line. Step 2. If it rings, answer it. Step 3. It is a buyer.'],
-};
 const cap = s => s[0].toUpperCase() + s.slice(1);
 
 // ---------- Alerts ----------
-const alert = createAlert($('alert'), { mark: '🔧', now: () => S.t });
-const EV_TEXT = {
-  lorry: () => ['A lorry-load', 'A lorry has tipped four machines into the yard, one of them from the newest bay.', 'Step 1. Stand back. Step 2. Count them. Step 3. Rub your hands.'],
-  rust: () => ['Rust storm', 'Red dust off the old foundry. For 40 seconds everything turns half again as slowly, and new deliveries come in rustier.', 'Step 1. Shut the window. Step 2. Oil everything. Step 3. Mutter.'],
-  rumour: ev => ['A buyer in town', `A clockmaker up from Pearlwick is buying ${E.MATS[ev.mat].name.toLowerCase()}: 1.8 times the usual price for 45 seconds.`, 'Step 1. Sell. Step 2. Do not sell the clockmaker the clock.'],
-  glut: ev => ['Foundry glut', `The foundry has dumped a load of ${E.MATS[ev.mat].name.toLowerCase()} on the market. Prices for it are down to about half for 45 seconds. Hold yours.`, 'Step 1. Wait. Step 2. Wait a bit more.'],
-};
+const alert = createAlert($('alert'), { mark: line(UI.logMark), now: () => S.t });
+const evMat = ev => ev.mat ? E.MATS[ev.mat].name.toLowerCase() : '';
+const EV_TEXT = Object.fromEntries(['lorry', 'rust', 'rumour', 'glut'].map(id => [id, ev => [line(EV[id].title), line(EV[id].body, evMat(ev)), line(EV[id].quote)]]));
 function eventStarted() {
   const ev = S.ev, [title, text, q] = EV_TEXT[ev.id](ev);
   sfx.alert();
@@ -444,20 +380,20 @@ function eventStarted() {
 const apprPerMin = () => { if (!S.appr) return 0; const ks = E.MACHINE_IDS.filter(k => E.TPL[k].tier <= E.easyTier(S)); const w = ks.reduce((a, k) => a + E.apprWork(k), 0) / (ks.length || 1); return Math.min(S.appr * E.apprSpeed(S) / w, 1 / E.deliverEvery(S)) * 60; };
 function benchTip() {
   const m = E.cur(S);
-  const base = { id: `${ID}-benchBox`, name: 'On the bench', desc: 'Hold a screw or bolt to turn it out: the ones you can reach wink. A part comes free when its fasteners are out and nothing lies in front of it: tap it (or drag it) to lift it. Lifting a part drops anything loose resting on it. Forcing a part that is still held bends or cracks it.' };
-  if (!m) return { ...base, foot: S.yard.length ? 'the bench is clear: tap a machine in the yard' : 'the bench is clear, and so is the yard: a delivery is on its way' };
+  const base = { id: `${ID}-benchBox`, name: line(TIP.bench), desc: line(TIP.bench.desc) };
+  if (!m) return { ...base, foot: S.yard.length ? line(TIP.bench.clear) : line(TIP.bench.allClear) };
   const live = E.present(m), free = live.filter(p => E.isFree(m, p)).length, reach = E.reachable(m).length;
-  return { ...base, foot: `${E.TPL[m.type].name} · ${live.length} of ${m.parts.length} parts left\n${reach} fasteners in reach · ${free} parts free to lift` };
+  return { ...base, foot: line(TIP.bench.foot, E.TPL[m.type].name, live.length, m.parts.length, reach, free) };
 }
 const STATUS_TIPS = {
   'benchBox': benchTip,
   'gauge': () => {
     const t = curTurn(), m = E.cur(S), f = t && m?.parts[t.pid]?.fast[t.i];
-    return { id: `${ID}-gauge`, name: 'Turning', desc: 'How far the fastener you are holding has come out. Rust makes them slower; better screwdrivers make them faster.', foot: f ? `this one: ${secs(E.turnTime(S, f))} to turn out · rust ${Math.round(f.rust * 100)}%` : `a clean screw: ${secs(E.turnTime(S, { b: 0, rust: 0 }))} · a clean bolt: ${secs(E.turnTime(S, { b: 1, rust: 0 }))}` };
+    return { id: `${ID}-gauge`, name: line(TIP.gauge), desc: line(TIP.gauge.desc), foot: f ? line(TIP.gauge.foot, secs(E.turnTime(S, f)), Math.round(f.rust * 100)) : line(TIP.gauge.clean, secs(E.turnTime(S, { b: 0, rust: 0 })), secs(E.turnTime(S, { b: 1, rust: 0 }))) };
   },
-  'yardBox': () => ({ id: `${ID}-yardBox`, name: 'The yard', desc: 'Machines nobody could fix, waiting by the door. The newer kinds have dearer parts in them. More yard space means more room, and the carters come more often.', foot: `${S.yard.length} waiting · room for ${E.yardCap(S)} · a delivery every ${secs(E.deliverEvery(S))}` }),
-  'apprBox': () => ({ id: `${ID}-apprBox`, name: 'Apprentices', desc: 'Dormice in overalls. Each takes an easy machine from the yard and strips it, slowly, breaking a few parts. Everything goes into the stores. They work while you are away.', foot: `${S.appr} apprentices · about ${fmt(apprPerMin())} machines a minute\nthey take: ${E.MACHINE_IDS.filter(k => E.TPL[k].tier <= E.easyTier(S)).map(k => E.TPL[k].pl).join(', ')} · they break ${Math.round(E.breakRate(S) * 100)}% of parts` }),
-  'meter': () => ({ id: `${ID}-meter`, name: 'Six figures', desc: 'Every dollar the Works has earned at its market. The Foreman has a figure in mind.', foot: `${money(S.earned)} of ${money(E.GOAL)}${S.tier < E.MAX_TIER ? '\nthe biggest machines are in the last bay' : ''}` }),
+  'yardBox': () => ({ id: `${ID}-yardBox`, name: line(TIP.yard), desc: line(TIP.yard.desc), foot: line(TIP.yard.foot, S.yard.length, E.yardCap(S), secs(E.deliverEvery(S))) }),
+  'apprBox': () => ({ id: `${ID}-apprBox`, name: line(TIP.apprentices), desc: line(TIP.apprentices.desc), foot: line(TIP.apprentices.foot, S.appr, fmt(apprPerMin()), E.MACHINE_IDS.filter(k => E.TPL[k].tier <= E.easyTier(S)).map(k => E.TPL[k].pl).join(', '), Math.round(E.breakRate(S) * 100)) }),
+  'meter': () => ({ id: `${ID}-meter`, name: line(TIP.meter), desc: line(TIP.meter.desc), foot: line(TIP.meter.foot, money(S.earned), money(E.GOAL), S.tier < E.MAX_TIER) }),
 };
 for (const [k, f] of Object.entries(STATUS_TIPS)) tipWire($(k), f, null);
 const curTurn = () => (press?.kind === 'fast' ? press : null) || keyTurn;
@@ -466,10 +402,10 @@ const curTurn = () => (press?.kind === 'fast' ? press : null) || keyTurn;
 let sparkDue = true;
 const ex = createExchange({
   rowsEl: $('xrows'), noteEl: $('xnote'), cashEl: $('cash'), market: E.market, S, mats: () => E.unlockedMats(S),
-  charts: () => !!S.up.board, palette: PAL, draw, verb: 'Sold',
+  charts: () => !!S.up.board, palette: PAL, draw, verb: line(MK.sold),
   canSell: () => !over(), onDeny: () => sfx.deny(),
-  onSell: () => { sfx.sell(); if (!S.saidSell) { S.saidSell = 1; say('Step 1. Sell. Step 2. Watch the price sag. Step 3. Wait for it to come back. Step 4. Sell again.', true); } save(); renderShop(); hud(); },
-  evLabel: m => S.ev?.mat === m ? (S.ev.id === 'rumour' ? { text: '▲ buyer', rise: true } : { text: '▼ glut', rise: false }) : null,
+  onSell: () => { sfx.sell(); if (!S.saidSell) { S.saidSell = 1; say(line(MK.firstSale), true); } save(); renderShop(); hud(); },
+  evLabel: m => S.ev?.mat === m ? (S.ev.id === 'rumour' ? { text: line(EV.rumour.label), rise: true } : { text: line(EV.glut.label), rise: false }) : null,
   money, fmt, ui: { tipWire, showTip, tipOpenFor, drawSpark },
 });
 function renderScrap(full) {
@@ -486,48 +422,48 @@ function lineTip(id) {
   if (id === 'bay') {
     const next = E.TIER_MACHINE[S.tier + 1], t = E.TPL[next];
     const mats = E.MAT_IDS.filter(m => E.MATS[m].tier === t.tier);
-    return { id: 'l:bay', name: `Clear ${E.BAY_NAMES[S.tier + 1]}`, desc: `Room for ${t.pl}. They start turning up in the yard.${mats.length ? ` A new material for the market: ${mats.map(m => E.MATS[m].name.toLowerCase()).join(', ')}.` : ''}`, foot: `a ${t.name} is worth about ${money(E.machineValue(S, next))} at usual prices\n${money(E.lineCostOf(S, 'bay'))} · bay ${S.tier + 2} of ${E.MAX_TIER + 1}` };
+    return { id: 'l:bay', name: line(C.bay.name, E.BAY_NAMES[S.tier + 1]), desc: line(C.bay.desc, t.pl, mats.length ? mats.map(m => E.MATS[m].name.toLowerCase()).join(', ') : ''), foot: line(C.bay.foot, t.name, money(E.machineValue(S, next)), money(E.lineCostOf(S, 'bay')), S.tier + 2, E.MAX_TIER + 1) };
   }
   const lv = S.lv[id], s2 = with_(s => { s.lv[id]++; });
-  const desc = id === 'driver' ? 'A better screwdriver: every fastener turns out faster (and the apprentices borrow it).' : 'More buyers at the market: every price sags less when you sell a lot at once.';
-  const fx = id === 'driver' ? `a rusty screw ${secs(E.turnTime(S, rustyScrew))} → ${secs(E.turnTime(s2, rustyScrew))}` : `every market ×${(E.depthMult(s2) / E.depthMult(S)).toFixed(1)} deeper: iron halves after ${fmt(E.depth(S, 'iron') * Math.LN2)} → ${fmt(E.depth(s2, 'iron') * Math.LN2)} lb`;
-  return { id: 'l:' + id, name: L.levels[lv], desc, foot: `${fx}\n${money(E.lineCostOf(S, id))} · level ${lv + 1} of ${L.costs.length}` };
+  const desc = line(C[id].desc);
+  const fx = id === 'driver' ? line(C.effects.rustyScrew, secs(E.turnTime(S, rustyScrew)), secs(E.turnTime(s2, rustyScrew))) : line(C.buyers.effect, (E.depthMult(s2) / E.depthMult(S)).toFixed(1), fmt(E.depth(S, 'iron') * Math.LN2), fmt(E.depth(s2, 'iron') * Math.LN2));
+  return { id: 'l:' + id, name: L.levels[lv], desc, foot: line(C.effects.level, fx, money(E.lineCostOf(S, id)), lv + 1, L.costs.length) };
 }
 function upEffect(id) {
   const s2 = with_(s => { s.up[id] = 1; });
-  if (id === 'oil') return `a rusty screw ${secs(E.turnTime(S, rustyScrew))} → ${secs(E.turnTime(s2, rustyScrew))}`;
-  if (id === 'spanners') return `a clean bolt ${secs(E.turnTime(S, cleanBolt))} → ${secs(E.turnTime(s2, cleanBolt))}`;
-  if (id === 'lamp') return 'hidden fasteners and what rests on what: guesswork → plain to see';
-  if (id === 'clerk') return 'selling while you work (and at three quarters, not half, while you are away): no → yes';
-  if (id === 'board') return 'price charts: none → two minutes of every material';
+  if (id === 'oil') return line(C.effects.rustyScrew, secs(E.turnTime(S, rustyScrew)), secs(E.turnTime(s2, rustyScrew)));
+  if (id === 'spanners') return line(C.spanners.effect, secs(E.turnTime(S, cleanBolt)), secs(E.turnTime(s2, cleanBolt)));
+  if (id === 'lamp') return line(C.lamp.effect);
+  if (id === 'clerk') return line(C.clerk.effect);
+  if (id === 'board') return line(C.board.effect);
   const mat = { bins: 'iron', polish: 'brass', loupe: 'clockwork', stripper: 'copper' }[id];
-  if (mat) return `${E.MATS[mat].name.toLowerCase()} from every part ×${E.yieldMult(S, mat)} → ×${E.yieldMult(s2, mat)}${id === 'bins' ? ' (and tin)' : ''}`;
-  if (id === 'crane') return `room for ${E.yardCap(S)} → ${E.yardCap(s2)} machines · apprentices ×${E.apprSpeed(S).toFixed(1)} → ×${E.apprSpeed(s2).toFixed(1)}`;
-  if (id === 'manual') return `apprentices: speed ×${E.apprSpeed(S).toFixed(1)} → ×${E.apprSpeed(s2).toFixed(1)} · breakage ${Math.round(E.breakRate(S) * 100)}% → ${Math.round(E.breakRate(s2) * 100)}%\nthey take ${E.TPL[E.TIER_MACHINE[E.easyTier(S)]].pl} → ${E.TPL[E.TIER_MACHINE[E.easyTier(s2)]].pl} too`;
-  if (id === 'whistle') return `a delivery every ${secs(E.deliverEvery(S))} → ${secs(E.deliverEvery(s2))}`;
+  if (mat) return line(C.effects.yieldUp, E.MATS[mat].name.toLowerCase(), E.yieldMult(S, mat), E.yieldMult(s2, mat), id === 'bins');
+  if (id === 'crane') return line(C.crane.effect, E.yardCap(S), E.yardCap(s2), E.apprSpeed(S).toFixed(1), E.apprSpeed(s2).toFixed(1));
+  if (id === 'manual') return line(C.manual.effect, E.apprSpeed(S).toFixed(1), E.apprSpeed(s2).toFixed(1), Math.round(E.breakRate(S) * 100), Math.round(E.breakRate(s2) * 100), E.TPL[E.TIER_MACHINE[E.easyTier(S)]].pl, E.TPL[E.TIER_MACHINE[E.easyTier(s2)]].pl);
+  if (id === 'whistle') return line(C.whistle.effect, secs(E.deliverEvery(S)), secs(E.deliverEvery(s2)));
   return '';
 }
 function upTip(u) {
   let foot = money(u.cost);
-  if (u.kind === 'odd') foot += ' · does very little';
+  if (u.kind === 'odd') foot += line(C.odd);
   const fx = upEffect(u.id);
   return { id: u.id, name: u.name, desc: u.desc, foot: (fx ? fx + '\n' : '') + foot };
 }
 function repTip(k) {
   const s2 = with_(s => { if (k === 'appr') s.appr++; else s.yardLv++; });
-  if (k === 'appr') return { id: 'r:appr', name: 'Apprentice', desc: 'Take on a dormouse. It comes with its own overalls. It strips the easy machines in the yard, slowly, and breaks a few parts.', foot: `machines a minute ${fmt(apprPerMin())} → ${fmt((() => { const ks = E.MACHINE_IDS.filter(k => E.TPL[k].tier <= E.easyTier(s2)); const w = ks.reduce((a, k) => a + E.apprWork(k), 0) / ks.length; return Math.min(s2.appr * E.apprSpeed(s2) / w, 1 / E.deliverEvery(s2)) * 60; })())}\nyou have ${S.appr} · ${money(E.apprCost(S))}` };
-  return { id: 'r:yard', name: 'Yard Space', desc: 'Clear another corner of the yard: room for another machine, and the carters come a little more often.', foot: `room for ${E.yardCap(S)} → ${E.yardCap(s2)} · a delivery every ${secs(E.deliverEvery(S))} → ${secs(E.deliverEvery(s2))}\n${money(E.yardCost(S))}` };
+  if (k === 'appr') return { id: 'r:appr', name: line(C.apprentices.one), desc: line(C.apprentices.desc), foot: line(C.apprentices.effect, fmt(apprPerMin()), fmt((() => { const ks = E.MACHINE_IDS.filter(k => E.TPL[k].tier <= E.easyTier(s2)); const w = ks.reduce((a, k) => a + E.apprWork(k), 0) / ks.length; return Math.min(s2.appr * E.apprSpeed(s2) / w, 1 / E.deliverEvery(s2)) * 60; })()), S.appr, money(E.apprCost(S))) };
+  return { id: 'r:yard', name: line(C.yard), desc: line(C.yard.desc), foot: line(C.yard.effect, E.yardCap(S), E.yardCap(s2), secs(E.deliverEvery(S)), secs(E.deliverEvery(s2)), money(E.yardCost(S))) };
 }
 const near = c => S.earned >= c * 0.3 || S.cash >= c * 0.5;
 function cells() {
   const out = [];
   if (over() || S.show) return out;
   const vis = (id, c) => S.seen.includes(id) || near(c);
-  if (E.yardOpen(S) && vis('r:yard', E.yardCost(S))) out.push({ id: 'r:yard', name: 'Yard Space', count: () => S.yardLv, cost: () => E.yardCost(S), tip: () => repTip('yard'), go: () => buyRep('yard') });
-  if (E.apprOpen(S) && vis('r:appr', E.apprCost(S))) out.push({ id: 'r:appr', name: 'Apprentices', count: () => S.appr, cost: () => E.apprCost(S), tip: () => repTip('appr'), go: () => buyRep('appr') });
+  if (E.yardOpen(S) && vis('r:yard', E.yardCost(S))) out.push({ id: 'r:yard', name: line(C.yard), count: () => S.yardLv, cost: () => E.yardCost(S), tip: () => repTip('yard'), go: () => buyRep('yard') });
+  if (E.apprOpen(S) && vis('r:appr', E.apprCost(S))) out.push({ id: 'r:appr', name: line(C.apprentices), count: () => S.appr, cost: () => E.apprCost(S), tip: () => repTip('appr'), go: () => buyRep('appr') });
   for (const id of ['bay', 'driver', 'buyers']) {
     if (!E.lineOpen(S, id) || !vis('l:' + id, E.lineCostOf(S, id))) continue;
-    out.push({ id: 'l:' + id, name: id === 'bay' ? `Clear ${E.BAY_NAMES[S.tier + 1]}` : E.LINES[id].levels[S.lv[id]], cost: () => E.lineCostOf(S, id), tip: () => lineTip(id), go: () => buyLine(id), big: id === 'bay' });
+    out.push({ id: 'l:' + id, name: id === 'bay' ? line(C.bay.name, E.BAY_NAMES[S.tier + 1]) : E.LINES[id].levels[S.lv[id]], cost: () => E.lineCostOf(S, id), tip: () => lineTip(id), go: () => buyLine(id), big: id === 'bay' });
   }
   for (const u of E.items(S).sort((a, b) => a.cost - b.cost)) if (vis(u.id, u.cost)) out.push({ id: u.id, odd: u.kind === 'odd', name: u.name, cost: () => u.cost, tip: () => upTip(u), go: () => doBuy(u.id) });
   return out;
@@ -535,27 +471,27 @@ function cells() {
 const canBuy = c => !over() && !S.show && E.canAfford(S, c.cost());
 const shop = createShop({
   ...app.shopEls, cells, canBuy, seen: () => S.seen, t: () => S.t, sfx, boughtList: () => over() ? [] : E.bought(S),
-  boughtTip: u => ({ id: 'bought:' + u.id, name: u.name, desc: u.desc, joke: BUY_LINES[u.id] ? `“${BUY_LINES[u.id]}”` : '', foot: u.kind === 'odd' ? 'Bought · did very little' : 'Bought', inline: true }),
-  ui: app.ui, uiKey: 'tinsparBought', emptyText: () => S.machines > 0 ? 'Nothing yet. Sell something.' : '', money,
+  boughtTip: u => ({ id: 'bought:' + u.id, name: u.name, desc: u.desc, joke: C[u.id]?.bought ? `“${line(C[u.id].bought)}”` : '', foot: u.kind === 'odd' ? line(C.boughtFoot.odd) : line(C.boughtFoot), inline: true }),
+  ui: app.ui, uiKey: 'tinsparBought', emptyText: () => S.machines > 0 ? line(C.empty) : '', money,
 });
 function renderShop() { const n = shop.render(); app.shopState(ID, { open: !(over() || S.show || (!cells().length && S.machines === 0 && S.earned === 0)), fresh: shop.hasNew(), n }); return n; }
 function buyRep(k) {
   if (!E.buyRep(S, k)) { sfx.deny(); return; }
   sfx.buy();
-  if (k === 'appr' && S.appr === 1) say('Step 1. Here are your overalls. Step 2. Start with the easy ones. Step 3. Nobody is cross about the screws.', true);
-  else if (k === 'yard' && S.yardLv === 1) say('Step 1. Clear a corner of the yard. Step 2. Tell the carters. Step 3. Stand back.', true);
+  if (k === 'appr' && S.appr === 1) say(line(C.apprentices.firstBought), true);
+  else if (k === 'yard' && S.yardLv === 1) say(line(C.yard.firstBought), true);
   save(); renderShop(); hud();
 }
 function buyLine(id) {
   if (!E.buyLine(S, id)) { sfx.deny(); return; }
   hideTip();
-  if (id === 'bay') { sfx.bay(); say(BAY_LINES[S.tier - 1], true); bgCache = null; shake.add(2); }
-  else { sfx.buy(); say(LINE_LINES[id][S.lv[id] - 1], true); }
+  if (id === 'bay') { sfx.bay(); say(nth(G.bayCleared, S.tier - 1), true); bgCache = null; shake.add(2); }
+  else { sfx.buy(); say(nth(C[id].bought, S.lv[id] - 1), true); }
   save(); renderShop(); hud(); renderScrap(true);
 }
 function doBuy(id) {
   if (!E.buy(S, id)) { sfx.deny(); return; }
-  hideTip(); sfx.buy(); say(BUY_LINES[id], true);
+  hideTip(); sfx.buy(); say(line(C[id].bought), true);
   if (id === 'urn') sfx.urn(); if (id === 'whistle') sfx.whistle();
   save(); renderShop(); hud(); renderScrap();
 }
@@ -567,8 +503,8 @@ function startShowdown() {
   E.startShowdown(S); benchIn = { t: 0 };
   $('faceBtn').hidden = true;
   sfx.engine(); sfx.alert();
-  say('Step 1. Open the big doors. Step 2. Bring in the Great Engine. Step 3. Read it. Step 4. Read it again. Step 5. Begin.', true);
-  alert.show('The Great Engine', 'The Works’ own engine, the one that seized: boiler, cylinder, flywheel, governor, gauges and all, laid across the whole bench. Take it apart the same way, all of it, in the right order. Some of it rests on other bits of it.', 'Step 1. Do not panic.', { ok: 'Begin', icon: ALERT_ICON });
+  say(line(F.begin), true);
+  alert.show(line(F.alert.title), line(F.alert.body), line(F.alert.quote), { ok: line(F.alert.ok), icon: ALERT_ICON });
   save(); renderShop(); renderScrap(); hud();
 }
 $('faceBtn').addEventListener('click', startShowdown);
@@ -583,17 +519,17 @@ function end(resumed) {
   S.ended = true; S.show = null; save();
   endEl.hidden = false; app.shopState(ID, { open: false }); alert.hide();
   const g = Math.round((S.engine?.grade ?? 1) * 100);
-  $('endStats').textContent = `${clock(S.t || 0)} at the Works · ${fmt(S.machines)} machine${S.machines === 1 ? '' : 's'} taken apart · ${money(Math.max(S.earned, E.GOAL))} earned · the Great Engine’s parts at ${g}%`;
+  $('endStats').textContent = line(EP.stats, clock(S.t || 0), fmt(S.machines), S.machines === 1, money(Math.max(S.earned, E.GOAL)), g);
   if (!resumed) {
-    say('Step 1. Open the tin box. Step 2. Read step 1. Step 3. Do not panic.', true);
-    app.finished(ID, [`⏱ ${clock(S.t || 0)}`, `💰 ${money(Math.max(S.earned, E.GOAL))} earned`, `⚙ ${fmt(S.machines)} machines`, `🔩 the Great Engine at ${g}%`]);
+    say(line(END.done), true);
+    app.finished(ID, [line(END.card.time, clock(S.t || 0)), line(END.card.earned, money(Math.max(S.earned, E.GOAL))), line(END.card.machines, fmt(S.machines)), line(END.card.engine, g)]);
     setTimeout(() => endEl.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), 600);
-  } else say('Step 1. The Great Engine is in rows across the yard. Step 2. Tomorrow it goes back together. Step 3. Tonight, tea.', true);
+  } else say(line(END.resumed), true);
   renderScrap(true); hud();
 }
 $('againBtn').addEventListener('click', () => {
   endEl.hidden = true; S.post = true;
-  say('Step 1. Next machine, please. Step 2. The market is open. Step 3. The kettle is on.', true);
+  say(line(AFTER.again), true);
   save(); renderScrap(true); renderShop(); hud(); app.refresh();
   scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
 });
@@ -602,10 +538,10 @@ $('againBtn').addEventListener('click', () => {
 let incRate = 0; const incWin = [];
 function hud() {
   const m = E.cur(S);
-  app.barRight.textContent = `Tinspar Works · ${S.ended ? 'the whole Works' : S.show ? 'the Great Engine' : E.BAY_NAMES[S.tier]}`;
-  $('benchName').textContent = m ? E.TPL[m.type].name : S.yard.length ? 'the bench is clear' : 'waiting for the carter';
+  app.barRight.textContent = line(UI.heading, S.ended ? line(UI.headingEnded) : S.show ? line(UI.headingEngine) : E.BAY_NAMES[S.tier]);
+  $('benchName').textContent = m ? E.TPL[m.type].name : S.yard.length ? line(ST.clear) : line(ST.carter);
   const live = m ? E.present(m).length : 0;
-  $('benchParts').textContent = m ? `${live} of ${m.parts.length} parts left` : S.yard.length ? 'tap a machine in the yard' : 'nothing in the yard';
+  $('benchParts').textContent = m ? line(ST.partsLeft, live, m.parts.length) : S.yard.length ? line(ST.tapYard) : line(ST.emptyYard);
   $('yardN').textContent = S.yard.length; $('yardRate').textContent = `1 / ${secs(E.deliverEvery(S))}`;
   $('apprBox').hidden = !S.appr; $('apprN').textContent = S.appr; $('apprRate').textContent = fmt(apprPerMin());
   $('binBtn').hidden = !S.bench || S.show || over() || live === 0;
@@ -615,9 +551,9 @@ function hud() {
   $('meterFill').style.width = `${Math.min(100, shown / E.GOAL * 100)}%`;
   const ready = E.ready(S), rich = S.earned >= E.GOAL && !S.show && !S.ended;
   $('goalNote').hidden = !(rich || S.show);
-  $('goalNote').textContent = S.show ? 'The Great Engine is on the bench. Every part of it, in order.' : ready ? 'Six figures. The Great Engine is waiting at the back of the Works.' : 'Six figures! But the Great Engine needs the whole Works: clear the last bay.';
+  $('goalNote').textContent = S.show ? line(F.onBench) : ready ? line(F.waiting) : line(F.notReady);
   $('faceBtn').hidden = !ready;
-  $('incRate').textContent = incRate > 0.01 && !S.show && !S.ended ? `${money(incRate)}/s` : '';
+  $('incRate').textContent = incRate > 0.01 && !S.show && !S.ended ? line(UI.meter.rate, money(incRate)) : '';
   $('cash').textContent = money(S.cash);
 }
 
@@ -629,19 +565,19 @@ function tick(dt) {
   if (o.ev === 'start') eventStarted();
   if (o.ev === 'end') renderScrap(true);
   if (o.delivered.length) { sfx.delivery(); if (S.up.whistle) puffs.push({ t: 0 }); }
-  for (const a of o.appr) { sfx.apprentice(); if (a.broke && Math.random() < 0.05 && log.since > 30) say('Step 1. The apprentices broke a part. Step 2. They are very sorry. Step 3. They are dormice.', true); }
-  if (o.clerk) { sfx.coin(); const [m, q] = o.clerk[0]; $('xnote').textContent = `🦔 The clerk sold ${fmt(q)} ${E.MATS[m].unit} of ${E.MATS[m].name.toLowerCase()} · ${money(o.clerk.reduce((a, x) => a + x[2], 0))}`; renderShop(); }
+  for (const a of o.appr) { sfx.apprentice(); if (a.broke && Math.random() < 0.05 && log.since > 30) say(line(P.apprenticeBroke), true); }
+  if (o.clerk) { sfx.coin(); const [m, q] = o.clerk[0]; $('xnote').textContent = line(MK.clerkSold, fmt(q), E.MATS[m].unit, E.MATS[m].name.toLowerCase(), money(o.clerk.reduce((a, x) => a + x[2], 0))); renderShop(); }
   if (o.appr.length) renderScrap();
   turnTick(dt);
   tweens.step(dt); parts.step(dt);
   if (wiggle) { wiggle.t += dt; if (wiggle.t > 0.35) wiggle = null; }
   if (benchIn) { benchIn.t += dt; if (benchIn.t > 0.45) benchIn = null; }
   for (const k in fallAnim) { fallAnim[k].t += dt; if (fallAnim[k].t > 0.4) delete fallAnim[k]; }
-  chatT += dt; if (chatT > 150 && log.since > 40) { chatT = 0; if (Math.random() < 0.5) say(pick(CHATTER), true); }
+  chatT += dt; if (chatT > 150 && log.since > 40) { chatT = 0; if (Math.random() < 0.5) say(pick(all(P.chatter)), true); }
   rateT += dt; incWin.push([S.t, S.earned]); while (incWin.length && S.t - incWin[0][0] > 30) incWin.shift();
   if (rateT > 0.5) { rateT = 0; incRate = incWin.length > 1 ? (S.earned - incWin[0][1]) / Math.max(1, S.t - incWin[0][0]) : 0; if (S.histT < 0.6) sparkDue = true; renderScrap(); renderShop(); hud(); }
   alert.step(() => S.ev == null);
-  if (E.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say('Step 1. Six figures. Step 2. Now the Great Engine. Step 3. Press “Strip the Great Engine” when you are ready.', true); hud(); }
+  if (E.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say(line(F.ready), true); hud(); }
 }
 let puffs = [];
 
@@ -666,7 +602,7 @@ function drawFrame(t, dt) {
   const ct = curTurn(), m = E.cur(S), f = ct && m?.parts[ct.pid]?.fast[ct.i];
   $('gaugeFill').style.width = `${(f ? f.out : 0) * 100}%`;
   $('gauge').classList.toggle('hot', !!f && f.rust > 0.5);
-  $('gaugeWord').textContent = f ? (f.rust > 0.5 ? 'rusty…' : 'turning') : press?.kind === 'part' && press.strain > 14 ? 'forcing!' : 'idle';
+  $('gaugeWord').textContent = f ? (f.rust > 0.5 ? line(ST.rusty) : line(ST.turning)) : press?.kind === 'part' && press.strain > 14 ? line(ST.forcing) : line(ST.idle);
   // cursor
   if (!ptr.touch && ptr.inside) {
     let cur = 'default';
@@ -697,13 +633,13 @@ function drawWall(g, t, dt) {
     g.fillRect(x + 2, y + h - 2 - fh, w - 4, fh);
     if (fh > 2 && (m === 'smalls' || m === 'clockwork')) { g.fillStyle = INK; for (let k = 0; k < fh; k += 3) g.fillRect(x + 4 + (k * 5) % 12, y + h - 3 - k, 2, 2); }
     ART.box(g, x, y, w, h); g.fillStyle = PINK; g.fillRect(x, y + 6, w, 1);
-    g.drawImage(txt(m === 'smalls' ? 'gears' : m === 'clockwork' ? 'clock' : m === 'fittings' ? 'steam' : m, 7), x, y + h);
+    g.drawImage(txt(line(SC.crates[m]), 7), x, y + h);
   });
   // the sign
   if (S.up.sign) {
     const days = Math.floor((S.t - (S.lastCollapse || 0)) / 600);
     g.fillStyle = PAPER; g.fillRect(304, 102, 90, 24); ART.box(g, 304, 102, 90, 24); g.fillStyle = PINK; g.fillRect(305, 103, 88, 2);
-    g.drawImage(txt('days since last', 10), 307, 104); g.drawImage(txt(`collapse: ${S.collapses ? days : 0}`, 10), 307, 114);
+    g.drawImage(txt(line(SC.sign.top), 10), 307, 104); g.drawImage(txt(line(SC.sign.bottom, S.collapses ? days : 0), 10), 307, 114);
   }
   // the notice board: a card for every advert out; with the price board, chalked prices
   for (let i = 0; i < S.lv.buyers; i++) { const x = BOARD.x + 6 + i * 14, y = BOARD.y + 13 + (i % 2) * 3; g.fillStyle = PAPER; g.fillRect(x, y, 11, 14); ART.box(g, x, y, 11, 14); g.fillStyle = INK; for (let yy = 0; yy < 3; yy++) g.fillRect(x + 2, y + 3 + yy * 3, 7 - yy * 2, 1); g.fillStyle = PINK; g.fillRect(x + 5, y - 1, 2, 2); }
@@ -713,7 +649,7 @@ function drawWall(g, t, dt) {
   }
   if (S.up.clerk) g.drawImage(ART.HEDGEHOG, BOARD.x + BOARD.w - 14, BOARD.y + BOARD.h - 4);
   // the bay, stencilled on the wall
-  g.drawImage(txt(S.ended ? 'the works' : S.show ? 'engine' : `bay ${S.tier + 1}`, 10, PINK), 146, 36);
+  g.drawImage(txt(S.ended ? line(SC.bayEnded) : S.show ? line(SC.bayEngine) : line(SC.bay, S.tier + 1), 10, PINK), 146, 36);
   // the portrait of the Founder
   if (S.up.portrait) { const x = 148, y = 6; g.fillStyle = MINT; g.fillRect(x, y, 24, 30); ART.box(g, x, y, 24, 30); g.fillStyle = dither(6, INK, THISTLE); g.fillRect(x + 3, y + 3, 18, 24); g.fillStyle = INK; g.fillRect(x + 7, y + 12, 10, 12); g.fillRect(x + 6, y + 10, 12, 3); g.fillRect(x + 8, y + 7, 9, 3); g.fillStyle = PINK; g.fillRect(x + 16, y + 15, 2, 2); }
   // bunting
@@ -769,7 +705,7 @@ function drawFloor(g, t) {
 function drawMachine(g, t, dt) {
   const m = E.cur(S);
   if (!m) {
-    const msg = txt(S.yard.length ? 'pick a machine from the yard' : 'waiting for the carter...', 14), mx = Math.round(150 - msg.width / 2);
+    const msg = txt(S.yard.length ? line(SC.pick) : line(SC.carter), 14), mx = Math.round(150 - msg.width / 2);
     g.drawImage(msg, mx, 120);
     if (S.yard.length) for (const ax of [mx - 14, mx + msg.width + 6]) { const ay = 124 + (reduced ? 0 : Math.round(Math.abs(Math.sin(t * 3)) * 4)); g.fillStyle = INK; g.fillRect(ax + 3, ay, 2, 7); for (let r = 0; r < 4; r++) g.fillRect(ax + r, ay + 6 + r, 8 - 2 * r, 1); }
     return;
@@ -797,7 +733,7 @@ function drawMachine(g, t, dt) {
       const f = p.fast[i]; if (f.out >= 1) continue;
       drawFastener(g, f, ox, oy, reach.has(p.id + ':' + i), t, (hoverF && hoverF.pid === p.id && hoverF.i === i) || (sel?.type === 'fast' && sel.pid === p.id && sel.i === i), curTurn()?.pid === p.id && curTurn()?.i === i);
     }
-    if (press?.kind === 'part' && press.pid === p.id && press.strain > 14) { g.drawImage(txt('forcing!', 10, PINK), p.x + ox, p.y + oy - 12); }
+    if (press?.kind === 'part' && press.pid === p.id && press.strain > 14) { g.drawImage(txt(line(ST.forcing), 10, PINK), p.x + ox, p.y + oy - 12); }
   }
   // free parts get a little lift arrow; with the lamp, a warning where something loose rests on one
   for (const p of order) {
@@ -874,8 +810,8 @@ function drawFlying(g, dt) {
 function drawEndingScene(g, t) {
   g.fillStyle = dither(2, THISTLE, PAPER); g.fillRect(100, 168, 40, 30); ART.box(g, 100, 168, 40, 30); g.fillStyle = PAPER; g.fillRect(104, 160, 32, 10); ART.box(g, 104, 160, 32, 10);
   g.fillStyle = PAPER; g.fillRect(150, 70, 70, 90); ART.box(g, 150, 70, 70, 90); g.fillStyle = PINK; g.fillRect(184, 66, 3, 6);
-  g.drawImage(txt('MANUAL', 9), 164, 74);
-  g.drawImage(txt('Step 1.', 9), 156, 92); g.drawImage(txt('Do not', 9), 156, 104); g.drawImage(txt('panic.', 9), 156, 116);
+  g.drawImage(txt(line(SC.manual.title), 9), 164, 74);
+  all(SC.manual.lines).forEach((s, i) => g.drawImage(txt(s, 9), 156, 92 + i * 12));
   g.fillStyle = INK; for (let y = 132; y < 152; y += 5) g.fillRect(156, y, 50 - (y % 3) * 6, 1);
   // the Great Engine's parts in rows on the floor
   for (let i = 0; i < 18; i++) { const x = 8 + (i % 9) * 28, y = 214 + Math.floor(i / 9) * 22, k = ['gear', 'valve', 'spring', 'bgear', 'gauge', 'piston', 'flywheel', 'bell', 'pipe'][i % 9]; const ic = ART.kindIcon(k, E.KINDS); g.drawImage(ic, x, y); }
@@ -886,12 +822,12 @@ function drawEndingScene(g, t) {
 async function init() {
   try { await document.fonts.load('700 16px "Pixelify Sans"'); } catch (e) {}
   if (S.ended && !S.post) end(true);
-  else if (S.machines === 0 && !S.bench) say('Step 1. Do not panic. Step 2. Tap a mangle in the yard, down by the door, to put it on the bench. Step 3. Take it apart. Step 4. Sell what comes out.', true);
-  else say(pick(CHATTER), true);
+  else if (S.machines === 0 && !S.bench) say(line(A.welcome), true);
+  else say(pick(all(P.chatter)), true);
   renderScrap(true); renderShop(); hud();
 }
 function show() { bgCache = null; sparkDue = true; ex.reset(); shop.reset(); press = keyTurn = null; flying = []; renderScrap(true); renderShop(); hud(); }
-function awayNote(got) { return got && (got.machines || got.cash) ? `Tinspar: your ${S.appr} apprentices took ${fmt(got.machines)} machines apart, and ${S.up.clerk ? 'the clerk' : 'the market'} sold what came out${S.up.clerk ? ' at three quarters of the usual price' : ' at half the usual price'}: ${money(got.cash)}.` : null; }
+function awayNote(got) { return got && (got.machines || got.cash) ? line(AWAY.note, S.appr, fmt(got.machines), !!S.up.clerk, money(got.cash)) : null; }
 const affordable = () => over() ? 0 : cells().filter(canBuy).length;
 return {
   id: ID, palette: { ink: INK, paper: PAPER, pink: PINK, mint: MINT, thistle: THISTLE }, stage,

@@ -22,6 +22,12 @@ import { R, pickWeighted } from '../../core/rng.mjs';
 import { createMarket } from '../../core/market.mjs';
 import { mat } from '../../goods.mjs';
 import { autoSell, priceEvent, endPriceEvent, awaySales } from '../../core/exchange.mjs';
+import { line, all } from '../../text/line.mjs';
+import { TEXT } from './text.mjs';
+
+// The words (names, descriptions) come from text.mjs.
+const { machines: TM, market: TMK, catalogue: TC, events: TE, growing: TG } = TEXT, TP = TM.parts;
+const nm = b => ({ name: line(b.one), pl: line(b.many) });
 
 export const GOAL = 400_000;         // six figures: a works counts in plain dollars, and this is a lot of them
 export const W = 400, H = 260;       // the page's canvas
@@ -35,13 +41,13 @@ export const VALUE = 1.6;            // a sound part is worth about VALUE × v a
 // Scrap metal by the pound, small parts by the piece, and later the fine stuff. tier: the bay that
 // brings it in.
 export const MATS = {
-  tin:       mat('tin',       { name: 'Tin',             unit: 'lb',        depth: 40, tier: 0 }),
-  iron:      mat('iron',      { name: 'Iron',            unit: 'lb',        depth: 40, tier: 0 }),
-  smalls:    mat('smalls',    { name: 'Gears & Springs', unit: 'pieces',    depth: 20, tier: 0 }),
-  brass:     mat('brass',     { name: 'Brass',           unit: 'lb',        depth: 14, tier: 1 }),
-  clockwork: mat('clockwork', { name: 'Clockwork',       unit: 'movements', depth: 5,  tier: 3 }),
-  copper:    mat('copper',    { name: 'Copper Wire',     unit: 'coils',     per: 10, depth: 4,  tier: 4 }),   // 10 lb a coil
-  fittings:  mat('fittings',  { name: 'Steam Fittings',  unit: 'fittings',  depth: 3,  tier: 5 }),
+  tin:       mat('tin',       { name: line(TMK.materials.tin),             unit: 'lb',        depth: 40, tier: 0 }),
+  iron:      mat('iron',      { name: line(TMK.materials.iron),            unit: 'lb',        depth: 40, tier: 0 }),
+  smalls:    mat('smalls',    { name: line(TMK.materials.smalls), unit: 'pieces',    depth: 20, tier: 0 }),
+  brass:     mat('brass',     { name: line(TMK.materials.brass),           unit: 'lb',        depth: 14, tier: 1 }),
+  clockwork: mat('clockwork', { name: line(TMK.materials.clockwork),       unit: 'movements', depth: 5,  tier: 3 }),
+  copper:    mat('copper',    { name: line(TMK.materials.copper),     unit: 'coils',     per: 10, depth: 4,  tier: 4 }),   // 10 lb a coil
+  fittings:  mat('fittings',  { name: line(TMK.materials.fittings),  unit: 'fittings',  depth: 3,  tier: 5 }),
 };
 export const MAT_IDS = Object.keys(MATS);
 
@@ -49,39 +55,39 @@ export const MAT_IDS = Object.keys(MATS);
 // mat: what it goes into the stores as. v: what a sound one is worth, roughly (×VALUE at usual prices).
 // Parts without v are structural (frames, plates, cabinets): their share of the machine's salvage.
 export const KINDS = {
-  frame:    { name: 'frame',            pl: 'frames',           mat: 'iron',   art: 'frame' },
-  body:     { name: 'cast body',        pl: 'cast bodies',      mat: 'iron',   art: 'body' },
-  cover:    { name: 'cover plate',      pl: 'cover plates',     mat: 'tin',    art: 'plate' },
-  case:     { name: 'cabinet',          pl: 'cabinets',         mat: 'tin',    art: 'case' },
-  rail:     { name: 'carriage rail',    pl: 'carriage rails',   mat: 'iron',   art: 'rail' },
-  hook:     { name: 'hook',             pl: 'hooks',            mat: 'iron',   art: 'hook' },
-  pipe:     { name: 'pipe',             pl: 'pipes',            mat: 'copper', art: 'pipe' },
-  rod:      { name: 'connecting rod',   pl: 'connecting rods',  mat: 'iron',   art: 'rail' },
-  governor: { name: 'governor',         pl: 'governors',        mat: 'brass',  art: 'governor' },
-  tinbox:   { name: 'tin box',          pl: 'tin boxes',        mat: 'tin',    art: 'tinbox' },
-  roller:   { name: 'roller',           pl: 'rollers',          mat: 'iron',      art: 'roller',   v: 1.2,  tier: 0 },
-  crank:    { name: 'crank handle',     pl: 'crank handles',    mat: 'iron',      art: 'crank',    v: 1.4,  tier: 0 },
-  gear:     { name: 'iron gear',        pl: 'iron gears',       mat: 'smalls',    art: 'gear',     v: 1.6,  tier: 0 },
-  spring:   { name: 'spring',           pl: 'springs',          mat: 'smalls',    art: 'spring',   v: 1.0,  tier: 0 },
-  wheel:    { name: 'handwheel',        pl: 'handwheels',       mat: 'iron',      art: 'wheel',    v: 5,    tier: 1 },
-  needle:   { name: 'needle bar',       pl: 'needle bars',      mat: 'smalls',    art: 'needle',   v: 4,    tier: 1 },
-  bobbin:   { name: 'bobbin case',      pl: 'bobbin cases',     mat: 'brass',     art: 'bobbin',   v: 6,    tier: 1 },
-  spool:    { name: 'spool',            pl: 'spools',           mat: 'tin',       art: 'spool',    v: 4,    tier: 1 },
-  bgear:    { name: 'brass gear',       pl: 'brass gears',      mat: 'brass',     art: 'gear',     v: 5,    tier: 1 },
-  keys:     { name: 'key bank',         pl: 'key banks',        mat: 'brass',     art: 'keys',     v: 24,   tier: 2 },
-  typebars: { name: 'set of typebars',  pl: 'sets of typebars', mat: 'brass',     art: 'typebars', v: 18,   tier: 2 },
-  bell:     { name: 'bell',             pl: 'bells',            mat: 'brass',     art: 'bell',     v: 14,   tier: 2 },
-  dial:     { name: 'clock dial',       pl: 'clock dials',      mat: 'clockwork', art: 'dial',     v: 45,   tier: 3 },
-  hands:    { name: 'pair of hands',    pl: 'pairs of hands',   mat: 'clockwork', art: 'hands',    v: 32,   tier: 3 },
-  mainspring:{ name: 'mainspring',      pl: 'mainsprings',      mat: 'clockwork', art: 'mainspring', v: 36, tier: 3 },
-  pendulum: { name: 'pendulum',         pl: 'pendulums',        mat: 'brass',     art: 'pendulum', v: 48,   tier: 3 },
-  coil:     { name: 'copper coil',      pl: 'copper coils',     mat: 'copper',    art: 'coil',     v: 110,  tier: 4 },
-  receiver: { name: 'receiver',         pl: 'receivers',        mat: 'copper',    art: 'receiver', v: 130,  tier: 4 },
-  rotary:   { name: 'telephone dial',   pl: 'telephone dials',  mat: 'clockwork', art: 'rotary',   v: 120,  tier: 4 },
-  gauge:    { name: 'pressure gauge',   pl: 'pressure gauges',  mat: 'fittings',  art: 'dial',     v: 400,  tier: 5 },
-  valve:    { name: 'valve',            pl: 'valves',           mat: 'fittings',  art: 'valve',    v: 350,  tier: 5 },
-  piston:   { name: 'piston',           pl: 'pistons',          mat: 'fittings',  art: 'piston',   v: 470,  tier: 5 },
-  flywheel: { name: 'flywheel',         pl: 'flywheels',        mat: 'iron',      art: 'wheel',    v: 520,  tier: 5 },
+  frame:    { ...nm(TP.frame), mat: 'iron',   art: 'frame' },
+  body:     { ...nm(TP.body), mat: 'iron',   art: 'body' },
+  cover:    { ...nm(TP.cover), mat: 'tin',    art: 'plate' },
+  case:     { ...nm(TP.case), mat: 'tin',    art: 'case' },
+  rail:     { ...nm(TP.rail), mat: 'iron',   art: 'rail' },
+  hook:     { ...nm(TP.hook), mat: 'iron',   art: 'hook' },
+  pipe:     { ...nm(TP.pipe), mat: 'copper', art: 'pipe' },
+  rod:      { ...nm(TP.rod), mat: 'iron',   art: 'rail' },
+  governor: { ...nm(TP.governor), mat: 'brass',  art: 'governor' },
+  tinbox:   { ...nm(TP.tinbox), mat: 'tin',    art: 'tinbox' },
+  roller:   { ...nm(TP.roller), mat: 'iron',      art: 'roller',   v: 1.2,  tier: 0 },
+  crank:    { ...nm(TP.crank), mat: 'iron',      art: 'crank',    v: 1.4,  tier: 0 },
+  gear:     { ...nm(TP.gear), mat: 'smalls',    art: 'gear',     v: 1.6,  tier: 0 },
+  spring:   { ...nm(TP.spring), mat: 'smalls',    art: 'spring',   v: 1.0,  tier: 0 },
+  wheel:    { ...nm(TP.wheel), mat: 'iron',      art: 'wheel',    v: 5,    tier: 1 },
+  needle:   { ...nm(TP.needle), mat: 'smalls',    art: 'needle',   v: 4,    tier: 1 },
+  bobbin:   { ...nm(TP.bobbin), mat: 'brass',     art: 'bobbin',   v: 6,    tier: 1 },
+  spool:    { ...nm(TP.spool), mat: 'tin',       art: 'spool',    v: 4,    tier: 1 },
+  bgear:    { ...nm(TP.bgear), mat: 'brass',     art: 'gear',     v: 5,    tier: 1 },
+  keys:     { ...nm(TP.keys), mat: 'brass',     art: 'keys',     v: 24,   tier: 2 },
+  typebars: { ...nm(TP.typebars), mat: 'brass',     art: 'typebars', v: 18,   tier: 2 },
+  bell:     { ...nm(TP.bell), mat: 'brass',     art: 'bell',     v: 14,   tier: 2 },
+  dial:     { ...nm(TP.dial), mat: 'clockwork', art: 'dial',     v: 45,   tier: 3 },
+  hands:    { ...nm(TP.hands), mat: 'clockwork', art: 'hands',    v: 32,   tier: 3 },
+  mainspring:{ ...nm(TP.mainspring), mat: 'clockwork', art: 'mainspring', v: 36, tier: 3 },
+  pendulum: { ...nm(TP.pendulum), mat: 'brass',     art: 'pendulum', v: 48,   tier: 3 },
+  coil:     { ...nm(TP.coil), mat: 'copper',    art: 'coil',     v: 110,  tier: 4 },
+  receiver: { ...nm(TP.receiver), mat: 'copper',    art: 'receiver', v: 130,  tier: 4 },
+  rotary:   { ...nm(TP.rotary), mat: 'clockwork', art: 'rotary',   v: 120,  tier: 4 },
+  gauge:    { ...nm(TP.gauge), mat: 'fittings',  art: 'dial',     v: 400,  tier: 5 },
+  valve:    { ...nm(TP.valve), mat: 'fittings',  art: 'valve',    v: 350,  tier: 5 },
+  piston:   { ...nm(TP.piston), mat: 'fittings',  art: 'piston',   v: 470,  tier: 5 },
+  flywheel: { ...nm(TP.flywheel), mat: 'iron',      art: 'wheel',    v: 520,  tier: 5 },
 };
 export const KIND_IDS = Object.keys(KINDS);
 export const spare = k => !!KINDS[k].v;          // a proper part, not a frame or a panel
@@ -94,7 +100,7 @@ export const kindName = (k, n = 1) => n === 1 ? KINDS[k].name : KINDS[k].pl;
 // p (fastener points, relative to the part, instead of the default placement), rests (names of the
 // parts it rests on), opt (chance it's there at all). sv: dollars of scrap in the structural parts.
 export const TPL = {
-  mangle: { name: 'mangle', pl: 'mangles', tier: 0, w: 230, h: 150, sv: 1.2, parts: [
+  mangle: { ...nm(TM.mangle), tier: 0, w: 230, h: 150, sv: 1.2, parts: [
     { n: 'frame', k: 'frame', r: [10, 6, 206, 144], d: 0, f: 4, b: 1, p: [[6, 4], [200, 4], [6, 138], [200, 138]] },
     { n: 'roller2', k: 'roller', r: [30, 78, 160, 20], d: 1, f: 2 },
     { n: 'roller1', k: 'roller', r: [30, 58, 160, 20], d: 1, f: 2, rests: ['roller2'] },
@@ -105,7 +111,7 @@ export const TPL = {
     { n: 'gear2', k: 'gear', r: [178, 82, 28, 28], d: 2, f: 1 },
     { n: 'crank', k: 'crank', r: [186, 22, 34, 30], d: 3, f: 1, p: [[6, 26]] },
   ] },
-  sewing: { name: 'sewing machine', pl: 'sewing machines', tier: 1, w: 230, h: 150, sv: 4, parts: [
+  sewing: { ...nm(TM.sewing), tier: 1, w: 230, h: 150, sv: 4, parts: [
     { n: 'base', k: 'frame', r: [0, 120, 230, 28], d: 0, f: 4, b: 1 },
     { n: 'arm', k: 'body', r: [24, 20, 162, 100], d: 1, f: 3, b: 1, p: [[8, 94], [154, 94], [150, 8]], rests: ['base'] },
     { n: 'spool', k: 'spool', r: [92, 4, 18, 16], d: 1, f: 0, rests: ['arm'] },
@@ -119,7 +125,7 @@ export const TPL = {
     { n: 'bobbin', k: 'bobbin', r: [54, 116, 24, 14], d: 1, f: 0, rests: ['base'] },
     { n: 'spool2', k: 'spool', r: [140, 4, 18, 16], d: 1, f: 0, rests: ['arm'], opt: 0.4 },
   ] },
-  typewriter: { name: 'typewriter', pl: 'typewriters', tier: 2, w: 230, h: 150, sv: 9, parts: [
+  typewriter: { ...nm(TM.typewriter), tier: 2, w: 230, h: 150, sv: 9, parts: [
     { n: 'body', k: 'frame', r: [12, 44, 206, 104], d: 0, f: 4, b: 1 },
     { n: 'rail', k: 'rail', r: [6, 32, 218, 12], d: 2, f: 2 },
     { n: 'spoolL', k: 'spool', r: [28, 8, 26, 24], d: 2, f: 0, rests: ['rail'] },
@@ -133,7 +139,7 @@ export const TPL = {
     { n: 'keys', k: 'keys', r: [26, 96, 178, 34], d: 2, f: 4 },
     { n: 'front', k: 'cover', r: [22, 122, 186, 24], d: 3, f: 3 },
   ] },
-  clock: { name: 'mantel clock', pl: 'mantel clocks', tier: 3, w: 230, h: 150, sv: 30, parts: [
+  clock: { ...nm(TM.clock), tier: 3, w: 230, h: 150, sv: 30, parts: [
     { n: 'case', k: 'case', r: [34, 2, 162, 146], d: 0, f: 4 },
     { n: 'door', k: 'cover', r: [56, 12, 118, 120], d: 5, f: 2, p: [[4, 20], [4, 100]] },
     { n: 'hands', k: 'hands', r: [100, 52, 30, 30], d: 4, f: 1 },
@@ -145,7 +151,7 @@ export const TPL = {
     { n: 'pendulum', k: 'pendulum', r: [104, 104, 22, 40], d: 2, f: 1, p: [[11, 3]] },
     { n: 'chime', k: 'bell', r: [158, 108, 26, 20], d: 1, f: 1 },
   ] },
-  telephone: { name: 'telephone', pl: 'telephones', tier: 4, w: 230, h: 150, sv: 100, parts: [
+  telephone: { ...nm(TM.telephone), tier: 4, w: 230, h: 150, sv: 100, parts: [
     { n: 'case', k: 'case', r: [42, 2, 148, 146], d: 0, f: 4 },
     { n: 'bellL', k: 'bell', r: [60, 8, 34, 26], d: 2, f: 1, p: [[17, 22]] },
     { n: 'bellR', k: 'bell', r: [136, 8, 34, 26], d: 2, f: 1, p: [[17, 22]] },
@@ -157,7 +163,7 @@ export const TPL = {
     { n: 'hook', k: 'hook', r: [186, 90, 30, 10], d: 2, f: 1, p: [[6, 5]] },
     { n: 'receiver', k: 'receiver', r: [192, 30, 24, 60], d: 2, f: 0, rests: ['hook'] },
   ] },
-  pump: { name: 'steam pump', pl: 'steam pumps', tier: 5, w: 230, h: 150, sv: 380, parts: [
+  pump: { ...nm(TM.pump), tier: 5, w: 230, h: 150, sv: 380, parts: [
     { n: 'bed', k: 'frame', r: [0, 122, 230, 26], d: 0, f: 6, b: 1 },
     { n: 'cylinder', k: 'body', r: [54, 42, 110, 80], d: 1, f: 4, b: 1, rests: ['bed'] },
     { n: 'head', k: 'cover', r: [54, 42, 110, 34], d: 3, f: 6, b: 1 },
@@ -169,7 +175,7 @@ export const TPL = {
     { n: 'flywheel', k: 'flywheel', r: [152, 66, 74, 74], d: 3, f: 1, b: 1 },
   ] },
   // The finale: the Works' own Great Engine, bigger than the bench.
-  engine: { name: 'the Great Engine', pl: 'Great Engines', tier: 6, w: 300, h: 172, sv: 4000, finale: true, parts: [
+  engine: { ...nm(TM.engine), tier: 6, w: 300, h: 172, sv: 4000, finale: true, parts: [
     { n: 'bed', k: 'frame', r: [0, 152, 300, 20], d: 0, f: 6, b: 1 },
     { n: 'boiler', k: 'body', r: [8, 44, 156, 108], d: 1, f: 6, b: 1, rests: ['bed'] },
     { n: 'box', k: 'tinbox', r: [70, 96, 30, 22], d: 0.5, f: 2 },
@@ -267,54 +273,38 @@ export const cur = S => S.show || S.bench;
 
 // ---------- Tools and the trade ----------
 export const LINES = {
-  driver: { name: 'Screwdriver', costs: [6, 70, 420, 2600, 11000], speed: [1, 1.45, 2, 2.7, 3.5, 4.5],
-            levels: ['Proper Screwdriver', 'Ratchet Driver', 'Brace and Bit', 'Wheel Brace', 'Steam Driver'] },
-  bay:    { name: 'Clear a Bay', costs: [30, 260, 1400, 12000, 45000] },
+  driver: { name: line(TC.driver), costs: [6, 70, 420, 2600, 11000], speed: [1, 1.45, 2, 2.7, 3.5, 4.5],
+            levels: all(TC.driver.levels) },
+  bay:    { name: line(TC.bay), costs: [30, 260, 1400, 12000, 45000] },
   // more buyers: every price sags less when you sell a lot at once
-  buyers: { name: 'More Buyers', costs: [40, 600, 5000, 30000], depth: [1, 2.5, 6, 15, 40],
-            levels: ['Card in the Post Office', 'Advert in the Gazette', 'Trade Directory', 'A Telephone Line'] },
+  buyers: { name: line(TC.buyers), costs: [40, 600, 5000, 30000], depth: [1, 2.5, 6, 15, 40],
+            levels: all(TC.buyers.levels) },
 };
-export const BAY_NAMES = ['the kitchen-table end', 'bay two', 'bay three', 'bay four', 'bay five', 'the whole Works'];
+export const BAY_NAMES = all(TG.bays);
 export const driverSpeed = S => LINES.driver.speed[S.lv.driver];
 export const lineCostOf = (S, id) => LINES[id].costs[id === 'bay' ? S.tier : S.lv[id]];
 export const lineMax = (S, id) => (id === 'bay' ? S.tier : S.lv[id]) >= LINES[id].costs.length;
 
 // One-time upgrades. kind 'odd' does very little (but shows). need: bay tier before it's offered.
+const upText = id => ({ name: line(TC[id]), desc: line(TC[id].desc) });
 export const UP = {
-  oil:      { name: 'Penetrating Oil', cost: 14, need: 0,
-              desc: 'A can with a long spout. Rusty fasteners turn out much more easily.' },
-  urn:      { name: 'Tea Urn', cost: 24, kind: 'odd', need: 0,
-              desc: 'A dented urn on the end of the bench. It is always just about to boil. Does nothing.' },
-  lamp:     { name: 'Inspection Lamp', cost: 60, need: 0,
-              desc: 'A lamp on a bendy arm. See through cover plates to the fasteners behind them, and which parts rest on which.' },
-  board:    { name: 'Price Board', cost: 90, need: 0,
-              desc: 'A blackboard by the door where the carters chalk up what everything fetched. Every material gets a two-minute price chart.' },
-  spanners: { name: 'Spanner Set', cost: 110, need: 1,
-              desc: 'Nine spanners in a roll, one missing. Bolts come out as quickly as screws.' },
-  clerk:    { name: 'Sales Clerk', cost: 220, need: 1,
-              desc: 'A hedgehog in sleeve garters. Every few seconds it sells the easy part of anything at or above its usual price, and keeps at it while you are away.' },
-  sign:     { name: '“Days Since Last Collapse” Sign', cost: 120, kind: 'odd', need: 1,
-              desc: 'Painted, with a slot for the number. The number is usually 0. Does nothing.' },
-  caps:     { name: 'Tiny Flat Caps', cost: 380, kind: 'odd', need: 1,
-              desc: 'One for every apprentice, from a hatter on the high street. They will not take them off. Does nothing.' },
-  bins:     { name: 'Sorting Bins', cost: 600, need: 2,
-              desc: 'Four bins, labelled. Nothing small goes in the sweepings any more: +50% tin and iron from everything.' },
-  polish:   { name: 'Brass Polish', cost: 1100, need: 2,
-              desc: 'A tin of the good stuff. Bright brass fetches more: +50% brass from everything.' },
-  manual:   { name: 'Apprentice’s Manual', cost: 1500, need: 2,
-              desc: 'Written by the Foreman. Three hundred numbered steps. Apprentices work half again as fast, break half as much, and can take on the next kind of machine up.' },
-  loupe:    { name: 'Watchmaker’s Loupe', cost: 3000, need: 3,
-              desc: 'A little eyeglass for the Foreman. Nothing in a movement gets lost: +50% clockwork from everything.' },
-  portrait: { name: 'Portrait of the Founder', cost: 3600, kind: 'odd', need: 3,
-              desc: 'A mole in a larger flat cap, in oils, looking at a machine sternly. Hung above the bench. Does nothing.' },
-  stripper: { name: 'Wire Stripper', cost: 7000, need: 4,
-              desc: 'A bench-mounted reel for unwinding coils without kinking them: +50% copper wire from everything.' },
-  whistle:  { name: 'Works Whistle', cost: 8000, need: 4,
-              desc: 'A steam whistle on the roof. Deliveries come half again as often, because the carters can hear where the yard is.' },
-  crane:    { name: 'Yard Crane', cost: 20000, need: 4,
-              desc: 'A steam crane over the yard. Machines come off the lorries straight onto stands: room for six more, and the apprentices work half again as fast (they ride it).' },
-  bunting:  { name: 'Bunting', cost: 12000, kind: 'odd', need: 4,
-              desc: 'Forty yards of it, strung across the yard, for no occasion in particular. Does nothing.' },
+  oil:      { ...upText('oil'), cost: 14, need: 0 },
+  urn:      { ...upText('urn'), cost: 24, kind: 'odd', need: 0 },
+  lamp:     { ...upText('lamp'), cost: 60, need: 0 },
+  board:    { ...upText('board'), cost: 90, need: 0 },
+  spanners: { ...upText('spanners'), cost: 110, need: 1 },
+  clerk:    { ...upText('clerk'), cost: 220, need: 1 },
+  sign:     { ...upText('sign'), cost: 120, kind: 'odd', need: 1 },
+  caps:     { ...upText('caps'), cost: 380, kind: 'odd', need: 1 },
+  bins:     { ...upText('bins'), cost: 600, need: 2 },
+  polish:   { ...upText('polish'), cost: 1100, need: 2 },
+  manual:   { ...upText('manual'), cost: 1500, need: 2 },
+  loupe:    { ...upText('loupe'), cost: 3000, need: 3 },
+  portrait: { ...upText('portrait'), cost: 3600, kind: 'odd', need: 3 },
+  stripper: { ...upText('stripper'), cost: 7000, need: 4 },
+  whistle:  { ...upText('whistle'), cost: 8000, need: 4 },
+  crane:    { ...upText('crane'), cost: 20000, need: 4 },
+  bunting:  { ...upText('bunting'), cost: 12000, kind: 'odd', need: 4 },
 };
 export const UP_IDS = Object.keys(UP);
 
@@ -463,10 +453,10 @@ export function apprStrip(S, type) {
 // ---------- Events ----------
 // The market's weather (rumour, glut) and the yard's (a lorry-load, a rust storm).
 export const EVENTS = {
-  lorry:    { name: 'A Lorry-load', secs: 12 },
-  rust:     { name: 'Rust Storm', secs: 40 },
-  rumour:   { name: 'A Buyer in Town', secs: 45 },
-  glut:     { name: 'Foundry Glut', secs: 45 },
+  lorry:    { name: line(TE.lorry.name), secs: 12 },
+  rust:     { name: line(TE.rust.name), secs: 40 },
+  rumour:   { name: line(TE.rumour.name), secs: 45 },
+  glut:     { name: line(TE.glut.name), secs: 45 },
 };
 export const evGap = () => 75 + R() * 55;
 export function eventPool(S) {
