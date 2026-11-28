@@ -205,6 +205,16 @@
 
   dialog.win { margin: auto; }
 
+  /* The map of the coast (PROVISIONAL, placeholder art) */
+  dialog.mapdlg { max-width: min(96vw, 720px); width: 720px; }
+  .mapwrap { position: relative; line-height: 0; border: 2px solid var(--ink); }
+  .mapwrap canvas { width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
+  .maptown { position: absolute; transform: translate(-50%, 0); font: 600 13px/1 var(--head); padding: 3px 7px; white-space: nowrap; cursor: pointer;
+    color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 6px; }
+  .maptown[aria-current="page"] { background: var(--ink); color: var(--paper); cursor: default; }
+  .maptown:focus-visible { outline: 2px dashed var(--ink); outline-offset: 2px; }
+  @media (max-width: 560px) { .maptown { font-size: 11px; padding: 2px 4px; } }
+
   /* What the proprietor is building for the town: a quiet line under the meter (PROVISIONAL) */
   .community { padding: 6px 10px 8px; border-top: 2px solid var(--ink); font-size: 13px; line-height: 1.4; }
 

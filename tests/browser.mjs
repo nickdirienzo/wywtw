@@ -300,6 +300,17 @@ async function playtest() {
   await page.selectOption('.pt-script select[aria-label=View]', 'people'); await page.waitForTimeout(250);
   await page.screenshot({ path: `${out}playtest-script.png` });
   await page.locator('.pt-script button', { hasText: 'Close' }).click();
+  // the map: the towns the tinkerer knows (three, at Tinspar), and a tap travels
+  if (await page.locator('.pt-panel').isVisible()) await page.click('.pt-fab');
+  await page.click('#mapBtn'); await page.waitForTimeout(300);
+  const onMap = await page.locator('.maptown').allTextContents();
+  if (onMap.join() !== 'Lowmarsh,Tanglewake,Tinspar') fail(`map: shows ${onMap.join()} (undiscovered towns must not appear)`);
+  if (!(await page.evaluate(() => { const c = document.getElementById('mapCanvas').getContext('2d').getImageData(0, 0, 400, 260).data; let n = 0; for (let i = 0; i < c.length; i += 4) if (c[i] + c[i + 1] + c[i + 2] < 300) n++; return n > 500; }))) fail('map: nothing is drawn');
+  await page.screenshot({ path: `${out}map.png` });
+  await page.locator('.maptown[data-id="tanglewake"]').click();
+  await page.waitForFunction(() => document.body.dataset.town === 'tanglewake', null, { timeout: 5000 }).catch(() => fail('map: tapping a town should travel there'));
+  await page.locator('.coast .town[data-id="tinspar"]').click();
+  await page.waitForFunction(() => document.body.dataset.town === 'tinspar', null, { timeout: 5000 });
   // an ending
   if (!(await page.locator('.pt-panel').isVisible())) await page.click('.pt-fab');
   await page.locator('.pt-panel h3:text("Endings") + .row button', { hasText: 'Pearlwick' }).click();

@@ -16,6 +16,7 @@ import { paint } from './ui/markers.mjs';
 import { TEXT as UI } from './text/interface.mjs';
 import { line } from './text/line.mjs';
 import * as Community from './community.mjs';
+import { drawMap, PLACES } from './ui/map.mjs';
 import { TEXT as CT } from './text/community.mjs';
 
 const $ = id => document.getElementById(id);
@@ -37,7 +38,8 @@ function fillShell() {
   const lead = (id, t) => { const el = $(id); if (el) el.firstChild.nodeValue = t + ' '; };
   set('h1.title', line(UI.title)); document.title = line(UI.title);
   $('coast').setAttribute('aria-label', line(UI.road.label));
-  lead('lettersBtn', line(UI.controls.letters));
+  lead('lettersBtn', line(UI.controls.letters)); set('#mapBtn', line(UI.controls.map));
+  set('#mapTitle', line(UI.map.title)); set('#mapHint', line(UI.map.hint)); $('mapCanvas').setAttribute('aria-label', line(UI.map.picture)); $('mapCanvas').setAttribute('role', 'img');
   set('#soundBtn', line(UI.controls.sound)); set('#saveBtn', line(UI.controls.save)); set('#aboutBtn', line(UI.controls.about));
   set('#soundTitle', line(UI.sound.title));
   const lbl = document.querySelectorAll('#soundDlg label');
@@ -359,6 +361,21 @@ function dlg(btn, d, onOpen) {
   d.addEventListener('click', e => { if (e.target === d) d.close(); });
 }
 dlg('lettersBtn', $('postDlg'), renderPost);
+// The map: the coast drawn as it is now; each known town is a button on it.
+function renderMap() {
+  drawMap($('mapCanvas'), W);
+  const box = $('mapTowns'); box.innerHTML = '';
+  for (const id of W.known) {
+    const P = PLACES[id]; if (!P) continue;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'maptown'; b.dataset.id = id; b.textContent = townName(id);
+    b.style.left = `${P.x / 4}%`; b.style.top = `${(P.y + 14) / 2.6}%`;
+    if (id === W.at) { b.setAttribute('aria-current', 'page'); b.setAttribute('aria-label', line(UI.map.here, townName(id))); }
+    else b.setAttribute('aria-label', line(UI.map.goTo, townName(id), TOWNS[id].proprietor, TOWNS[id].business));
+    b.addEventListener('click', () => { $('mapDlg').close(); travel(id); });
+    box.append(b);
+  }
+}
+dlg('mapBtn', $('mapDlg'), renderMap);
 $('letterDlg').addEventListener('click', e => { if (e.target === $('letterDlg')) $('letterDlg').close(); });
 const setAudio = patch => {
   const map = { sfx: 'wywtw:volume-sfx', music: 'wywtw:volume-music', muted: 'wywtw:sound-muted' };

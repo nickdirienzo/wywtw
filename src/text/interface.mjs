@@ -33,6 +33,7 @@ export const TEXT = {
   controls: {
     who: 'ui',
     when: 'the buttons along the top',
+    map: 'Map',
     letters: 'Letters',
     sound: 'Sound',
     save: 'Save',
@@ -40,6 +41,16 @@ export const TEXT = {
     catalogue: { when: 'a town’s catalogue button, if the town doesn’t name its own', text: 'Catalogue' },
     close: { when: 'screen readers: the close button on a catalogue', text: 'Close' },
     bought: { when: 'the list of things already bought, under a catalogue', text: 'Bought' },
+  },
+
+  // The map of the coast (placeholder): the towns the tinkerer knows, drawn as they are now.
+  map: {
+    who: 'ui',
+    title: { when: 'the map’s heading', text: 'The coast' },
+    hint: { when: 'under the map', text: 'Each town as it is now. Tap one to go there.' },
+    here: { when: 'screen readers: the town the player is in, after its name', text: town => `${town} (you are here)` },
+    goTo: { when: 'screen readers: another town on the map', text: (town, proprietor, business) => `Go to ${town}: ${proprietor}’s ${business}` },
+    picture: { when: 'screen readers: the map itself', text: 'A map of the coast, with the towns you know.' },
   },
 
   // Letters: opening one, and the post (everything received, and the arrangements).

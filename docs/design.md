@@ -320,7 +320,11 @@ character design and presentation.
   posture: scene on the left). It uses the Viewport Segments API where the browser has it and changes
   nothing elsewhere. Checked in Chrome's fold emulation, not on a real device.
 - **Navigation, proposed:** an illustrated coastal map of the towns visited that shows each business
-  growing. Elizabeth's call; not to be built further without her.
+  growing. Elizabeth's call. A **placeholder map** exists for her to react to (the Map button,
+  `src/ui/map.mjs`): the coastline, the river from Tinspar to the harbour, and each discovered town
+  drawn at its current stage (the flower's height, the pier's length, the Works' chimneys, the
+  promenade's shop fronts, the reef rising) with what's been built there. Tap a town to travel.
+  Undiscovered towns aren't shown. The road strip is still there beside it.
 
 ## Writing
 
