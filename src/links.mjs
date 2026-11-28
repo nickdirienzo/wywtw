@@ -8,6 +8,10 @@
 // A small buffer smooths supply: the effect lasts while there's up to a minute of supply in hand.
 import { TOWNS } from './towns.mjs';
 import { GOODS } from './goods.mjs';
+import { TEXT as UI } from './text/interface.mjs';
+
+// The words (goods, units, what it does) are in src/text/interface.mjs.
+const words = id => ({ goods: UI.arrangements[id].goods, unit: UI.arrangements[id].unit, describe: UI.arrangements[id].text });
 
 const BUFFER = 60;   // seconds of supply an arrangement can hold
 
@@ -15,7 +19,7 @@ export const LINKS = {
   // The heron buys braided string from the flower: a new buyer for string the Exchange can't take;
   // stronger line for the heron.
   string: {
-    id: 'string', from: 'lowmarsh', to: 'tanglewake', goods: 'string', unit: 'yards',
+    id: 'string', from: 'lowmarsh', to: 'tanglewake', ...words('string'),
     letter: 'offer:string',
     ready: W => W.towns.tanglewake?.tier >= 1 && W.towns.tanglewake.catches >= 60,   // once the heron has a jetty and some income
     rate: W => 0.4 * (1 + W.towns.tanglewake.lv.line),                       // yards a second
@@ -23,11 +27,10 @@ export const LINKS = {
     have: W => W.towns.lowmarsh.inv.string,
     take: (W, q) => { W.towns.lowmarsh.inv.string -= q; },
     effect: (W, on) => { (W.towns.tanglewake.boost ||= {}).line = on ? 1.25 : 1; },
-    describe: 'Tanglewake line is 25% stronger while the flower’s string keeps coming.',
   },
   // The flower buys kelp from the heron: money for something that had no bidders; faster worms.
   kelp: {
-    id: 'kelp', from: 'tanglewake', to: 'lowmarsh', goods: 'kelp', unit: 'strands',
+    id: 'kelp', from: 'tanglewake', to: 'lowmarsh', ...words('kelp'),
     letter: 'offer:kelp',
     ready: W => W.towns.tanglewake?.kelp >= 40 && W.towns.lowmarsh.wormN >= 1,
     rate: W => 0.04 * Math.max(1, W.towns.lowmarsh.wormN),                    // strands a second: the worms work through it
@@ -35,12 +38,11 @@ export const LINKS = {
     have: W => W.towns.tanglewake.kelp,
     take: (W, q) => { W.towns.tanglewake.kelp -= q; },
     effect: (W, on) => { (W.towns.lowmarsh.boost ||= {}).worms = on ? 1.5 : 1; },
-    describe: 'Lowmarsh earthworms clean half as fast again while there’s kelp mulch.',
   },
   // The heron buys gears and springs from the mole's stores: a buyer for Tinspar that doesn't sag its
   // market; faster reels for the heron.
   springs: {
-    id: 'springs', from: 'tinspar', to: 'tanglewake', goods: 'gears and springs', unit: 'pieces',
+    id: 'springs', from: 'tinspar', to: 'tanglewake', ...words('springs'),
     letter: 'offer:springs',
     ready: W => W.towns.tinspar?.machines >= 8,
     rate: () => 0.8,
@@ -48,11 +50,10 @@ export const LINKS = {
     have: W => W.towns.tinspar.inv.smalls,
     take: (W, q) => { W.towns.tinspar.inv.smalls -= q; },
     effect: (W, on) => { (W.towns.tanglewake.boost ||= {}).reel = on ? 1.2 : 1; },
-    describe: 'Tanglewake reels wind a fifth faster while Tinspar’s springs keep coming.',
   },
   // The tortoise buys brass from the mole for hinges, feet and clock bushes; its apprentices mend faster.
   brass: {
-    id: 'brass', from: 'tinspar', to: 'pearlwick', goods: 'brass', unit: 'lb',
+    id: 'brass', from: 'tinspar', to: 'pearlwick', ...words('brass'),
     letter: 'offer:brass',
     ready: W => W.towns.pearlwick?.appr >= 1 && W.towns.tinspar.inv.brass >= 5,
     rate: W => 0.05 * (1 + W.towns.pearlwick.appr),
@@ -60,12 +61,11 @@ export const LINKS = {
     have: W => W.towns.tinspar.inv.brass,
     take: (W, q) => { W.towns.tinspar.inv.brass -= q; },
     effect: (W, on) => { (W.towns.pearlwick.boost ||= {}).appr = on ? 1.3 : 1; },
-    describe: 'Pearlwick apprentices mend things nearly a third faster with proper brass fittings.',
   },
   // The crab buys the oddments nobody wants from the tortoise, to fill the gaps in the reef; life takes
   // hold faster.
   oddments: {
-    id: 'oddments', from: 'pearlwick', to: 'cove', goods: 'oddments', unit: 'boxes',
+    id: 'oddments', from: 'pearlwick', to: 'cove', ...words('oddments'),
     letter: 'offer:oddments',
     ready: W => W.towns.cove?.drops >= 6 && W.towns.pearlwick.recycled >= 10,
     rate: () => 0.25,
@@ -73,7 +73,6 @@ export const LINKS = {
     have: W => W.towns.pearlwick.inv.oddments,
     take: (W, q) => { W.towns.pearlwick.inv.oddments -= q; },
     effect: (W, on) => { (W.towns.cove.boost ||= {}).growth = on ? 1.25 : 1; },
-    describe: 'Life grows over the Wrack Cove reef a quarter faster with Pearlwick’s oddments in the gaps.',
   },
 };
 export const LINK_IDS = Object.keys(LINKS);

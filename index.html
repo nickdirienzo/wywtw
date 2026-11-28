@@ -21,15 +21,15 @@
 <!-- PROVISIONAL INTERFACE, for the art director's review: no operating-system chrome. A title, the
      coast road (the towns the tinkerer knows), and a few plain controls. -->
 <header class="road" id="road">
-  <h1 class="title">Wilt Your Way to Wealth</h1>
-  <nav class="coast" id="coast" aria-label="The coast road"></nav>
+  <h1 class="title"></h1>
+  <nav class="coast" id="coast"></nav>
   <div class="controls">
     <button type="button" class="ctl shopbtn" id="shopBtn" data-for="lowmarsh" aria-expanded="false" aria-controls="cwin" hidden>Catalogue <span id="afford"></span></button>
     <button type="button" class="ctl shopbtn" id="tw-shopBtn" data-for="tanglewake" aria-expanded="false" aria-controls="tw-cwin" hidden>Chandlery <span id="tw-afford"></span></button>
-    <button type="button" class="ctl" id="lettersBtn" aria-haspopup="dialog">Letters <span id="unread"></span></button>
-    <button type="button" class="ctl" id="soundBtn" aria-haspopup="dialog">Sound</button>
-    <button type="button" class="ctl" id="saveBtn" aria-haspopup="dialog">Save</button>
-    <button type="button" class="ctl" id="aboutBtn" aria-haspopup="dialog">About</button>
+    <button type="button" class="ctl" id="lettersBtn" aria-haspopup="dialog"> <span id="unread"></span></button>
+    <button type="button" class="ctl" id="soundBtn" aria-haspopup="dialog"></button>
+    <button type="button" class="ctl" id="saveBtn" aria-haspopup="dialog"></button>
+    <button type="button" class="ctl" id="aboutBtn" aria-haspopup="dialog"></button>
   </div>
 </header>
 <div class="travel" id="travel" hidden><span id="travelText"></span></div>
@@ -141,29 +141,29 @@
 <div id="tip" role="tooltip" hidden></div>
 
 <dialog class="win" id="soundDlg" aria-labelledby="soundTitle">
-  <div class="bar"><h2 id="soundTitle">Sound</h2></div><button class="close" type="button" data-close>×</button>
+  <div class="bar"><h2 id="soundTitle"></h2></div><button class="close" type="button" data-close>×</button>
   <div class="body">
-    <label>Effects <input type="range" id="sfxVol" min="0" max="100"> <span id="sfxV"></span></label>
-    <label>Music <input type="range" id="musicVol" min="0" max="100"> <span id="musicV"></span></label>
-    <label><span>Mute all</span> <input type="checkbox" id="muteAll"> <span></span></label>
+    <label> <input type="range" id="sfxVol" min="0" max="100"> <span id="sfxV"></span></label>
+    <label> <input type="range" id="musicVol" min="0" max="100"> <span id="musicV"></span></label>
+    <label><span id="muteLbl"></span> <input type="checkbox" id="muteAll"> <span></span></label>
     <p class="hint" id="musicStatus"></p>
   </div>
 </dialog>
 <dialog class="win" id="saveDlg" aria-labelledby="saveTitle">
-  <div class="bar"><h2 id="saveTitle">Save</h2></div><button class="close" type="button" data-close>×</button>
+  <div class="bar"><h2 id="saveTitle"></h2></div><button class="close" type="button" data-close>×</button>
   <div class="body">
-    <p>The game saves itself in this browser every few seconds and works offline. To carry it to another device, copy this code and paste it there.</p>
-    <textarea id="saveCode" readonly aria-label="Save code"></textarea>
-    <div class="btns"><button class="mac" type="button" id="copyCode">Copy code</button></div>
-    <p style="margin-top:12px">Paste a save code (from this game, or from Incremendle’s Wilt Your Way to Wealth) to load it:</p>
-    <textarea id="loadCode" aria-label="Paste a save code"></textarea>
-    <div class="btns"><button class="mac" type="button" id="loadBtn">Load</button><button class="mac" type="button" id="resetBtn">Start over…</button></div>
+    <p id="saveAbout"></p>
+    <textarea id="saveCode" readonly></textarea>
+    <div class="btns"><button class="mac" type="button" id="copyCode"></button></div>
+    <p style="margin-top:12px" id="savePaste"></p>
+    <textarea id="loadCode"></textarea>
+    <div class="btns"><button class="mac" type="button" id="loadBtn"></button><button class="mac" type="button" id="resetBtn"></button></div>
     <p id="saveMsg" class="hint"></p>
   </div>
 </dialog>
 <!-- A letter, and the post: letters received and the arrangements between businesses -->
 <dialog class="win letter" id="letterDlg" aria-labelledby="letterTitle">
-  <div class="bar"><h2 id="letterTitle">A letter</h2></div>
+  <div class="bar"><h2 id="letterTitle"></h2></div>
   <div class="body">
     <p class="from" id="letterFrom"></p>
     <div id="letterBody"></div>
@@ -173,18 +173,18 @@
   </div>
 </dialog>
 <dialog class="win" id="postDlg" aria-labelledby="postTitle">
-  <div class="bar"><h2 id="postTitle">Letters</h2></div><button class="close" type="button" data-close>×</button>
+  <div class="bar"><h2 id="postTitle"></h2></div><button class="close" type="button" data-close>×</button>
   <div class="body">
     <ul class="postlist" id="postList"></ul>
     <div id="arrangements"></div>
   </div>
 </dialog>
 <dialog class="win" id="aboutDlg" aria-labelledby="aboutTitle">
-  <div class="bar"><h2 id="aboutTitle">About</h2></div><button class="close" type="button" data-close>×</button>
+  <div class="bar"><h2 id="aboutTitle"></h2></div><button class="close" type="button" data-close>×</button>
   <div class="body">
-    <p><b>Wilt Your Way to Wealth</b>: a cozy incremental game about finding value in forgotten things. It began as a day of <a href="https://incremendle.com/wilt-your-way-to-wealth/" rel="noopener">Incremendle</a>.</p>
-    <p>Free software under the <a href="LICENSE">GNU AGPL 3.0 or later</a>. Built with <a href="https://strudel.cc" rel="noopener">Strudel</a> (AGPL-3.0-or-later); DotGothic16 and Pixelify Sans (SIL OFL 1.1); icons from Material Design Icons and Material Symbols (Apache-2.0) and Fluent Emoji High Contrast (MIT), redrawn in 1-bit; the palette “Blessing” by clarigariccus.</p>
-    <p class="hint">This interface is a prototype for review. Its look is not final.</p>
+    <p id="aboutGame"></p>
+    <p id="aboutCredits"></p>
+    <p class="hint" id="aboutProto"></p>
   </div>
 </dialog>
 

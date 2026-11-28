@@ -1,12 +1,24 @@
 // Letters between the towns. PROVISIONAL TEXT: written to make the structure work, awaiting the
 // editorial pass. Keep them short and plain; not every letter needs to be funny or to ask for anything.
 //
-// Each letter: { from, title, body: [paragraphs], sign }. A letter with an `offer` proposes a standing
+// Each letter: { who (writes it), when (it arrives), from (the town on the envelope), title,
+// body: [paragraphs], sign }. A letter with an `offer` proposes a standing
 // arrangement between two businesses (see src/links.mjs); the player can agree, or not yet.
 
+export const CAST = {
+  flower: 'Lowmarsh: the flower on Tumble Hill.',
+  heron: 'Tanglewake: the heron at the end of the pier.',
+  mole: 'Tinspar: the Foreman of Tinspar Works.',
+  tortoise: 'Pearlwick: the tortoise in the shop on the promenade.',
+  crab: 'Wrack Cove: the crab on the barge.',
+};
+
+// In the order a player receives them, roughly: each town's invitation comes after the town before it,
+// and proposals come once both businesses are on the road.
 export const LETTERS = {
   // Lowmarsh's milestone: the road to Tanglewake opens.
   'invite:tanglewake': {
+    who: 'heron', when: "after the flower's ending, once 'Same again next year?' is read",
     from: 'Tanglewake',
     title: 'A letter from Tanglewake',
     body: [
@@ -19,6 +31,7 @@ export const LETTERS = {
   },
   // The heron needs better line; the flower has more string than its market wants.
   'offer:string': {
+    who: 'heron', when: "once the heron has a jetty and has fished 60 things",
     from: 'Tanglewake',
     title: 'About the line',
     body: [
@@ -31,6 +44,7 @@ export const LETTERS = {
   },
   // Kelp piles up on the pier and nobody bids for it; the flower's worms would love it.
   'offer:kelp': {
+    who: 'flower', when: "once kelp has piled up on the pier and the flower has worms",
     from: 'Lowmarsh',
     title: 'A note from Tumble Hill',
     body: [
@@ -43,6 +57,7 @@ export const LETTERS = {
   },
   // Tanglewake's milestone: the traction engine was Tinspar's. The Works writes back.
   'invite:tinspar': {
+    who: 'mole', when: "after the heron's ending: the Works answers the heron's letter about the engine",
     from: 'Tinspar',
     title: 'A reply from Tinspar Works',
     body: [
@@ -55,6 +70,7 @@ export const LETTERS = {
   },
   // Tinspar's milestone: the Works can mend things again; a clockmaker's friend on the promenade.
   'invite:pearlwick': {
+    who: 'tortoise', when: "after Tinspar's ending",
     from: 'Pearlwick',
     title: 'A letter from the promenade',
     body: [
@@ -67,6 +83,7 @@ export const LETTERS = {
   },
   // Pearlwick's milestone: somewhere that wants the things nobody can mend.
   'invite:cove': {
+    who: 'crab', when: "after Pearlwick's ending",
     from: 'Wrack Cove',
     title: 'A letter, smelling of the sea',
     body: [
@@ -79,6 +96,7 @@ export const LETTERS = {
   },
   // The heron's reels; Tinspar's stores are full of springs.
   'offer:springs': {
+    who: 'heron', when: "once the mole has taken 8 machines apart",
     from: 'Tanglewake',
     title: 'Springs, please',
     body: [
@@ -91,6 +109,7 @@ export const LETTERS = {
   },
   // The tortoise's apprentices are short of fittings.
   'offer:brass': {
+    who: 'tortoise', when: "once the tortoise has an apprentice and Tinspar has brass",
     from: 'Pearlwick',
     title: 'About hinges',
     body: [
@@ -102,6 +121,7 @@ export const LETTERS = {
   },
   // The oddments the tortoise can't sell are exactly what the reef wants.
   'offer:oddments': {
+    who: 'crab', when: "once the crab has sunk 6 things and Pearlwick has recycled 10",
     from: 'Wrack Cove',
     title: 'Gaps in the reef',
     body: [
@@ -113,6 +133,7 @@ export const LETTERS = {
   },
   // Just a postcard: after the traction engine is landed.
   'postcard:engine': {
+    who: 'flower', when: "after the heron's ending, with the Tinspar letter",
     from: 'Lowmarsh',
     title: 'A postcard',
     body: [

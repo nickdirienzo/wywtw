@@ -13,6 +13,8 @@ import { PAGES } from './pages.mjs';
 import { clock, money, fmt } from './core/fmt.mjs';
 import { hideTip, reduced } from './core/ui.mjs';
 import { paint } from './ui/markers.mjs';
+import { TEXT as UI } from './text/interface.mjs';
+import { line } from './text/line.mjs';
 
 const $ = id => document.getElementById(id);
 const DEBUG = new URLSearchParams(location.search).has('debug') || location.hash === '#debug';
@@ -21,6 +23,29 @@ const SKIPS = { '#skip-to-tanglewake': 'tanglewake', '#jump-to-tanglewake': 'tan
 const JUMP = SKIPS[location.hash] || null;
 const KEY = 'wywtw:save', UI_KEY = 'wywtw:ui', OLD_KEY = 'di:15:save';
 const townName = id => TOWNS[id].name;
+
+// ---------- The words around the towns (src/text/interface.mjs) ----------
+function fillShell() {
+  const set = (sel, t) => { const el = document.querySelector(sel); if (el) el.textContent = t; };
+  const html = (sel, t) => { const el = document.querySelector(sel); if (el) el.innerHTML = t; };
+  const lead = (id, t) => { const el = $(id); if (el) el.firstChild.nodeValue = t + ' '; };
+  set('h1.title', line(UI.title)); document.title = line(UI.title);
+  $('coast').setAttribute('aria-label', line(UI.road.label));
+  lead('lettersBtn', line(UI.controls.letters));
+  set('#soundBtn', line(UI.controls.sound)); set('#saveBtn', line(UI.controls.save)); set('#aboutBtn', line(UI.controls.about));
+  set('#soundTitle', line(UI.sound.title));
+  const lbl = document.querySelectorAll('#soundDlg label');
+  lbl[0].firstChild.nodeValue = line(UI.sound.effects) + ' '; lbl[1].firstChild.nodeValue = line(UI.sound.music) + ' ';
+  set('#muteLbl', line(UI.sound.mute));
+  set('#saveTitle', line(UI.save.title)); set('#saveAbout', line(UI.save.about));
+  $('saveCode').setAttribute('aria-label', line(UI.save.code)); set('#copyCode', line(UI.save.copy));
+  set('#savePaste', line(UI.save.paste)); $('loadCode').setAttribute('aria-label', line(UI.save.pasteLabel));
+  set('#loadBtn', line(UI.save.load)); set('#resetBtn', line(UI.save.reset));
+  set('#letterTitle', line(UI.post.aLetter)); set('#postTitle', line(UI.post.title));
+  set('#aboutTitle', line(UI.about.title)); html('#aboutGame', line(UI.about.game)); html('#aboutCredits', line(UI.about.credits)); set('#aboutProto', line(UI.about.prototype));
+  for (const b of document.querySelectorAll('[data-close]')) b.setAttribute('aria-label', line(UI.controls.close));
+}
+fillShell();
 
 // ---------- The world ----------
 let raw = null, imported = false;
@@ -76,7 +101,7 @@ const built = {};
 function buildPanel(id) {
   if (!PAGES[id].built) return null;
   if (built[id]) return built[id];
-  const T = TOWNS[id], label = PAGES[id].shopLabel || 'Catalogue';
+  const T = TOWNS[id], label = PAGES[id].shopLabel || line(UI.controls.catalogue);
   const sec = document.createElement('section'); sec.dataset.for = id;
   sec.innerHTML = `<div class="win" id="${id}-win"><div class="bar"><h2></h2><span class="bar-r" id="${id}-barR"></span></div><div class="appbody" id="${id}-body"></div></div>`;
   sec.querySelector('h2').textContent = `${T.name} · ${T.place}`;
@@ -89,8 +114,10 @@ function buildPanel(id) {
   const pop = document.createElement('div');
   pop.className = 'win pop'; pop.id = `${id}-cwin`; pop.dataset.for = id; pop.hidden = true;
   pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-label', label);
-  pop.innerHTML = `<div class="bar"><h2></h2></div><button class="close" type="button" data-pop-close aria-label="Close">×</button><div class="popbody"><div id="${id}-shop" class="shop"></div><details id="${id}-bought" class="boughtbox" hidden><summary>Bought · <span id="${id}-boughtN">0</span></summary><div class="shelf" id="${id}-shelf"></div></details></div>`;
+  pop.innerHTML = `<div class="bar"><h2></h2></div><button class="close" type="button" data-pop-close>×</button><div class="popbody"><div id="${id}-shop" class="shop"></div><details id="${id}-bought" class="boughtbox" hidden><summary><span class="lbl"></span> · <span id="${id}-boughtN">0</span></summary><div class="shelf" id="${id}-shelf"></div></details></div>`;
   pop.querySelector('h2').textContent = label;
+  pop.querySelector('[data-pop-close]').setAttribute('aria-label', line(UI.controls.close));
+  pop.querySelector('summary .lbl').textContent = line(UI.controls.bought);
   $('tip').before(pop);
   POP[id] = { btn: btn.id, pop: pop.id };
   wirePop(id);
@@ -123,13 +150,13 @@ function renderRoad() {
       const c = document.createElement('canvas'); c.width = 20; c.height = 20; paint(c, PAGES[id].marker());
       b.append(c, townName(id));
       if (id === W.at) b.setAttribute('aria-current', 'page');
-      b.title = `${townName(id)}: ${TOWNS[id].proprietor}’s ${TOWNS[id].business}`;
+      b.title = line(UI.road.townTip, townName(id), TOWNS[id].proprietor, TOWNS[id].business);
       b.addEventListener('click', () => travel(id));
       nav.append(b);
     });
     // The road goes on past the last town the player knows.
     const more = TOWN_IDS.length > W.known.length || TOWNS[W.known[W.known.length - 1]].opens == null;
-    if (more) { const leg = document.createElement('span'); leg.className = 'leg'; nav.append(leg); const b = document.createElement('span'); b.className = 'beyond'; b.textContent = '…'; b.title = 'The coast goes on.'; nav.append(b); }
+    if (more) { const leg = document.createElement('span'); leg.className = 'leg'; nav.append(leg); const b = document.createElement('span'); b.className = 'beyond'; b.textContent = '…'; b.title = line(UI.road.beyond); nav.append(b); }
   }
   const n = World.unread(W).length;
   $('unread').textContent = n ? `· ${n}` : '';
@@ -147,7 +174,7 @@ async function travel(id) {
   World.travel(W, id); fresh.delete(id);
   if (!reduced) {
     chime.road();
-    $('travelText').textContent = `On the coast road, ${townName(from)} to ${townName(id)}…`;
+    $('travelText').textContent = line(UI.road.travelling, townName(from), townName(id));
     $('travel').hidden = false;
     await new Promise(r => setTimeout(r, 900));
   }
@@ -175,7 +202,7 @@ function openLetter(id) {
   const L = LETTERS[id]; if (!L) return;
   World.markRead(W, id);
   $('letterTitle').textContent = L.title;
-  $('letterFrom').textContent = `From ${L.from}`;
+  $('letterFrom').textContent = line(UI.post.from, L.from);
   $('letterBody').replaceChildren(...L.body.map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
   $('letterSign').textContent = L.sign;
   const btns = $('letterBtns'); btns.innerHTML = '';
@@ -183,28 +210,28 @@ function openLetter(id) {
   const offer = L.offer && LINKS[L.offer], st = L.offer && W.links[L.offer];
   $('letterOffer').textContent = offer ? arrangementText(L.offer) : '';
   if (offer && st?.state === 'offered') {
-    add('Not now', () => { st.state = 'off'; });
-    add('Arrange it', () => World.setLink(W, L.offer, true), true);
+    add(line(UI.post.buttons.notNow), () => { st.state = 'off'; });
+    add(line(UI.post.buttons.arrange), () => World.setLink(W, L.offer, true), true);
   } else if (L.reveals && L.reveals !== W.at) {
-    add('Later', null);
-    add(`Go to ${townName(L.reveals)}`, () => travel(L.reveals), true);
-  } else add('Close', null, true);
+    add(line(UI.post.buttons.later), null);
+    add(line(UI.post.buttons.goTo, townName(L.reveals)), () => travel(L.reveals), true);
+  } else add(line(UI.post.buttons.close), null, true);
   $('letterDlg').showModal();
   btns.querySelector('.def')?.focus();
   renderRoad(); save();
 }
 function arrangementText(id) {
   const L = LINKS[id];
-  return `If you arrange it: ${TOWNS[L.to].proprietor} buys ${L.goods} from ${TOWNS[L.from].proprietor}, at a fair price, from each business's own till. ${L.describe}`;
+  return line(UI.arrangements.offer, TOWNS[L.to].proprietor, L.goods, TOWNS[L.from].proprietor, L.describe);
 }
 function renderPost() {
   const list = $('postList'); list.innerHTML = '';
-  if (!W.letters.length) { const li = document.createElement('li'); li.textContent = 'No letters yet.'; li.className = 'hint'; list.append(li); }
+  if (!W.letters.length) { const li = document.createElement('li'); li.textContent = line(UI.post.none); li.className = 'hint'; list.append(li); }
   for (const l of [...W.letters].reverse()) {
     const L = LETTERS[l.id]; if (!L) continue;
     const li = document.createElement('li'), b = document.createElement('button');
     b.type = 'button'; b.className = l.read ? '' : 'unread';
-    b.textContent = `${L.title} · from ${L.from}`;
+    b.textContent = line(UI.post.listed, L.title, L.from);
     b.addEventListener('click', () => { $('postDlg').close(); openLetter(l.id); });
     li.append(b); list.append(li);
   }
@@ -214,10 +241,11 @@ function renderPost() {
     const d = document.createElement('div'); d.className = 'arr';
     const on = st.state === 'on', supplied = on && st.buf > 0;
     d.innerHTML = '<b></b><div></div><div class="row"><span class="hint"></span><button type="button" class="mac"></button></div>';
-    d.querySelector('b').textContent = `${L.goods[0].toUpperCase() + L.goods.slice(1)}: ${townName(L.from)} → ${townName(L.to)}`;
+    d.querySelector('b').textContent = line(UI.arrangements.heading, L.goods[0].toUpperCase() + L.goods.slice(1), townName(L.from), townName(L.to));
     d.querySelector('div').textContent = L.describe;
-    d.querySelector('.hint').textContent = on ? `${supplied ? 'Supplied' : 'Waiting for supply or payment'} · ${fmt(st.moved || 0)} ${L.unit} so far, ${money(st.paid || 0)} paid` : st.state === 'offered' ? 'Offered, not yet arranged' : 'Not arranged';
-    const btn = d.querySelector('button'); btn.textContent = on ? 'Stop' : 'Arrange it';
+    const A_ = UI.arrangements;
+    d.querySelector('.hint').textContent = on ? `${line(supplied ? A_.supplied : A_.waiting)} · ${line(A_.progress, fmt(st.moved || 0), L.unit, money(st.paid || 0))}` : line(st.state === 'offered' ? A_.offered : A_.off);
+    const btn = d.querySelector('button'); btn.textContent = line(on ? A_.stop : A_.start);
     btn.addEventListener('click', () => { World.setLink(W, id, !on); renderPost(); save(); });
     arr.append(d);
   }
@@ -303,10 +331,11 @@ function syncSound() {
   $('sfxV').textContent = Math.round(s.sfx * 100) + '%'; $('musicV').textContent = Math.round(s.music * 100) + '%';
   const err = musicError || music?.error;
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
-  $('musicStatus').textContent = err ? `Music couldn’t start here: ${err.message || err}`
-    : !music ? 'Music is loading…' : !A.unlocked ? 'Music starts when you tap the screen.'
-    : music.playing ? `Music: playing.${ios ? ' On iPhone or iPad, if you hear nothing, check the ring/silent switch and the volume.' : ''}`
-    : s.muted || !s.music ? 'Music is off.' : 'Music: starting…';
+  const M = UI.sound.status;
+  $('musicStatus').textContent = err ? line(M.failed, err.message || err)
+    : !music ? line(M.loading) : !A.unlocked ? line(M.tap)
+    : music.playing ? line(M.playing) + (ios ? line(M.ios) : '')
+    : s.muted || !s.music ? line(M.off) : line(M.starting);
 }
 $('sfxVol').addEventListener('input', e => setAudio({ sfx: e.target.value / 100 }));
 $('musicVol').addEventListener('input', e => setAudio({ music: e.target.value / 100 }));
@@ -314,19 +343,19 @@ $('muteAll').addEventListener('change', e => setAudio({ muted: e.target.checked 
 dlg('soundBtn', $('soundDlg'), syncSound);
 const encode = s => btoa(unescape(encodeURIComponent(s)));
 const decode = s => decodeURIComponent(escape(atob(s.trim())));
-dlg('saveBtn', $('saveDlg'), () => { save(); $('saveCode').value = encode(World.saveWorld(W)); $('saveMsg').textContent = ''; $('resetBtn').textContent = 'Start over…'; });
-$('copyCode').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('saveCode').value); $('saveMsg').textContent = 'Copied.'; } catch (e) { $('saveCode').select(); $('saveMsg').textContent = 'Select the code and copy it.'; } });
+dlg('saveBtn', $('saveDlg'), () => { save(); $('saveCode').value = encode(World.saveWorld(W)); $('saveMsg').textContent = ''; $('resetBtn').textContent = line(UI.save.reset); });
+$('copyCode').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('saveCode').value); $('saveMsg').textContent = line(UI.save.copied); } catch (e) { $('saveCode').select(); $('saveMsg').textContent = line(UI.save.selectIt); } });
 $('loadBtn').addEventListener('click', () => {
   const code = $('loadCode').value.trim(); if (!code) return;
   let text;
-  try { text = code.startsWith('{') ? code : decode(code); JSON.parse(text); } catch (e) { $('saveMsg').textContent = 'That code didn’t load. Check it was copied whole.'; return; }
+  try { text = code.startsWith('{') ? code : decode(code); JSON.parse(text); } catch (e) { $('saveMsg').textContent = line(UI.save.bad); return; }
   saving = false;
   try { localStorage.setItem(KEY, World.saveWorld(World.loadWorld(text))); } catch (e) {}
   location.reload();
 });
 let resetArmed = 0;   // two clicks to start over (some hosts block the browser's confirm)
 $('resetBtn').addEventListener('click', () => {
-  if (Date.now() - resetArmed > 4000) { resetArmed = Date.now(); $('resetBtn').textContent = 'Really start over?'; $('saveMsg').textContent = 'Every town, and everything in it, will be gone. Click again to start over.'; return; }
+  if (Date.now() - resetArmed > 4000) { resetArmed = Date.now(); $('resetBtn').textContent = line(UI.save.resetSure); $('saveMsg').textContent = line(UI.save.resetWarn); return; }
   saving = false; try { localStorage.removeItem(KEY); localStorage.removeItem(UI_KEY); } catch (e) {}
   location.reload();
 });
@@ -357,7 +386,7 @@ async function welcomeBack(got, secs) {
   const notes = [];
   for (const id of Object.keys(got)) { const p = page(id); await p.ready; const n = p.awayNote(got[id]); if (n) notes.push(n); }
   if (!notes.length) return;
-  pages[W.at].showAlert('While you were away', `${clock(Math.min(secs, 2 * 3600))} away. ${notes.join(' ')}`, PAGES[W.at].awayQuote || '');
+  pages[W.at].showAlert(line(UI.welcomeBack.title), `${line(UI.welcomeBack.away, clock(Math.min(secs, 2 * 3600)))} ${notes.join(' ')}`, PAGES[W.at].awayQuote || '');
 }
 
 // ---------- Start ----------
@@ -379,7 +408,7 @@ async function start() {
   showTown(W.at);
   pages[W.at].show();
   syncPops(); renderRoad(); music?.update();
-  if (imported) pages.lowmarsh?.say('Welcome back to Tumble Hill: your hill came with you.');
+  if (imported) pages.lowmarsh?.say(line(UI.save.imported));
   if (secs > 60) welcomeBack(World.away(W, secs), secs);
   save();
   if (DEBUG) window.__game = { W, A, World, pages, travel, save, music: () => music, openLetter,

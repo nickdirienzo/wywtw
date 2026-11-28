@@ -8,14 +8,15 @@ import * as T from './towns/tanglewake/economy.mjs';
 import * as Tin from './towns/tinspar/economy.mjs';
 import * as P from './towns/pearlwick/economy.mjs';
 import * as C from './towns/cove/economy.mjs';
+import { TEXT as UI } from './text/interface.mjs';
+
+// Names, places, businesses and proprietors are words: src/text/interface.mjs.
+const who = id => UI.coast[id];
 
 export const TOWNS = {
   lowmarsh: {
     id: 'lowmarsh',
-    name: 'Lowmarsh',
-    place: 'Tumble Hill',
-    business: 'kite recycling',
-    proprietor: 'the flower',
+    ...who('lowmarsh'),
     E: L,
     opens: 'tanglewake',                 // reaching this business's milestone opens the road onward
     create: () => L.newState(),
@@ -32,10 +33,7 @@ export const TOWNS = {
   },
   tanglewake: {
     id: 'tanglewake',
-    name: 'Tanglewake',
-    place: 'the harbour',
-    business: 'salvage fishing',
-    proprietor: 'the heron',
+    ...who('tanglewake'),
     E: T,
     opens: 'tinspar',
     create: () => { const S = T.newState(); for (let i = 0; i < 3; i++) T.addGlint(S); return S; },
@@ -51,10 +49,7 @@ export const TOWNS = {
   // passes.
   tinspar: {
     id: 'tinspar',
-    name: 'Tinspar',
-    place: 'the Works',
-    business: 'machine dismantling',
-    proprietor: 'the mole',
+    ...who('tinspar'),
     E: Tin,
     opens: 'pearlwick',
     create: () => Tin.newState(),
@@ -64,10 +59,7 @@ export const TOWNS = {
   },
   pearlwick: {
     id: 'pearlwick',
-    name: 'Pearlwick',
-    place: 'the promenade',
-    business: 'antique restoration',
-    proprietor: 'the tortoise',
+    ...who('pearlwick'),
     E: P,
     opens: 'cove',
     create: () => P.newState(),
@@ -76,10 +68,7 @@ export const TOWNS = {
   },
   cove: {
     id: 'cove',
-    name: 'Wrack Cove',                  // PROVISIONAL name
-    place: 'the reef',
-    business: 'reef building',
-    proprietor: 'the crab',
+    ...who('cove'),
     E: C,
     opens: null,                         // further down the coast: not yet
     create: () => C.newState(),
