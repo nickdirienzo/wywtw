@@ -37,42 +37,43 @@
   <div class="game">
     <main>
       <!-- ================= Lowmarsh: Tumble Hill ================= -->
+      <!-- Its words are in src/towns/lowmarsh/text.mjs; the page fills these elements in. -->
       <section data-for="lowmarsh">
         <div class="win">
-          <div class="bar"><h2>Lowmarsh · Tumble Hill</h2><span class="bar-r">the flower’s kite recycling · <span id="stalkLbl">knee-high</span></span></div>
+          <div class="bar"><h2></h2><span class="bar-r"></span></div>
           <div class="stagewrap">
-            <canvas id="stage" width="400" height="260" aria-label="A muddy kite on the hilltop. Drag across it to scratch the mud off."></canvas>
+            <canvas id="stage" width="400" height="260"></canvas>
             <div class="alert" id="alert" role="status" hidden></div>
           </div>
           <div class="status" id="status">
-            <span class="tipped" id="kiteBox" tabindex="0" aria-describedby="tip"><b id="kiteName">paper diamond</b> · <span id="kiteClean">0%</span> · grade <span id="kiteGrade">100%</span></span>
-            <span class="tipped gauge" id="gauge" tabindex="0" aria-describedby="tip"><span>scratch</span><i><b id="gaugeFill"></b></i><em id="gaugeWord">steady</em></span>
-            <span class="tipped" id="queueBox" tabindex="0" aria-describedby="tip">🪁 <b id="queueN">1</b> waiting · <span id="queueRate">1 / 6.5s</span></span>
-            <span class="tipped" id="wormBox" tabindex="0" aria-describedby="tip" hidden>🪱 <b id="wormN">0</b> · <span id="wormRate">0</span>/min</span>
+            <span class="tipped" id="kiteBox" tabindex="0" aria-describedby="tip"></span>
+            <span class="tipped gauge" id="gauge" tabindex="0" aria-describedby="tip"><span></span><i><b id="gaugeFill"></b></i><em id="gaugeWord"></em></span>
+            <span class="tipped" id="queueBox" tabindex="0" aria-describedby="tip"></span>
+            <span class="tipped" id="wormBox" tabindex="0" aria-describedby="tip" hidden></span>
           </div>
           <div class="market" id="xwin" hidden>
-            <div class="mhead"><b>Scrap Exchange · <span id="cash">$0</span></b><span class="xnote" id="xnote"></span></div>
+            <div class="mhead"><b></b><span class="xnote" id="xnote"></span></div>
             <div class="xrows" id="xrows"></div>
           </div>
           <div class="meter" id="meter" tabindex="0" aria-describedby="tip">
-            <div class="lbl"><span>Seven figures for the flower: <b id="earned">$0</b> of $1,000,000 earned</span><span id="incRate"></span></div>
+            <div class="lbl"><span></span><span id="incRate"></span></div>
             <div class="track"><b id="meterFill"></b></div>
             <div class="goalnote" id="goalNote" hidden></div>
-            <button type="button" class="mac def facebtn" id="faceBtn" hidden>Face the gale</button>
+            <button type="button" class="mac def facebtn" id="faceBtn" hidden></button>
           </div>
           <div class="log" id="log" aria-live="polite"></div>
         </div>
         <section id="ending" class="win ending" hidden>
-          <div class="bar"><h2>Read Me</h2></div>
+          <div class="bar"><h2></h2></div>
           <div class="body">
-            <p>Under the last of the mud, painted across the Tremendous in letters a yard high:</p>
-            <p class="sail">THANK YOU, FLOWER! SAME AGAIN NEXT YEAR? · L.K.C.</p>
-            <p><b>L.K.C.</b> is the Lowmarsh Kite Club. Every autumn they fly their old kites at Tumble Hill on purpose, because the Tramontane always carries them up, and buy the clean scrap back off the Exchange to build new ones. New silk is expensive. Recycled silk, graded by a flower, is not.</p>
-            <p>All of them are coming up the hill now, with this year's kites, to sit in <span id="chairWord">the folding chairs</span>. They would like to hear the seminar.</p>
-            <p class="rhyme">“I knew they would come. It was all in my vision. / Take notes, little ones: wilting's a decision.”</p>
-            <p>Somebody tall stands at the back, in waders, taking notes.</p>
+            <p></p>
+            <p class="sail"></p>
+            <p></p>
+            <p></p>
+            <p class="rhyme"></p>
+            <p></p>
             <p class="stats" id="endStats"></p>
-            <div class="btns"><button id="againBtn" class="endbtn" type="button">Same again next year?</button></div>
+            <div class="btns"><button id="againBtn" class="endbtn" type="button"></button></div>
           </div>
         </section>
       </section>
@@ -125,10 +126,10 @@
 <!-- The catalogues: modal windows over the game, opened from the menu bar -->
 <div class="shade" id="shade" hidden></div>
 <div class="win pop" id="cwin" data-for="lowmarsh" role="dialog" aria-modal="true" aria-labelledby="cwinTitle" hidden>
-  <div class="bar"><h2 id="cwinTitle">Catalogue</h2></div><button class="close" type="button" data-pop-close aria-label="Close the catalogue">×</button>
+  <div class="bar"><h2 id="cwinTitle"></h2></div><button class="close" type="button" data-pop-close>×</button>
   <div class="popbody">
     <div id="shop" class="shop"></div>
-    <details id="bought" class="boughtbox" hidden><summary>Bought · <span id="boughtN">0</span></summary><div class="shelf" id="shelf"></div></details>
+    <details id="bought" class="boughtbox" hidden><summary></summary><div class="shelf" id="shelf"></div></details>
   </div>
 </div>
 <div class="win pop" id="tw-cwin" data-for="tanglewake" role="dialog" aria-modal="true" aria-labelledby="tw-cwinTitle" hidden>
