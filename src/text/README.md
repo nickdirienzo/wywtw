@@ -76,3 +76,18 @@ Some long passages (the endings) use a little markup: `<i>…</i>`, `<b>…</b>`
   such as ` · ` between parts are fine.
 - A content file doesn't import gameplay code. Values come in as function arguments.
 - Upgrade names and descriptions live here too; the economy reads them from here.
+
+## Things to know before rewriting
+
+- **Signs drawn in the scenes** use small pixel fonts with only some letters. Wrack Cove's SOLD and
+  SALE signs can use only A, D, E, L, O and S. The file says so where it matters.
+- **Pearlwick's rarities** ("rare", "a reproduction"…) are also how the game tells them apart. Renaming
+  one is fine for new play; a piece already in an old save keeps the old name.
+- **Lists used in order** (one per level, one per pier, the bottles in Tanglewake) say so in their
+  `when`. Changing a line is safe; adding or removing one shifts which level gets which.
+- **Some events have two names:** a short one that only the pacing sims print, and the title the
+  player sees.
+- **Kept exactly as they were, for the editorial pass:** the speech habits (the heron's forecasts, the
+  mole's numbered steps, the tortoise's lots, the crab's listings), and small slips such as "Harvest
+  Dinghys" in Wrack Cove.
+- **Small grammar choices** (a/an, thing/things) sit inside a few line functions, next to the words.

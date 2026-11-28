@@ -570,6 +570,7 @@ export const TEXT = {
 
   // ---------------------------------------------------------------------------------------------
   away: {
+    quote: { who: 'crab', when: 'under the welcome-back note, when the player comes back while in this town', text: 'Income property. Fully let. Owner absent.' },
     note: {
       who: 'narrator', when: 'the welcome-back note, after time away: what the cove earned and sank',
       text: (cash, otter, drops) => `The cove: the tenants paid rent in kind, and the fish market bought it${otter ? ' through the otter' : ''}: ${cash}${drops ? `. The crews sank ${drops} thing${drops > 1 ? 's' : ''}` : ''}.`,
@@ -578,6 +579,7 @@ export const TEXT = {
 
   // ---------------------------------------------------------------------------------------------
   interface: {
+    shopButton: { who: 'ui', when: 'the button at the top of the screen that opens this town’s catalogue', text: 'Site Office' },
     who: 'ui',
     bar: { when: 'the window’s heading, beside the town’s name: the permit held', text: permit => `the cove · ${permit}` },
     barIsland: { when: 'the window’s heading after the ending', text: 'an island' },

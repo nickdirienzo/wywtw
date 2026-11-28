@@ -513,6 +513,7 @@ export const TEXT = {
 
   // ---------- Coming back ----------
   away: {
+    quote: { who: 'mole', when: 'under the welcome-back note, when the player comes back while in this town', text: 'Step 1. Go home. Step 2. Come back. Step 3. Count the screws.' },
     note: {
       who: 'narrator',
       when: 'the welcome-back note, if the apprentices worked while the player was away (how many apprentices, machines, whether the clerk sold, the money)',
@@ -522,6 +523,7 @@ export const TEXT = {
 
   // ---------- The town's labels, meter, status line, tooltips, buttons and screen-reader labels ----------
   interface: {
+    shopButton: { who: 'ui', when: 'the button at the top of the screen that opens this town’s catalogue', text: 'Stores' },
     who: 'ui',
     heading: { when: 'the heading at the top of the town (where the Works has got to)', text: where => `Tinspar Works · ${where}` },
     headingEnded: { when: 'that heading, after the ending', text: 'the whole Works' },

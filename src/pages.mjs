@@ -9,24 +9,28 @@ import { createScrap } from './towns/tinspar/page.mjs';
 import { createPolish } from './towns/pearlwick/page.mjs';
 import { createSink } from './towns/cove/page.mjs';
 import { MARKERS } from './ui/markers.mjs';
+import { TEXT as LT } from './towns/lowmarsh/text.mjs';
+import { TEXT as TT } from './towns/tanglewake/text.mjs';
+import { TEXT as ST } from './towns/tinspar/text.mjs';
+import { TEXT as PT } from './towns/pearlwick/text.mjs';
+import { TEXT as CT } from './towns/cove/text.mjs';
+import { line } from './text/line.mjs';
+
+// The words (the catalogue button, the proprietor's welcome-back line) are in each town's text.mjs.
+const words = T => ({ shopLabel: line(T.interface.shopButton), awayQuote: line(T.away.quote) });
 
 export const PAGES = {
   lowmarsh: {
-    make: createLowmarsh, song: lowmarshSong, marker: MARKERS.lowmarsh,
+    ...words(LT), make: createLowmarsh, song: lowmarshSong, marker: MARKERS.lowmarsh,
     stage: 'stage', shop: { btn: 'shopBtn', pop: 'cwin' },
-    awayQuote: 'The secret to wealth is to sleep while you earn. / I nap and they pay me. It’s easy to learn.',
   },
   tanglewake: {
-    make: createTanglewake, song: tanglewakeSong, marker: MARKERS.tanglewake,
+    ...words(TT), make: createTanglewake, song: tanglewakeSong, marker: MARKERS.tanglewake,
     stage: 'tw-stage', shop: { btn: 'tw-shopBtn', pop: 'tw-cwin' },
-    awayQuote: 'Unattended. Profitable.',
   },
   // Provisional towns: their pages build their own panels (the shell gives them a heading, a body and a
   // catalogue). No music yet.
-  tinspar: { built: true, make: createScrap, marker: MARKERS.tinspar, shopLabel: 'Stores',
-    awayQuote: 'Step 1. Go home. Step 2. Come back. Step 3. Count the screws.' },
-  pearlwick: { built: true, make: createPolish, marker: MARKERS.pearlwick, shopLabel: 'Catalogue',
-    awayQuote: 'Lot. A shop, shut. Apprentices: diligent. Estimate: modest.' },
-  cove: { built: true, make: createSink, marker: MARKERS.cove, shopLabel: 'Site Office',
-    awayQuote: 'Income property. Fully let. Owner absent.' },
+  tinspar: { built: true, ...words(ST), make: createScrap, marker: MARKERS.tinspar },
+  pearlwick: { built: true, ...words(PT), make: createPolish, marker: MARKERS.pearlwick },
+  cove: { built: true, ...words(CT), make: createSink, marker: MARKERS.cove },
 };

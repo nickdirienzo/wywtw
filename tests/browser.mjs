@@ -159,8 +159,8 @@ async function offline() {
   await page.goto(url + '?debug#skip-to-tanglewake'); await ready(page);
   const before = await page.evaluate(() => { const W = window.__game.W; W.towns.lowmarsh.wormN = 30; W.towns.tanglewake.corm = 20; window.__game.save(); return { hill: W.towns.lowmarsh.earned, fish: W.towns.tanglewake.earned }; });
   await page.goto(url + 'LICENSE');
-  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('wywtw:save')); s.lastSeen = Date.now() - 3600e3; localStorage.setItem('wywtw:save', JSON.stringify(s)); });
-  await page.goto(url + '?debug'); await ready(page); await page.waitForTimeout(500);
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('wywtw:playtest:save')); s.lastSeen = Date.now() - 3600e3; localStorage.setItem('wywtw:playtest:save', JSON.stringify(s)); });
+  await page.goto(url + '?debug&playtest'); await ready(page);   // a skip link opens the playtest save await page.waitForTimeout(500);
   const after = await page.evaluate(() => ({ hill: window.__game.W.towns.lowmarsh.earned, fish: window.__game.W.towns.tanglewake.earned, alert: document.getElementById('tw-alert').textContent }));
   if (!(after.hill > before.hill) || !(after.fish > before.fish)) fail(`offline: ${JSON.stringify({ before, after })}`);
   if (!/While you were away/.test(after.alert)) fail('offline: no welcome-back note');
@@ -268,10 +268,10 @@ async function playtest() {
   // speed and skipping ahead
   await page.click('.pt-fab');
   const t0 = await page.evaluate(() => window.__game.W.towns.tinspar.t);
-  await page.locator('.pt-panel button', { hasText: '×16' }).click(); await page.waitForTimeout(1000);
+  await page.getByRole('button', { name: '×16', exact: true }).click(); await page.waitForTimeout(1000);
   const t1 = await page.evaluate(() => window.__game.W.towns.tinspar.t);
   if (!(t1 - t0 > 5)) fail(`playtest: ×16 should run time faster (${(t1 - t0).toFixed(1)} s in a second)`);
-  await page.locator('.pt-panel button', { hasText: '×1' }).click();
+  await page.getByRole('button', { name: '×1', exact: true }).click();
   await page.locator('.pt-panel button', { hasText: '10 min' }).click(); await page.waitForTimeout(1200);
   const t2 = await page.evaluate(() => window.__game.W.towns.tinspar.t);
   if (!(t2 - t1 >= 590)) fail('playtest: skipping ahead 10 minutes');

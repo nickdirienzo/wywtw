@@ -574,6 +574,7 @@ export const TEXT = {
 
   // ======================= Coming back =======================
   away: {
+    quote: { who: 'flower', when: 'under the welcome-back note, when the player comes back while in this town', text: 'The secret to wealth is to sleep while you earn. / I nap and they pay me. It’s easy to learn.' },
     back: { who: 'narrator', when: 'coming back to the hill (reloading the game or returning from another town)', text: 'Back on the hill. The wind has been busy.' },
     backSeasonTwo: { who: 'narrator', when: 'the same, in season two', text: 'Back on Tumble Hill. The worms have been busy, and the Kite Club waves.' },
     note: {
@@ -588,6 +589,7 @@ export const TEXT = {
 
   // ======================= The town's labels =======================
   interface: {
+    shopButton: { who: 'ui', when: 'the button at the top of the screen that opens this town’s catalogue', text: 'Catalogue' },
     heading: { who: 'ui', when: 'the town’s heading', text: 'Lowmarsh · Tumble Hill' },
     business: {
       who: 'ui', when: 'beside the heading (how tall the flower is is filled in)',

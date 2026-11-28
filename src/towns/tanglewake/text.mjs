@@ -468,6 +468,7 @@ export const TEXT = {
 
   // ---------- Coming back ----------
   away: {
+    quote: { who: 'heron', when: 'under the welcome-back note, when the player comes back while in this town', text: 'Unattended. Profitable.' },
     forecast: { who: 'heron', when: 'coming back to a harbour already fished: the subject of the heron’s forecast (see playing › forecast)', text: 'everything' },
     note: {
       who: 'narrator', when: 'the welcome-back note, when the cormorants fished while you were away (the gull part only once there is a gull)',
@@ -477,6 +478,7 @@ export const TEXT = {
 
   // ---------- The harbour's labels, status line, meter, tooltips and buttons ----------
   interface: {
+    shopButton: { who: 'ui', when: 'the button at the top of the screen that opens this town’s catalogue', text: 'Chandlery' },
     title: { who: 'ui', when: 'the harbour’s heading', text: 'Tanglewake · the harbour' },
     business: { who: 'ui', when: 'top right, before the pier’s name', text: 'the heron’s salvage' },
     pierEnded: { who: 'ui', when: 'top right, where the pier’s name was, once the engine is landed', text: 'breakwater · engine landed' },
@@ -540,7 +542,7 @@ export const TEXT = {
         when: 'the tooltip on the meter',
         text: 'Seven figures',
         desc: { text: 'Every dollar the Harbour Auction has paid you. The heron has promised itself seven figures.' },
-        foot: { text: earned => `${earned} of $100,000,000` },
+        foot: { text: earned => `${earned} of $3,000,000` },
         beyond: { when: 'added to its footer before the breakwater is built', text: '\nthe biggest things lie beyond a breakwater' },
       },
     },

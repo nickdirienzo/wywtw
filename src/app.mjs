@@ -47,6 +47,7 @@ function fillShell() {
   set('#letterTitle', line(UI.post.aLetter)); set('#postTitle', line(UI.post.title));
   set('#aboutTitle', line(UI.about.title)); html('#aboutGame', line(UI.about.game)); html('#aboutCredits', line(UI.about.credits)); set('#aboutProto', line(UI.about.prototype));
   for (const b of document.querySelectorAll('[data-close]')) b.setAttribute('aria-label', line(UI.controls.close));
+  for (const P of Object.values(PAGES)) if (P.shop && $(P.shop.btn)) $(P.shop.btn).firstChild.nodeValue = P.shopLabel + ' ';
 }
 fillShell();
 

@@ -416,12 +416,14 @@ export const TEXT = {
 
   // ---------------------------------------------------------------------------------------------
   away: {
+    quote: { who: 'tortoise', when: 'under the welcome-back note, when the player comes back while in this town', text: 'Lot. A shop, shut. Apprentices: diligent. Estimate: modest.' },
     note: { who: 'narrator', when: 'coming back after time away, if the apprentices mended anything (it joins the other towns’ notes)', text: (appr, pieces, auctioneer, got) => `Pearlwick: your ${appr} apprentice${appr > 1 ? 's' : ''} mended ${pieces} small thing${pieces > 1 ? 's' : ''}, and the trade bought them${auctioneer ? ' through the auctioneer' : ''}: ${got}.` },
     back: { who: 'tortoise', when: 'every time the game is opened again on the shop (after the first visit)', text: 'Lot. A shop. Open. Boxes: waiting. Proprietor: present, eventually.' },
   },
 
   // ---------------------------------------------------------------------------------------------
   interface: {
+    shopButton: { who: 'ui', when: 'the button at the top of the screen that opens this town’s catalogue', text: 'Catalogue' },
     heading: { who: 'ui', when: 'the window’s heading, before the current house', text: 'the promenade' },
     stage: { who: 'ui', when: 'read aloud by screen readers for the shop scene', text: 'The shop on Pearlwick promenade. Tap the object on the bench to turn it over, then Restore or Recycle. Drag shards into the outline; tap a shard to turn it. Hold on the mended piece to polish, and stop in time. Keyboard: Space takes, turns over or places; R restores, X recycles; arrow keys pick and turn a shard; hold Space to polish, D when done.' },
     // the status row under the scene
