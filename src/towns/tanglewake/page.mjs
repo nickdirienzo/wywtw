@@ -114,19 +114,37 @@ const GULL = Sprites.register('gull auctioneer', Sprites.pixel(`
   .kwwwwkkk
   ..kwwk.kk
   ...k.k...`, { k: INK, w: PAPER, p: PINK }));
+// A glint: a bright four-pointed sparkle with a coral heart, outlined in ink so it reads against the
+// dithered water (two frames: it twinkles).
 const GLINT = [
   Sprites.register('glint a', Sprites.pixel(`
-    ..k..
-    ..w..
-    kwwwk
-    ..w..
-    ..k..`, { k: INK, w: PAPER })),
+    ......k......
+    .....kwk.....
+    .....kwk.....
+    ..k..kwk..k..
+    ...kkwwwkk...
+    .kkwwwpwwwkk.
+    kwwwwppppwwwk
+    .kkwwwpwwwkk.
+    ...kkwwwkk...
+    ..k..kwk..k..
+    .....kwk.....
+    .....kwk.....
+    ......k......`, { k: INK, w: PAPER, p: PINK })),
   Sprites.register('glint b', Sprites.pixel(`
-    .....
-    ..w..
-    .www.
-    ..w..
-    .....`, { k: INK, w: PAPER })),
+    .............
+    ......k......
+    .....kwk.....
+    .....kwk.....
+    ....kwwwk....
+    ..kkwwpwwkk..
+    .kwwwpppwwwk.
+    ..kkwwpwwkk..
+    ....kwwwk....
+    .....kwk.....
+    .....kwk.....
+    ......k......
+    .............`, { k: INK, w: PAPER, p: PINK })),
 ];
 const ALERT_ICON = Sprites.register('harbour alert', Sprites.pixel(`
   .......kk.......
@@ -294,13 +312,20 @@ function launchDiver(item, at) {
 
 // ---------- Glints ----------
 function drawGlints(g, t) {
+  // On a narrow screen the whole scene is drawn small: draw the glints twice as big there.
+  const k = stage.clientWidth && stage.clientWidth < 600 ? 2 : 1;
   for (const gl of S.glints) {
     const fade = gl.age > T.GLINT_LIFE - 6 ? (Math.sin(t * 12) > 0) : true;
     if (S.up.bucket && ITEM_SPR[gl.type]) { const sp = ITEM_SPR[gl.type]; g.globalAlpha = 0.45; g.drawImage(sp, Math.round(gl.x - sp.width / 2), Math.round(gl.y + 3)); g.globalAlpha = 1; }
-    // a ripple ring that widens and fades, then the sparkle on top
-    const ph = ((t * 0.8 + gl.id * 0.37) % 1), rr = 3 + ph * 9;
-    if (!reduced && ph < 0.7) for (let a = 0; a < 20; a++) { if ((a + Math.floor(t * 4)) % 3 === 0) continue; const th = a / 20 * Math.PI * 2; g.fillStyle = INK; g.fillRect(Math.round(gl.x + Math.cos(th) * rr), Math.round(gl.y + Math.sin(th) * rr * 0.45), 1, 1); }
-    if (fade) { g.fillStyle = PAPER; g.fillRect(Math.round(gl.x) - 4, Math.round(gl.y) - 1, 9, 3); g.drawImage(GLINT[Math.floor(t * 3 + gl.id) % 2], Math.round(gl.x) - 2, Math.round(gl.y) - 2); }
+    const x = Math.round(gl.x), y = Math.round(gl.y);
+    // a patch of clear, still water around it, so the dither doesn't swallow it
+    g.fillStyle = PAPER; g.beginPath(); g.ellipse(x, y + 1, 12 * k, 6 * k, 0, 0, Math.PI * 2); g.fill();
+    // a coral ripple ring that widens and fades (a still ring with reduced motion)
+    const ph = reduced ? 0.45 : ((t * 0.8 + gl.id * 0.37) % 1), rr = (8 + ph * 12) * k;
+    if (ph < 0.75) for (let a = 0; a < 28; a++) { if (!reduced && (a + Math.floor(t * 4)) % 4 === 0) continue; const th = a / 28 * Math.PI * 2; g.fillStyle = a % 2 ? PINK : INK; g.fillRect(Math.round(x + Math.cos(th) * rr), Math.round(y + 1 + Math.sin(th) * rr * 0.45), 2, 1); }
+    // the sparkle, bobbing a pixel with the swell; it blinks when the tide is about to take it
+    const bob = reduced ? 0 : Math.round(Math.sin(t * 2 + gl.id) * 1);
+    if (fade) { const sp = GLINT[reduced ? 0 : Math.floor(t * 3 + gl.id) % 2]; g.imageSmoothingEnabled = false; g.drawImage(sp, x - 6 * k, y - 7 * k + bob, sp.width * k, sp.height * k); }
   }
 }
 
@@ -339,6 +364,12 @@ stage.addEventListener('blur', () => { keyHold = false; });
 
 function tryCast(x, y, fromKey = false) {
   if (y < TOP - 4 || x > T.pierX(S) - 10) { if (!fromKey) say('Cast at the water: tap a glint. Then hold to reel, and ease off when the line sings.'); return; }
+  // On a narrow screen the glints are drawn twice as big: a tap anywhere on one aims at it.
+  if (!fromKey && stage.clientWidth && stage.clientWidth < 600) {
+    let best = null, bd = 16;
+    for (const gl of S.glints) { const d = Math.hypot(gl.x - x, gl.y - y); if (d < bd) { bd = d; best = gl; } }
+    if (best) { x = best.x; y = best.y; }
+  }
   const c = T.castAt(S, x, y); if (!c) return;
   ptr.castPress = !fromKey;
   sfx.cast();
