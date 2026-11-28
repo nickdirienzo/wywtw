@@ -142,5 +142,6 @@ export const TEXT = {
     game: { when: 'the about page', text: '<b>Wilt Your Way to Wealth</b>: a cozy incremental game about finding value in forgotten things. It began as a day of <a href="https://incremendle.com/wilt-your-way-to-wealth/" rel="noopener">Incremendle</a>.' },
     credits: { when: 'the about page', text: 'Free software under the <a href="LICENSE">GNU AGPL 3.0 or later</a>. Built with <a href="https://strudel.cc" rel="noopener">Strudel</a> (AGPL-3.0-or-later); DotGothic16 and Pixelify Sans (SIL OFL 1.1); icons from Material Design Icons and Material Symbols (Apache-2.0) and Fluent Emoji High Contrast (MIT), redrawn in 1-bit; the palette “Blessing” by clarigariccus.' },
     prototype: { when: 'the about page', text: 'This interface is a prototype for review. Its look is not final.' },
+    playtest: { when: 'the about page: opens the testing tools, on a separate save', text: 'Playtest tools…' },
   },
 };

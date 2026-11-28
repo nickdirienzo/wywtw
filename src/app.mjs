@@ -23,7 +23,8 @@ const DEBUG = params.has('debug') || location.hash === '#debug';
 const SKIPS = { '#skip-to-tanglewake': 'tanglewake', '#jump-to-tanglewake': 'tanglewake', '#skip-to-tinspar': 'tinspar', '#skip-to-pearlwick': 'pearlwick', '#skip-to-cove': 'cove' };
 const JUMP = SKIPS[location.hash] || null;
 // Playtesting (?playtest, or a #skip-to-… link) keeps its own save, apart from the real game's.
-const PLAYTEST = params.has('playtest') || !!JUMP;
+const flag = (() => { try { return localStorage.getItem('wywtw:playtest-mode') === '1'; } catch (e) { return false; } })();   // set from About, for hosts that drop ?playtest
+const PLAYTEST = params.has('playtest') || !!JUMP || flag;
 const KEY = PLAYTEST ? 'wywtw:playtest:save' : 'wywtw:save', UI_KEY = PLAYTEST ? 'wywtw:playtest:ui' : 'wywtw:ui', OLD_KEY = 'di:15:save';
 const townName = id => TOWNS[id].name;
 
@@ -45,7 +46,7 @@ function fillShell() {
   set('#savePaste', line(UI.save.paste)); $('loadCode').setAttribute('aria-label', line(UI.save.pasteLabel));
   set('#loadBtn', line(UI.save.load)); set('#resetBtn', line(UI.save.reset));
   set('#letterTitle', line(UI.post.aLetter)); set('#postTitle', line(UI.post.title));
-  set('#aboutTitle', line(UI.about.title)); html('#aboutGame', line(UI.about.game)); html('#aboutCredits', line(UI.about.credits)); set('#aboutProto', line(UI.about.prototype));
+  set('#aboutTitle', line(UI.about.title)); html('#aboutGame', line(UI.about.game)); html('#aboutCredits', line(UI.about.credits)); set('#aboutProto', line(UI.about.prototype)); set('#playtestBtn', line(UI.about.playtest));
   for (const b of document.querySelectorAll('[data-close]')) b.setAttribute('aria-label', line(UI.controls.close));
   for (const P of Object.values(PAGES)) if (P.shop && $(P.shop.btn)) $(P.shop.btn).firstChild.nodeValue = P.shopLabel + ' ';
 }
@@ -382,6 +383,8 @@ $('resetBtn').addEventListener('click', () => {
   location.reload();
 });
 dlg('aboutBtn', $('aboutDlg'));
+$('playtestBtn').addEventListener('click', () => { save(); try { localStorage.setItem('wywtw:playtest-mode', '1'); } catch (e) {} location.reload(); });
+if (PLAYTEST) $('playtestBtn').hidden = true;
 
 // ---------- The frame loop ----------
 let last = performance.now(), saveT = 0, slowT = 0;

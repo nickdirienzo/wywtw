@@ -72,7 +72,7 @@ export function mount(game) {
     panel.append(el('h3', { textContent: 'Playtest' }),
       el('p', { className: 'note', textContent: 'A separate save: your own game isn’t touched. Everything here is for testing.' }),
       el('div', { className: 'row' },
-        btn('Back to my game', () => { location.href = location.pathname; }),
+        btn('Back to my game', () => { game.stopSaving(); try { localStorage.removeItem('wywtw:playtest-mode'); } catch (e) {} location.href = location.pathname; }),
         btn('Clear playtest save', () => { game.stopSaving(); try { localStorage.removeItem(game.KEY); } catch (e) {} location.reload(); })));
 
     // Jump to a town and a point in its game
