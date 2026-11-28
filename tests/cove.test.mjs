@@ -221,3 +221,20 @@ test('saves round-trip', () => {
 });
 
 // ---------- The reveal ----------
+
+// ---------- The words ----------
+test('text: every beat has a speaker from the cast and a when; the economy reads its names from it', async () => {
+  const { CAST, TEXT } = await import('../src/towns/cove/text.mjs');
+  const { beats } = await import('../src/text/script.mjs');
+  const all = beats(TEXT);
+  assert.ok(all.length > 300);
+  for (const b of all) {
+    assert.ok(b.who in CAST, `${b.path}: who ${b.who}`);
+    assert.ok(b.when, `${b.path}: no when`);
+    for (const l of b.lines) assert.ok(typeof l === 'string' && l.length, `${b.path}: empty line`);
+  }
+  assert.equal(E.KINDS.bathtub.name, TEXT.catalogue.things.bathtub.text);
+  assert.equal(E.UP.otter.desc, TEXT.catalogue.upgrades.otter.desc.text);
+  assert.deepEqual(E.LINES.permit.levels, Object.values(TEXT.growing.permit.levels).map(b => b.text));
+  assert.equal(E.EVENTS.storm.name, TEXT.events.storm.name.text);
+});
