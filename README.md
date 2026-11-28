@@ -19,8 +19,8 @@ Debug: add `?debug` to the URL for `window.__game`. `#skip-to-tanglewake` helps 
 ## Check
 
 ```sh
-npm test               # golden Lowmarsh sim, pacing sims, the world (travel, letters, arrangements, saves, migration)
-npm run check          # browser check (Playwright): Lowmarsh → milestone → letter → Tanglewake → back, arrangements, migration, offline, touch, phone
+npm test               # golden Lowmarsh sim, pacing sims, the world (travel, letters, arrangements, saves)
+npm run check          # browser check (Playwright): Lowmarsh → milestone → letter → Tanglewake → back, arrangements, offline, touch, phone
 npm run sim            # both towns back to back on the world model, seeded (--no-links to compare)
 node sim/tanglewake.mjs 30 3 -v     # the fishing game alone: [sitting minutes] [hours away]
 ```

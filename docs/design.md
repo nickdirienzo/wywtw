@@ -222,7 +222,7 @@ pass.
   - milestones, letters, arrangements;
   - every business's state;
   - background ticks and offline catch-up;
-  - saves and migration.
+  - saves.
 
   Headless.
 - **`src/links.mjs`:** the two arrangements.
@@ -235,19 +235,12 @@ pass.
   for their tests only.
 - `docs/town-contract.md` says what a town must provide.
 
-### Saves and migration
+### Saves
 
-One save under `wywtw:save` (`v: 3`): `at`, `known`, `milestones`, `letters`, `links`, `towns`
-(each business's own state, including its own `cash`), and `shelved` when needed.
-
-| From | What happens |
-|---|---|
-| **v2** (the fictional computer) | `apps.wilt` becomes Lowmarsh; an installed or available fishing game becomes a known Tanglewake (its letter marked read); completions become milestones; the open game becomes the town on screen (the desktop becomes Lowmarsh). **Limitation:** progress in Tinspar, Pearlwick or the cove is set aside in `shelved`, not playable. |
-| **v1** (the coast with one wallet) | **Limitation:** the shared wallet is split by each business's earnings (there's no record of who earned the unspent money); kelp mulch already sent is dropped. |
-| **v0** (Incremendle's original) | Becomes Lowmarsh; a finished hill opens the road. |
-
-Arrangements start fresh in every migrated save. They're offered again by letter when they make
-sense.
+One save under `wywtw:save` (`v: 3`): `at`, `known`, `milestones`, `letters`, `links`, `towns` (each
+business's own state, including its own `cash`). Nobody has played a public build yet, so earlier
+development save formats aren't migrated. The one older save it reads is Incremendle's original
+game, which becomes Lowmarsh (a finished hill opens the road).
 
 ## Tests
 
@@ -256,13 +249,12 @@ sense.
   - Tanglewake pacing on three seeds;
   - both towns back to back;
   - the world (fresh state, the milestone letter, travel and progress, separate money, background
-    and offline, both arrangements, pausing, the postcard, saves, v0, v1 and v2 migration);
+    and offline, both arrangements, pausing, the postcard, saves, the original game's save);
   - the shelved prototypes' headless tests.
 - **`npm run check`** (browser):
   - the milestone path: Lowmarsh → scratch → conclusion → the heron's letter → travel → fish →
     travel back (the hill kept working) → an arrangement → reload;
   - the heron's conclusion and postcard;
-  - v1 and v2 saves migrating;
   - offline catch-up;
   - music sounding;
   - touch reeling and travel on a tablet;

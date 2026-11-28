@@ -40,52 +40,15 @@ export function loadTown(id, got = {}) {
   return S;
 }
 
-// ---------- Loading, with migrations ----------
-// v0: Incremendle's original game (one hill).
-// v1: milestone 1, the coast with one shared wallet (towns, cash, open, at).
-// v2: milestone 2, the fictional computer (apps, installed, available, completed, focus).
-// The fictional computer's other games (tinspar, pearlwick, cove) are out of scope for now: their
-// saves are set aside under `shelved`, not deleted.
+// ---------- Loading ----------
+// The only older save it reads is Incremendle's original game (one hill), which becomes Lowmarsh.
 export function migrate(got) {
   if (!got || typeof got !== 'object') return null;
   if (got.v === VERSION) return got;
-  const W = newWorld();
-  if (got.towns == null && got.apps == null && got.mk && got.kites != null) {          // v0
+  if (got.towns == null && got.mk && got.kites != null) {
+    const W = newWorld();
     W.towns.lowmarsh = got;
     W.lastSeen = got.lastSeen || Date.now();
-    W.migratedFrom = 0;
-    return W;
-  }
-  if (got.v === 2 || got.apps) {                                                        // v2
-    W.towns.lowmarsh = got.apps?.wilt || W.towns.lowmarsh;
-    if (got.installed?.includes('tanglewake') || got.available?.includes('tanglewake')) {
-      W.known.push('tanglewake');
-      if (got.apps?.tanglewake) W.towns.tanglewake = got.apps.tanglewake;
-      W.letters.push({ id: 'invite:tanglewake', at: Date.now(), read: true });
-    }
-    for (const id of ['wilt', 'tanglewake']) if (got.completed?.[id]) W.milestones[id === 'wilt' ? 'lowmarsh' : id] = got.completed[id];
-    const shelved = {};
-    for (const id of ['tinspar', 'pearlwick', 'cove']) if (got.apps?.[id]) shelved[id] = got.apps[id];
-    if (Object.keys(shelved).length) W.shelved = shelved;
-    W.at = got.focus === 'tanglewake' && W.known.includes('tanglewake') ? 'tanglewake' : 'lowmarsh';
-    W.lastSeen = got.lastSeen || Date.now();
-    W.migratedFrom = 2;
-    return W;
-  }
-  if (got.towns) {                                                                      // v1
-    const lm = got.towns.lowmarsh || {}, tw = got.towns.tanglewake;
-    const wallet = Math.max(0, Number(got.cash) || 0);
-    const eL = Math.max(0, lm.earned || 0), eT = Math.max(0, tw?.earned || 0);
-    const shareT = tw ? (eL + eT > 0 ? eT / (eL + eT) : 0.5) : 0;   // no record of who earned which unspent dollar
-    W.towns.lowmarsh = { ...lm, cash: wallet * (1 - shareT) };
-    if (tw || got.open?.includes('tanglewake')) {
-      W.known.push('tanglewake');
-      W.towns.tanglewake = { ...(tw || TOWNS.tanglewake.create()), cash: wallet * shareT };
-      W.letters.push({ id: 'invite:tanglewake', at: Date.now(), read: true });
-    }
-    W.at = got.at === 'tanglewake' && W.known.includes('tanglewake') ? 'tanglewake' : 'lowmarsh';
-    W.lastSeen = got.lastSeen || Date.now();
-    W.migratedFrom = 1;
     return W;
   }
   return null;

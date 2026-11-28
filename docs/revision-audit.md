@@ -55,7 +55,6 @@ direction.
   still run, as reference for when those towns are designed again.
 - **Their pages are out of date.** They use the superseded "built window" contract, and their
   titles and framing belong to the old direction.
-- **Old saves.** Progress in them is set aside (`shelved`) rather than deleted.
 
 ## Interconnection: the foundations
 

@@ -2,7 +2,7 @@
 // The milestone path on a fresh world: begin in Lowmarsh, scratch a kite, reach the flower's
 // milestone (debug shortcut to the gale), read the heron's letter, travel to Tanglewake, fish, travel
 // back, see that both businesses kept their progress and kept working, agree an arrangement between
-// them, reload. Also: old saves migrate, offline catch-up, touch reeling on a tablet, phone layout,
+// them, reload. Also: offline catch-up, touch reeling on a tablet, phone layout,
 // music actually sounding. Fails on any page error, failed request or third-party request.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');   // pre-installed globally, or npm i -D playwright
@@ -152,27 +152,6 @@ async function journey() {
   await page.close();
 }
 
-// ---------- Old saves carry over ----------
-async function migration() {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-  watch(page, 'migration');
-  for (const [label, save, want] of [
-    ['v2 (the fictional computer)', { v: 2, installed: ['wilt', 'tanglewake', 'tinspar'], available: [], completed: { wilt: 1 }, focus: 'tanglewake',
-      apps: { wilt: { kites: 5000, tier: 4, ended: true, post: true, wormN: 30, cash: 750, earned: 3e6, inv: {}, lv: {}, up: {}, mk: {}, seen: [] }, tanglewake: { catches: 300, tier: 2, cash: 250, earned: 1e6, inv: {}, lv: {}, up: {}, mk: {}, glints: [], seen: [] }, tinspar: { cash: 1 } } },
-      { town: 'tanglewake', known: 'lowmarsh,tanglewake', hill: 750, fish: 250, shelved: 'tinspar' }],
-    ['v1 (the coast, one wallet)', { v: 1, cash: 1000, at: 'tanglewake', open: ['lowmarsh', 'tanglewake'], mulch: 9,
-      towns: { lowmarsh: { earned: 3e6, kites: 5000, tier: 4, ended: true, post: true, wormN: 30, inv: {}, lv: {}, up: {}, mk: {}, seen: [] }, tanglewake: { earned: 1e6, tier: 2, catches: 300, inv: {}, lv: {}, up: {}, mk: {}, glints: [], seen: [] } } },
-      { town: 'tanglewake', known: 'lowmarsh,tanglewake', hill: 750, fish: 250, shelved: '' }],
-  ]) {
-    await page.goto(url + 'LICENSE');
-    await page.evaluate(s => { localStorage.clear(); localStorage.setItem('wywtw:save', JSON.stringify({ ...s, lastSeen: Date.now() })); }, save);
-    await page.goto(url + '?debug'); await ready(page);
-    const r = await page.evaluate(() => { const W = window.__game.W; return { town: document.body.dataset.town, known: W.known.join(), hill: Math.round(W.towns.lowmarsh.cash), fish: Math.round(W.towns.tanglewake.cash), shelved: Object.keys(W.shelved || {}).join() }; });
-    for (const k of Object.keys(want)) if (r[k] !== want[k]) { fail(`migration ${label}: ${JSON.stringify(r)}`); break; }
-  }
-  await page.close();
-}
-
 // ---------- Time away: every town catches up by its own rules, and says so ----------
 async function offline() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -231,7 +210,7 @@ async function phone() {
   await page.close();
 }
 
-for (const [name, fn] of [['journey', journey], ['migration', migration], ['offline', offline], ['touch', touch], ['phone', phone]]) {
+for (const [name, fn] of [['journey', journey], ['offline', offline], ['touch', touch], ['phone', phone]]) {
   try { await fn(); } catch (e) { fail(`${name} threw: ` + e.message.split('\n').slice(0, 3).join(' | ')); }
 }
 await browser.close(); server.close();

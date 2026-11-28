@@ -1,5 +1,5 @@
 // The world: towns, travel, milestones, letters, independent finances, arrangements between
-// businesses, background and offline, saves and migrations.
+// businesses, background and offline, saves.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as World from '../src/world.mjs';
@@ -152,34 +152,6 @@ test('saves round-trip; boosts are not saved', () => {
   assert.deepEqual(W2.known, ['lowmarsh', 'tanglewake']); assert.equal(W2.at, 'tanglewake');
   assert.equal(W2.towns.lowmarsh.cash, 1234); assert.equal(W2.towns.tanglewake.cash, 99); assert.equal(W2.towns.tanglewake.tier, 2);
   assert.equal(W2.links.kelp.state, 'on'); assert.ok(W2.milestones.lowmarsh);
-});
-
-test('migration from the fictional computer (v2): apps become towns; other games are shelved, not lost', () => {
-  const v2 = { v: 2, installed: ['wilt', 'tanglewake', 'tinspar'], available: ['pearlwick'], completed: { wilt: 1, tanglewake: 2 }, focus: 'tanglewake',
-    apps: { wilt: { ...L.newState(), kites: 900, cash: 10, ended: true, post: true }, tanglewake: { ...T.newState(), catches: 77, cash: 20 }, tinspar: { cash: 5, earned: 50 } } };
-  const W = World.loadWorld(JSON.stringify(v2));
-  assert.deepEqual(W.known, ['lowmarsh', 'tanglewake']);
-  assert.equal(W.at, 'tanglewake');
-  assert.equal(W.towns.lowmarsh.kites, 900); assert.equal(W.towns.tanglewake.catches, 77);
-  assert.equal(W.towns.lowmarsh.cash, 10); assert.equal(W.towns.tanglewake.cash, 20);
-  assert.ok(W.milestones.lowmarsh && W.milestones.tanglewake);
-  assert.deepEqual(Object.keys(W.shelved), ['tinspar']);
-  assert.equal(World.unread(W).filter(l => l.id === 'invite:tanglewake').length, 0, 'no fresh invitation for a town already visited');
-});
-
-test('migration from the desktop (v2, nothing open) and before the second game', () => {
-  const W = World.loadWorld(JSON.stringify({ v: 2, installed: ['wilt'], available: [], completed: {}, focus: null, apps: { wilt: { ...L.newState(), kites: 3 } } }));
-  assert.equal(W.at, 'lowmarsh'); assert.deepEqual(W.known, ['lowmarsh']); assert.equal(W.towns.lowmarsh.kites, 3);
-});
-
-test('migration from milestone 1 (v1): the shared wallet is split by earnings', () => {
-  const v1 = { v: 1, cash: 1000, at: 'tanglewake', open: ['lowmarsh', 'tanglewake'], mulch: 50,
-    towns: { lowmarsh: { ...L.newState(), earned: 3e6, ended: true, post: true, wormN: 30 }, tanglewake: { ...T.newState(), earned: 1e6, tier: 2 } } };
-  delete v1.towns.lowmarsh.cash; delete v1.towns.tanglewake.cash;
-  const W = World.loadWorld(JSON.stringify(v1));
-  assert.deepEqual(W.known, ['lowmarsh', 'tanglewake']); assert.equal(W.at, 'tanglewake');
-  assert.equal(Math.round(W.towns.lowmarsh.cash), 750); assert.equal(Math.round(W.towns.tanglewake.cash), 250);
-  assert.equal(W.towns.lowmarsh.wormN, 30); assert.equal(W.mulch, undefined);
 });
 
 test('an Incremendle save of the original game carries over; a finished hill opens the road', () => {
