@@ -299,11 +299,12 @@ function turnTick(dt) {
   if (press === tgt && Math.hypot(ptr.x - f.x, ptr.y - f.y) > (ptr.touch ? 22 : 14)) return;   // slid off it: it waits
   const r = E.turn(S, tgt.pid, tgt.i, dt);
   turnSnd += dt; if (turnSnd > 0.14) { turnSnd = 0; sfx.turn(); if (f.rust > 0.5) sfx.squeak(); }
-  if (r === 'out') {
+  if (r === 'out' || r?.out) {
     sfx.pop(); if (press === tgt) press = null; if (keyTurn === tgt) keyTurn = null;
     flying.push({ kind: 'screw', b: f.b, x: f.x, y: f.y, tx: TRAY.x + 8 + Math.random() * 50, ty: TRAY.y + 4, t: 0, dur: 0.5 });
     parts.emit(4, f.x, f.y, { colors: [INK, MINT], speed: 30, life: 0.35, gravity: 120 });
     if (!S.saidScrew) { S.saidScrew = 1; say(line(A.firstScrew), true); }
+    if (r.fell) collapsed(m, r.fell, false);   // nothing was under it: it dropped as the last one came out
     hud();
   } else if (r === 'blocked') { press = keyTurn = null; }
 }
@@ -318,6 +319,13 @@ function explainStuck(p, dragged) {
   else if (nf) say(line(P.stuck.held, name, nf, bolts, force), true);
   if (force) S.saidForce = 1;
 }
+// Parts fell to the bench. `lifted`: something was lifted out from under them (the first-time line says so).
+function collapsed(m, fell, lifted) {
+  sfx.collapse(); shake.add(4 + fell.length * 1.5);
+  for (const f of fell) { const q = m.parts[f.id]; fallAnim[f.id] = { from: q.fromY, t: 0 }; parts.emit(10, q.x + q.w / 2, m.floor, { colors: [INK, THISTLE, PAPER], speed: 50, spread: 2.4, life: 0.6, gravity: 140 }); }
+  const broke = fell.filter(f => f.broke).length;
+  say(lifted && S.collapses === 1 ? line(A.firstCollapse, broke) : pick(all(P.collapse)), true);
+}
 function doLift(pid, force = false) {
   const m = E.cur(S); if (!m || over()) return;
   const p = m.parts[pid]; if (!p || p.gone) return;
@@ -329,12 +337,7 @@ function doLift(pid, force = false) {
   flying.push({ kind: 'part', spr, x: from.x, y: from.y, w: p.w, h: p.h, tx: STORES.x + 40, ty: STORES.y + 20, t: 0, dur: 0.6, k: p.k });
   if (r.how === 'bent') { sfx.bend(); shake.add(2); say(pick(all(P.bent, E.kindName(p.k))), true); }
   else if (r.how === 'cracked') { sfx.crack(); shake.add(3); say(pick(all(P.cracked, E.kindName(p.k))), true); }
-  if (r.fell.length) {
-    sfx.collapse(); shake.add(4 + r.fell.length * 1.5);
-    for (const f of r.fell) { const q = m.parts[f.id]; fallAnim[f.id] = { from: q.fromY, t: 0 }; parts.emit(10, q.x + q.w / 2, m.floor, { colors: [INK, THISTLE, PAPER], speed: 50, spread: 2.4, life: 0.6, gravity: 140 }); }
-    const broke = r.fell.filter(f => f.broke).length;
-    say(S.collapses === 1 ? line(A.firstCollapse, broke) : pick(all(P.collapse)), true);
-  }
+  if (r.fell.length) collapsed(m, r.fell, true);
   const k = E.kindName(p.k);
   if (r.tray.to === 'stores') {
     sfx.stores();
@@ -746,6 +749,8 @@ function drawMachine(g, t, dt) {
   if (S.up.lamp) {
     for (const p of order) for (const f of p.fast) if (f.out < 1 && E.blockerOf(m, p, f)) { g.fillStyle = (Math.floor(t * 3) % 2) ? INK : PAPER; g.fillRect(f.x - 1, f.y - 1, 1, 1); g.fillRect(f.x + 1, f.y + 1, 1, 1); g.fillRect(f.x + 1, f.y - 1, 1, 1); g.fillRect(f.x - 1, f.y + 1, 1, 1); }
     for (const q of order) for (const sid of q.rests) { const s = m.parts[sid]; if (s.gone) continue; const x = Math.round(q.x + q.w / 2), y0 = q.y + q.h - 2; g.fillStyle = E.loose(q) ? PINK : INK; g.fillRect(x, y0, 1, 5); g.fillRect(x - 2, y0 + 3, 5, 1); g.fillRect(x - 1, y0 + 4, 3, 1); }
+    // hanging by its fasteners over a gap: it will fall when the last one comes out
+    for (const q of order) if (E.hanging(m, q) && (reduced || Math.floor(t * 3) % 2)) { const x = Math.round(q.x + q.w / 2), y0 = q.y + q.h + 1; g.fillStyle = PINK; g.fillRect(x, y0, 1, 5); g.fillRect(x - 2, y0 + 3, 5, 1); g.fillRect(x - 1, y0 + 4, 3, 1); }
   }
   // what you're looking at: the part, and whatever rests on it
   if (focusP && !focusP.gone) {

@@ -306,6 +306,11 @@ pass.
   - Still self-contained: it starts from $0 and needs nothing from Lowmarsh.
   - The early prices were halved in the previous revision, once it no longer had Lowmarsh's money.
   - Line strength now reads an optional boost (`S.boost.line`) that the string arrangement sets.
+- **Tinspar: gravity doesn't wait** (from playtesting). A part with no fasteners left and nothing
+  under it falls at once. Before, a part only fell at the moment its support was lifted, so one left
+  screwed in over a gap hung in mid-air even after its screws came out. Now it falls when the last
+  one does. Lifting a support from under anything, loose or fastened, counts as unsafe (the lamp
+  marks it, and marks parts left hanging). Tinspar's sim takes about 89–91 minutes (was 80–88).
 - **Pearlwick in the background:** when its box fills with pieces too hard for the apprentices, the
   oldest goes for oddments, so the clearances keep coming while the player is elsewhere.
 - **Tanglewake's reels** read an optional boost (`S.boost.reel`, springs); Pearlwick's apprentices and

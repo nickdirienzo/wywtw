@@ -9,7 +9,9 @@
 // fasteners, and some parts rest on others:
 //   - a fastener can be turned out only if nothing in front of its part lies over it;
 //   - a part can be lifted cleanly once its fasteners are out and nothing in front of it overlaps it;
-//   - lifting a part drops whatever loose part rests on it (a collapse), and a drop may break it;
+//   - gravity doesn't wait: a part with no fasteners left and nothing under it falls at once (a
+//     collapse), and a fall may break it. So lifting a part drops whatever loose part rests on it, and
+//     a part left hanging by its fasteners over a gap falls when the last one comes out;
 //   - forcing a part that is still fastened bends it; forcing one that is trapped cracks it.
 // "Covers" is read straight off the picture (a higher-depth part overlapping a lower one), so the
 // player reads the machine the way the rules do. "Rests on" is written in each template.
@@ -263,7 +265,13 @@ export const loose = p => fastened(p) === 0;
 export const restingOn = (m, p) => m.parts.filter(q => !q.gone && q.rests.includes(p.id));
 export const isFree = (m, p) => !p.gone && loose(p) && !coverOf(m, p);
 // A clean lift: free, and nothing loose resting on it.
-export const isSafe = (m, p) => isFree(m, p) && !restingOn(m, p).some(loose);
+// Safe to lift: free, and nothing rests on it. (Something loose would fall now; something still
+// fastened would be left hanging, and fall when its last fastener comes out.)
+export const isSafe = (m, p) => isFree(m, p) && !restingOn(m, p).length;
+// Something it rested on is gone (or has fallen away): nothing is under it.
+export const unsupported = (m, q) => !q.gone && !q.fallen && q.rests.some(id => m.parts[id].gone || m.parts[id].fallen);
+// Held up only by its fasteners: it falls when the last one comes out.
+export const hanging = (m, q) => unsupported(m, q) && !loose(q);
 export function reachable(m) {
   const out = [];
   for (const p of m.parts) if (!p.gone) p.fast.forEach((f, i) => { if (f.out < 1 && !blockerOf(m, p, f)) out.push([p, i]); });
@@ -348,8 +356,15 @@ export function turn(S, pid, i, dt) {
   if (!f || p.gone || f.out >= 1) return null;
   if (blockerOf(m, p, f)) return 'blocked';
   f.out = Math.min(1, f.out + dt / turnTime(S, f));
-  if (f.out >= 1) { S.screws++; return 'out'; }
-  return null;
+  if (f.out < 1) return null;
+  S.screws++;
+  // the last fastener of a part with nothing under it: it falls (and so does what rests on it)
+  if (loose(p) && unsupported(m, p)) {
+    const fell = []; fall(m, p, fell);
+    S.collapses++; m.collapses++; S.lastCollapse = S.t;
+    return { out: true, fell };
+  }
+  return 'out';
 }
 // Lift a part off the machine. Without force, a part that is still fastened or trapped stays put and
 // the result says why. With force it comes out anyway, bent (fastened) or cracked (trapped).
@@ -373,16 +388,17 @@ export function lift(S, pid, { force = false } = {}) {
 }
 // Whatever loose rests on p falls to the bench (and whatever rests on that, in turn).
 function dropFrom(m, p, fell) {
-  for (const q of restingOn(m, p)) {
-    if (!loose(q) || q.fallen) continue;
-    q.fallen = true; q.rests = []; q.fromY = q.y;
-    q.y = m.floor - q.h; q.d = 6 + fell.length * 0.01;
-    for (const f of q.fast) f.y += q.y - q.fromY;
-    const broke = R() < 0.55;
-    if (broke) { q.grade *= 0.45; m.broke++; }
-    fell.push({ id: q.id, broke });
-    dropFrom(m, q, fell);
-  }
+  for (const q of restingOn(m, p)) if (loose(q) && !q.fallen) fall(m, q, fell);
+}
+// One part falls to the bench; it may break. Then whatever loose was resting on it.
+function fall(m, q, fell) {
+  q.fallen = true; q.rests = []; q.fromY = q.y;
+  q.y = m.floor - q.h; q.d = 6 + fell.length * 0.01;
+  for (const f of q.fast) f.y += q.y - q.fromY;
+  const broke = R() < 0.55;
+  if (broke) { q.grade *= 0.45; m.broke++; }
+  fell.push({ id: q.id, broke });
+  dropFrom(m, q, fell);
 }
 // Units of material a part makes, at its grade: careful work pays.
 export const unitsOf = (S, p, k = 1) => p.s * p.grade * k * yieldMult(S, KINDS[p.k].mat);

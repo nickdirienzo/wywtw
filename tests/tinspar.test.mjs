@@ -94,6 +94,32 @@ test('lift a part with something loose resting on it and it falls: a collapse', 
   assert.equal(r1.y + r1.h, m.floor, 'it lies on the bench');
 });
 
+test('gravity doesn’t wait: a part left hanging over a gap falls when its last fastener comes out', () => {
+  setRandom(() => 0.4);
+  const S = E.newState(); S.yard = ['mangle']; E.loadMachine(S);
+  const m = S.bench, part = n => m.parts.find(p => p.n === n);
+  // clear the front, then take the bottom roller out from under the top one, which is still screwed in
+  for (const n of ['crank', 'gear1', 'gear2', 'presser']) { const p = part(n); if (p) { unscrew(S, p); assert.ok(!E.lift(S, p.id).stuck, n); } }
+  const r1 = part('roller1'), r2 = part('roller2');
+  unscrew(S, r2);
+  assert.ok(E.isFree(m, r2) && !E.isSafe(m, r2), 'free, but not safe: the top roller rests on it');
+  const res = E.lift(S, r2.id);
+  assert.equal(res.fell.length, 0, 'the top roller holds, by its screws');
+  assert.ok(E.hanging(m, r1) && !r1.fallen);
+  // every screw but the last: still hanging
+  r1.fast.slice(0, -1).forEach((f, i) => assert.equal(E.turn(S, r1.id, i, 99), 'out'));
+  assert.ok(!r1.fallen);
+  const last = E.turn(S, r1.id, r1.fast.length - 1, 99);
+  assert.ok(last.out && last.fell.some(f => f.id === r1.id), 'the last screw out: it falls');
+  assert.ok(r1.fallen && r1.y + r1.h === m.floor, 'to the bench');
+  const spring = part('spring1');
+  assert.ok(!spring.fallen && E.hanging(m, spring), 'the spring on top is still screwed in: now it hangs, in its turn');
+  assert.ok(E.turn(S, spring.id, 0, 99).fell.some(f => f.id === spring.id), 'and falls when its screw comes out');
+  assert.equal(S.collapses, 2);
+  assert.ok(!E.unsupported(m, r1), 'on the bench now: it can be lifted');
+  setRandom(Math.random);
+});
+
 test('the right order strips a machine cleanly: everything into the stores at full grade', () => {
   const S = fresh(); const m = mangle(S);
   for (let n = 0; n < 200 && E.present(m).length; n++) {
