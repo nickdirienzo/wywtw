@@ -63,6 +63,7 @@ export const TEXT = {
   // The standing arrangements between businesses (src/links.mjs has the numbers).
   arrangements: {
     who: 'ui',
+    when: 'in the post, and under the letter that proposes it',
     offer: { when: 'under a letter that proposes an arrangement', text: (buyer, goods, seller, effect) => `If you arrange it: ${buyer} buys ${goods} from ${seller}, at a fair price, from each business's own till. ${effect}` },
     heading: { when: 'an arrangement in the post', text: (goods, from, to) => `${goods}: ${from} → ${to}` },
     supplied: { when: 'an arrangement that’s running', text: 'Supplied' },
@@ -88,6 +89,7 @@ export const TEXT = {
 
   sound: {
     who: 'ui',
+    when: 'the sound settings',
     title: { when: 'the sound settings’ heading', text: 'Sound' },
     effects: 'Effects',
     music: 'Music',
@@ -106,6 +108,7 @@ export const TEXT = {
 
   save: {
     who: 'ui',
+    when: 'the save settings',
     title: { when: 'the save settings’ heading', text: 'Save' },
     about: { when: 'at the top of the save settings', text: 'The game saves itself in this browser every few seconds and works offline. To carry it to another device, copy this code and paste it there.' },
     code: { when: 'screen readers: the save code', text: 'Save code' },

@@ -13,7 +13,8 @@ export function createArt({ INK, PAPER, PINK, MINT, THISTLE }, draw) {
     g.fillStyle = col; let x = r, y = 0, e = 1 - r;
     while (x >= y) { for (const [a, b] of [[x, y], [y, x], [-x, y], [-y, x], [x, -y], [y, -x], [-x, -y], [-y, -x]]) g.fillRect(Math.round(cx + a), Math.round(cy + b), 1, 1); y++; if (e < 0) e += 2 * y + 1; else { x--; e += 2 * (y - x) + 1; } }
   }
-  const MAT = { iron: () => D(3, INK, THISTLE), brass: () => D(1, INK, MINT), copper: () => D(2, INK, PINK), tin: () => D(3, THISTLE, PAPER) };
+  const MAT = { iron: () => D(3, INK, THISTLE), brass: () => D(1, INK, MINT), copper: () => D(2, INK, PINK), tin: () => D(3, THISTLE, PAPER),
+    smalls: () => D(2, INK, MINT), clockwork: () => D(1, INK, MINT), fittings: () => D(2, INK, PINK) };   // every material a part can be made of
 
   // Each draws a part into (0, 0, w, h).
   const ART = {
@@ -151,7 +152,7 @@ export function createArt({ INK, PAPER, PINK, MINT, THISTLE }, draw) {
   function partSprite(p, kinds) {
     const k = kinds[p.k], c = Sprites.canvas(p.w + 2, p.h + 2), g = c.getContext('2d');
     g.translate(1, 1);
-    (ART[k.art] || ART.plate)(g, p.w, p.h, p, MAT[k.mat]());
+    (ART[k.art] || ART.plate)(g, p.w, p.h, p, (MAT[k.mat] || MAT.iron)());
     if (p.grade < 0.7) {
       const s = p.id * 7 + 3; let x = (s * 13) % Math.max(4, p.w - 6) + 3, y = 1;
       while (y < p.h - 2) { const nx = Math.max(1, Math.min(p.w - 2, x + ((y * s) % 5) - 2)), ny = y + 3; ln(g, x, y, nx, ny, INK); ln(g, x + 1, y, nx + 1, ny, PINK); x = nx; y = ny; }

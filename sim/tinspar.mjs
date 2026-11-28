@@ -10,7 +10,7 @@ import * as E from '../src/towns/tinspar/economy.mjs';
 import { rng, setRandom } from '../src/core/rng.mjs';
 import { money } from '../src/core/fmt.mjs';
 
-export function runScrap({ sit = 30, away = 3, seed = 11, verbose = false, S: given, onStep, onAway, rnd: r0 } = {}) {
+export function runScrap({ sit = 30, away = 3, seed = 11, verbose = false, S: given, onStep, onAway, rnd: r0, until } = {}) {
   const rnd = r0 || rng(seed); if (!r0) setRandom(rnd);
   const S = given || E.newState();
   const log = [];
@@ -56,7 +56,7 @@ export function runScrap({ sit = 30, away = 3, seed = 11, verbose = false, S: gi
     return later(0.6, () => { E.lift(S, front.id, { force: true }); done(); });
   }
 
-  while (!S.ended && played < 8 * 3600) {
+  while (!S.ended && played < 8 * 3600 && !until?.(S, played)) {
     const o = E.step(S, DT);
     if (o.clerk) S.clerkSold = (S.clerkSold || 0) + o.clerk.reduce((a, x) => a + x[2], 0);
     onStep?.(DT);
@@ -107,7 +107,7 @@ export function runScrap({ sit = 30, away = 3, seed = 11, verbose = false, S: gi
 }
 export const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2).filter(x => !x.startsWith('-'));
   const seed = Number((process.argv.find(x => x.startsWith('--seed=')) || '--seed=11').slice(7));
   const r = runScrap({ seed, sit: Number(a[0] || 30), away: Number(a[1] || 3), verbose: process.argv.includes('-v') });

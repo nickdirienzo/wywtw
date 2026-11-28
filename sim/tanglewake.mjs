@@ -11,7 +11,7 @@ import { money } from '../src/core/fmt.mjs';
 
 // Pass S and onStep / onAway to play it inside the computer (sim/campaign.mjs: other installed games
 // keep running in the background, but they never touch this game's money).
-export function runTanglewake({ sit = 30, away = 3, seed = 11, verbose = false, S: given, onStep, onAway, rnd: r0 } = {}) {
+export function runTanglewake({ sit = 30, away = 3, seed = 11, verbose = false, S: given, onStep, onAway, rnd: r0, until } = {}) {
   const rnd = r0 || rng(seed); if (!r0) setRandom(rnd);
   const S = given || T.newState();
   const log = [];
@@ -19,7 +19,7 @@ export function runTanglewake({ sit = 30, away = 3, seed = 11, verbose = false, 
   let played = 0, sitT = 0, sellT = 0, incRate = 0, lastEarn = 0, think = 0, tugT = 2, react = 0;
   const DT = 0.1, SIT = sit * 60, AWAY = away * 3600;
   if (!given) for (let i = 0; i < 3; i++) T.addGlint(S);
-  while (!S.ended && played < 8 * 3600) {
+  while (!S.ended && played < 8 * 3600 && !until?.(S, played)) {
     const o = T.step(S, DT);
     onStep?.(DT);
     if (o.ev === 'start') mark(`  ~ ${T.EVENTS[S.ev.id].name}${S.ev.mat ? ' (' + S.ev.mat + ')' : ''}`);
@@ -87,7 +87,7 @@ export function runTanglewake({ sit = 30, away = 3, seed = 11, verbose = false, 
 }
 export const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2).filter(x => !x.startsWith('-'));
   const r = runTanglewake({ sit: Number(a[0] || 30), away: Number(a[1] || 3), seed: Number(a[2] || 11), verbose: process.argv.includes('-v') });
   for (const [t, what] of r.log) if (process.argv.includes('-v') || !/^(cormorant|buoy)$/.test(what)) console.log(fmtT(t).padStart(6), what);

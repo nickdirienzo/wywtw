@@ -16,12 +16,12 @@ import { runSink } from './cove.mjs';
 // The provisional towns further along the coast, each played by its own sim's bot.
 const FURTHER = [['tinspar', runScrap], ['pearlwick', runPolish], ['cove', runSink]];
 
-export function playLowmarsh(W, rnd, { sit = 30, away = 3, log = [] } = {}) {
+export function playLowmarsh(W, rnd, { sit = 30, away = 3, log = [], until } = {}) {
   const S = W.towns.lowmarsh, SIT = sit * 60, AWAY = away * 3600, DT = 0.1;
   let incRate = 0, lastEarn = 0, played = 0, sitT = 0, sellT = 0;
   const mark = what => log.push([played, 'lowmarsh', what]);
   E.nextKite(S);
-  while (!S.ended && played < 6 * 3600) {
+  while (!S.ended && played < 6 * 3600 && !until?.(S, played)) {
     E.step(S, DT);
     played += DT; sitT += DT; sellT += DT;
     if (S.cur) {
@@ -115,7 +115,7 @@ export function runCampaign({ seed = 7, verbose = false, links = true, towns = 2
   return out;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
   const seed = Number(process.argv.slice(2).find(x => !x.startsWith('-')) || 7);
   const c = runCampaign({ seed, verbose: process.argv.includes('-v'), links: !process.argv.includes('--no-links'), towns: process.argv.includes('--two') ? 2 : 5 });
   console.log(`Lowmarsh: ${fmtT(c.tLow)} to the Tremendous. Letters: ${c.letters.join(', ')}. The heron starts with ${money(c.arrive.fishCash)}; the flower keeps ${money(c.arrive.lowCash)}.`);

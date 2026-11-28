@@ -249,6 +249,63 @@ async function further() {
   }
 }
 
+// ---------- Playtest tools: a separate save, checkpoints, speed, previews, the script ----------
+async function playtest() {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  watch(page, 'playtest');
+  await page.goto(url); await page.waitForTimeout(800);
+  const realSave = () => page.evaluate(() => { const g = JSON.parse(localStorage.getItem('wywtw:save') || 'null'); return g && JSON.stringify([g.known, g.towns.lowmarsh.kites, g.towns.lowmarsh.earned]); });
+  const before = await realSave();
+  await page.goto(url + '?playtest'); await page.waitForFunction(() => window.__game); await page.waitForTimeout(300);
+  await page.click('.pt-fab');
+  await page.selectOption('.pt-panel select[aria-label=Town]', 'tinspar');
+  await page.selectOption('.pt-panel select[aria-label=Checkpoint]', 'late');
+  await page.locator('.pt-panel button', { hasText: /^Go$/ }).click();
+  await page.waitForFunction(() => window.__game?.W.at === 'tinspar', null, { timeout: 30000 }).catch(() => fail('playtest: did not arrive at the Tinspar checkpoint'));
+  await page.waitForTimeout(600);
+  const st = await page.evaluate(() => { const S = window.__game.W.towns.tinspar; return { earned: S.earned, appr: S.appr }; });
+  if (!(st.earned > 250000 && st.appr > 0)) fail(`playtest: Tinspar late game looks wrong ${JSON.stringify(st)}`);
+  // speed and skipping ahead
+  await page.click('.pt-fab');
+  const t0 = await page.evaluate(() => window.__game.W.towns.tinspar.t);
+  await page.locator('.pt-panel button', { hasText: '×16' }).click(); await page.waitForTimeout(1000);
+  const t1 = await page.evaluate(() => window.__game.W.towns.tinspar.t);
+  if (!(t1 - t0 > 5)) fail(`playtest: ×16 should run time faster (${(t1 - t0).toFixed(1)} s in a second)`);
+  await page.locator('.pt-panel button', { hasText: '×1' }).click();
+  await page.locator('.pt-panel button', { hasText: '10 min' }).click(); await page.waitForTimeout(1200);
+  const t2 = await page.evaluate(() => window.__game.W.towns.tinspar.t);
+  if (!(t2 - t1 >= 590)) fail('playtest: skipping ahead 10 minutes');
+  // an event
+  await page.locator('.pt-panel button', { hasText: 'Rust Storm' }).first().click().catch(() => fail('playtest: no event button'));
+  if (!(await page.evaluate(() => window.__game.W.towns.tinspar.ev))) fail('playtest: the event did not start');
+  // a letter, previewed: only a Close button, and nothing delivered
+  const n = await page.evaluate(() => window.__game.W.letters.length);
+  await page.locator('.pt-panel button', { hasText: 'Gaps in the reef' }).click(); await page.waitForTimeout(200);
+  if (!(await page.evaluate(() => document.getElementById('letterDlg').open))) fail('playtest: letter preview did not open');
+  if ((await page.locator('#letterBtns button').allTextContents()).join() !== 'Close') fail('playtest: a preview should only close');
+  if ((await page.evaluate(() => window.__game.W.letters.length)) !== n) fail('playtest: a preview delivered a letter');
+  await page.keyboard.press('Escape');
+  // the script, by chapter and by character
+  await page.locator('.pt-panel button', { hasText: 'Read the script' }).click(); await page.waitForTimeout(400);
+  for (const src of ['lowmarsh', 'tanglewake', 'tinspar', 'pearlwick', 'cove', 'letters', 'interface']) {
+    await page.selectOption('.pt-script select[aria-label="Whose text"]', src); await page.waitForTimeout(250);
+    const lines = await page.locator('.pt-script .ln').count();
+    if (lines < 5) fail(`playtest: the script for ${src} shows ${lines} lines`);
+  }
+  await page.selectOption('.pt-script select[aria-label=View]', 'people'); await page.waitForTimeout(250);
+  await page.screenshot({ path: `${out}playtest-script.png` });
+  await page.locator('.pt-script button', { hasText: 'Close' }).click();
+  // an ending
+  if (!(await page.locator('.pt-panel').isVisible())) await page.click('.pt-fab');
+  await page.locator('.pt-panel h3:text("Endings") + .row button', { hasText: 'Pearlwick' }).click();
+  await page.waitForFunction(() => window.__game?.W.at === 'pearlwick', null, { timeout: 30000 }).catch(() => fail('playtest: ending preview did not load'));
+  await page.waitForTimeout(800);
+  if (!(await page.locator('#pearlwick-ending').isVisible())) fail('playtest: Pearlwick’s ending is not showing');
+  await page.screenshot({ path: `${out}playtest-ending.png` });
+  if ((await realSave()) !== before) fail('playtest: the real save changed');
+  await page.close();
+}
+
 // ---------- Phone ----------
 async function phone() {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -262,7 +319,7 @@ async function phone() {
   await page.close();
 }
 
-for (const [name, fn] of [['journey', journey], ['offline', offline], ['touch', touch], ['phone', phone], ['further', further]]) {
+for (const [name, fn] of [['journey', journey], ['offline', offline], ['touch', touch], ['phone', phone], ['further', further], ['playtest', playtest]]) {
   try { await fn(); } catch (e) { fail(`${name} threw: ` + e.message.split('\n').slice(0, 3).join(' | ')); }
 }
 await browser.close(); server.close();

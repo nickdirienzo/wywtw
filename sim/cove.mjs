@@ -13,14 +13,14 @@ import { money } from '../src/core/fmt.mjs';
 
 // Pass S and onStep / onAway to play it on the world model (other towns keep running in the
 // background, but they never touch this game's money).
-export function runSink({ sit = 30, away = 3, seed = 11, verbose = false, S: given, onStep, onAway, rnd: r0 } = {}) {
+export function runSink({ sit = 30, away = 3, seed = 11, verbose = false, S: given, onStep, onAway, rnd: r0, until } = {}) {
   const rnd = r0 || rng(seed); if (!r0) setRandom(rnd);
   const S = given || E.newState();
   const log = [];
   const mark = what => log.push([played, what]);
   let played = 0, sitT = 0, sellT = 0, incRate = 0, lastEarn = 0, think = 2 + rnd() * 2, firstAuto = null;
   const DT = 0.1, SIT = sit * 60, AWAY = away * 3600;
-  while (!S.ended && played < 6 * 3600) {
+  while (!S.ended && played < 6 * 3600 && !until?.(S, played)) {
     const o = E.step(S, DT);
     onStep?.(DT);
     if (o.ev === 'start') mark(`  ~ ${E.EVENTS[S.ev.id].name}${S.ev.moved ? ` (${S.ev.moved} shifted)` : ''}`);
@@ -133,7 +133,7 @@ export function finale(S) {
 }
 export const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2).filter(x => !x.startsWith('-'));
   const v = process.argv.includes('-v');
   const r = runSink({ sit: Number(a[0] || 30), away: Number(a[1] || 3), seed: Number(a[2] || 11), verbose: v });

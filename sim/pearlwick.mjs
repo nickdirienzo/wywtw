@@ -16,7 +16,7 @@ import { money } from '../src/core/fmt.mjs';
 export const gns = money;
 export const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
-export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: given, onStep, onAway, rnd: r0 } = {}) {
+export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: given, onStep, onAway, rnd: r0, until } = {}) {
   const rnd = r0 || rng(seed); if (!r0) setRandom(rnd);
   const S = given || E.newState();
   const log = [];
@@ -25,7 +25,7 @@ export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: g
   const gauss = () => (rnd() + rnd() + rnd() - 1.5) * 1.4;
   const DT = 0.1, SIT = sit * 60, AWAY = away * 3600;
   let firstAppr = null, firstAuction = null;
-  while (!S.ended && played < 8 * 3600) {
+  while (!S.ended && played < 8 * 3600 && !until?.(S, played)) {
     const o = E.step(S, DT);
     onStep?.(DT);
     played += DT; sitT += DT; sellT += DT; busy -= DT;
@@ -112,7 +112,7 @@ export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: g
     summary: `ended=${S.ended} played ${fmtT(played)} · first buy ${fmtT(purchases[0]?.[0] ?? 0)} · apprentice ${firstAppr != null ? fmtT(firstAppr) : '-'} · auctioneer ${firstAuction != null ? fmtT(firstAuction) : '-'} · ${S.restored} restored (${S.apprMade} by apprentices) · ${S.recycled} recycled · auctioneer sales ${S.brokered} · misfits ${S.misfits} · overpolished ${S.overpolished} · rep ${S.rep.toFixed(0)} · ${gaps.length} purchases · median gap ${gaps[gaps.length >> 1]?.toFixed(1)}s · max ${gaps[gaps.length - 1]?.toFixed(0)}s · events ${S.evN}` };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2).filter(x => !x.startsWith('-'));
   const sd = process.argv.find(x => x.startsWith('--seed='));
   const v = process.argv.includes('-v');

@@ -17,11 +17,14 @@ import { TEXT as UI } from './text/interface.mjs';
 import { line } from './text/line.mjs';
 
 const $ = id => document.getElementById(id);
-const DEBUG = new URLSearchParams(location.search).has('debug') || location.hash === '#debug';
+const params = new URLSearchParams(location.search);
+const DEBUG = params.has('debug') || location.hash === '#debug';
 // Playtest links: help each business before the target reach its milestone, then go there.
 const SKIPS = { '#skip-to-tanglewake': 'tanglewake', '#jump-to-tanglewake': 'tanglewake', '#skip-to-tinspar': 'tinspar', '#skip-to-pearlwick': 'pearlwick', '#skip-to-cove': 'cove' };
 const JUMP = SKIPS[location.hash] || null;
-const KEY = 'wywtw:save', UI_KEY = 'wywtw:ui', OLD_KEY = 'di:15:save';
+// Playtesting (?playtest, or a #skip-to-… link) keeps its own save, apart from the real game's.
+const PLAYTEST = params.has('playtest') || !!JUMP;
+const KEY = PLAYTEST ? 'wywtw:playtest:save' : 'wywtw:save', UI_KEY = PLAYTEST ? 'wywtw:playtest:ui' : 'wywtw:ui', OLD_KEY = 'di:15:save';
 const townName = id => TOWNS[id].name;
 
 // ---------- The words around the towns (src/text/interface.mjs) ----------
@@ -50,7 +53,12 @@ fillShell();
 // ---------- The world ----------
 let raw = null, imported = false;
 try { raw = localStorage.getItem(KEY); } catch (e) {}
-if (!raw) { try { raw = localStorage.getItem(OLD_KEY); imported = !!raw; } catch (e) {} }   // the original game, on the same site
+if (JUMP) {   // a skip link: a fresh playtest world, every town before it finished
+  const { buildWorld } = await import('./playtest/checkpoints.mjs');
+  raw = World.saveWorld(buildWorld(JUMP, 'start').W);
+  params.set('playtest', ''); history.replaceState(null, '', location.pathname + '?' + params.toString().replace(/=(&|$)/g, '$1'));
+}
+if (!raw && !PLAYTEST) { try { raw = localStorage.getItem(OLD_KEY); imported = !!raw; } catch (e) {} }   // the original game, on the same site
 const W = World.loadWorld(raw);
 let ui = {};
 try { ui = JSON.parse(localStorage.getItem(UI_KEY) || '{}') || {}; } catch (e) {}
@@ -198,9 +206,9 @@ function maybeDeliver() {
   chime.letter();
   openLetter(id);
 }
-function openLetter(id) {
+function openLetter(id, { preview = false } = {}) {
   const L = LETTERS[id]; if (!L) return;
-  World.markRead(W, id);
+  if (!preview) World.markRead(W, id);
   $('letterTitle').textContent = L.title;
   $('letterFrom').textContent = line(UI.post.from, L.from);
   $('letterBody').replaceChildren(...L.body.map(t => { const p = document.createElement('p'); p.textContent = t; return p; }));
@@ -209,7 +217,8 @@ function openLetter(id) {
   const add = (label, go, def) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'mac' + (def ? ' def' : ''); b.textContent = label; b.addEventListener('click', () => { $('letterDlg').close(); go?.(); renderRoad(); save(); }); btns.append(b); };
   const offer = L.offer && LINKS[L.offer], st = L.offer && W.links[L.offer];
   $('letterOffer').textContent = offer ? arrangementText(L.offer) : '';
-  if (offer && st?.state === 'offered') {
+  if (preview) add(line(UI.post.buttons.close), null, true);
+  else if (offer && st?.state === 'offered') {
     add(line(UI.post.buttons.notNow), () => { st.state = 'off'; });
     add(line(UI.post.buttons.arrange), () => World.setLink(W, L.offer, true), true);
   } else if (L.reveals && L.reveals !== W.at) {
@@ -218,7 +227,7 @@ function openLetter(id) {
   } else add(line(UI.post.buttons.close), null, true);
   $('letterDlg').showModal();
   btns.querySelector('.def')?.focus();
-  renderRoad(); save();
+  if (!preview) { renderRoad(); save(); }
 }
 function arrangementText(id) {
   const L = LINKS[id];
@@ -363,12 +372,15 @@ dlg('aboutBtn', $('aboutDlg'));
 
 // ---------- The frame loop ----------
 let last = performance.now(), saveT = 0, slowT = 0;
+let speed = 1;   // playtesting can run time faster: several ticks a frame
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const p = !travelling && pages[W.at];
-  if (p) p.tick(dt);
-  const o = World.tick(W, dt, travelling ? null : W.at);
-  for (const l of o.letters) post(l);
+  for (let i = 0; i < speed; i++) {
+    if (p) p.tick(dt);
+    const o = World.tick(W, dt, travelling ? null : W.at);
+    for (const l of o.letters) post(l);
+  }
   if (p) p.draw(now / 1000, dt);
   saveT += dt; if (saveT > 4) { saveT = 0; save(); }
   slowT += dt; if (slowT > 0.5) { slowT = 0; placePops(); maybeDeliver(); renderRoad(); }
@@ -391,16 +403,6 @@ async function welcomeBack(got, secs) {
 
 // ---------- Start ----------
 async function start() {
-  if (JUMP && !World.isKnown(W, JUMP)) {
-    for (let id = 'lowmarsh'; id && id !== JUMP; id = TOWNS[id].opens) {
-      const S = W.towns[id]; S.ended = true; S.post = true; S.earned = Math.max(S.earned, TOWNS[id].E.GOAL || 0);
-      if (id === 'lowmarsh') { S.tier = 4; S.wormN = Math.max(S.wormN, 20); }
-      if (id === 'tanglewake') { S.tier = 4; S.corm = Math.max(S.corm, 4); }
-      World.tick(W, 0, null);
-    }
-    for (const l of W.letters) l.read = true;
-    W.at = JUMP;
-  }
   for (const id of W.known) page(id);
   await Promise.all(Object.values(pages).map(p => p.ready));
   for (const l of World.unread(W)) post(l);
@@ -411,8 +413,15 @@ async function start() {
   if (imported) pages.lowmarsh?.say(line(UI.save.imported));
   if (secs > 60) welcomeBack(World.away(W, secs), secs);
   save();
-  if (DEBUG) window.__game = { W, A, World, pages, travel, save, music: () => music, openLetter,
-    finish: id => { const S = W.towns[id]; S.ended = true; S.tier = 4; S.earned = Math.max(S.earned, TOWNS[id].E.GOAL); } };
+  const game = { W, A, World, pages, travel, save, music: () => music, openLetter, KEY,
+    finish: id => { const S = W.towns[id]; S.ended = true; S.tier = 4; S.earned = Math.max(S.earned, TOWNS[id].E.GOAL); },
+    get speed() { return speed; }, set speed(k) { speed = Math.max(1, Math.round(k)); },
+    stopSaving: () => { saving = false; },
+    // Run every town's automation for a while (the one on screen too), then redraw it.
+    fastForward(secs) { for (let t = 0; t < secs; t += 0.5) { const o = World.tick(W, 0.5, null); for (const l of o.letters) post(l); } pages[W.at].show(); renderRoad(); save(); },
+  };
+  if (DEBUG || PLAYTEST) window.__game = game;
+  if (PLAYTEST) import('./playtest/panel.mjs').then(m => m.mount(game)).catch(e => console.error('playtest panel', e));
   requestAnimationFrame(t => { last = t; frame(t); });
 }
 start();
