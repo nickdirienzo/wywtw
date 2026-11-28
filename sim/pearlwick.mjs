@@ -12,7 +12,8 @@
 import * as E from '../src/towns/pearlwick/economy.mjs';
 import { rng, setRandom } from '../src/core/rng.mjs';
 
-export const gns = n => (n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n).toLocaleString('en-GB')) + ' gns';
+import { money } from '../src/core/fmt.mjs';
+export const gns = money;
 export const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 export function runPolish({ sit = 30, away = 3, seed = 11, verbose = false, S: given, onStep, onAway, rnd: r0 } = {}) {

@@ -1,4 +1,4 @@
-// Reel Your Way to Riches, set in Tanglewake harbour: the rules. The page
+// Tanglewake harbour: the rules. The page
 // and the pacing sim (sim/tanglewake.mjs) both import this.
 //
 // Everything the river loses ends up in Tanglewake harbour. A heron on the end of the pier fishes it
@@ -12,21 +12,25 @@
 // other game. Kelp comes up with everything and piles up on the pier; nothing uses it (yet).
 import { R, pickWeighted } from '../../core/rng.mjs';
 import { createMarket } from '../../core/market.mjs';
+import { mat, GOODS } from '../../goods.mjs';
 
-export const GOAL = 100_000_000;    // dollars earned at the Harbour Auction, all time: nine figures
+export const GOAL = 3_000_000;      // dollars earned at the Harbour Auction, all time: seven figures
 export const RECOVER = 30;          // the auction has fewer bidders than the Exchange: prices take longer to come back
 export const W = 400, H = 260;      // the page's canvas; positions below are in its pixels
 export const WATER_TOP = 150, WATER_BOT = 244;
 
-// Numbers follow the first game's proven ratios at about sixty times the scale, with
-// costs doubled: a bicycle's salvage is worth thousands, and the harbour plays a little longer.
+// The harbour's costs keep the curve it was balanced on (Lowmarsh's ratios, stretched for a longer
+// town), at the coast's prices: a bicycle's salvage is worth about $50, the goal is $3M.
+// Prices come from the coast's table of goods (src/goods.mjs). A bar of iron is 10 lb, a coil of
+// copper 2.5 lb, a brass fitting 20 lb, so the metals fetch what they fetch in Tinspar; iron is a
+// little dear here (the forge-cleaned bars), and river pearls a little cheaper than the reef's.
 export const MATS = {
-  glass:  { name: 'Sea glass', unit: 'jars',     base: 60,    depth: 120, tier: 0 },
-  rubber: { name: 'Rubber',    unit: 'boots',    base: 90,    depth: 160, tier: 0 },
-  iron:   { name: 'Iron',      unit: 'bars',     base: 300,   depth: 80,  tier: 1 },
-  copper: { name: 'Copper',    unit: 'coils',    base: 480,   depth: 100, tier: 1 },
-  brass:  { name: 'Brass',     unit: 'fittings', base: 2700,  depth: 40,  tier: 3 },
-  pearl:  { name: 'Pearls',    unit: 'pearls',   base: 15000, depth: 6,   tier: 4 },
+  glass:  mat('seaGlass', { name: 'Sea glass', unit: 'jars',     depth: 120, tier: 0 }),
+  rubber: mat('rubber',   { name: 'Rubber',    unit: 'boots',    depth: 160, tier: 0 }),
+  iron:   mat('iron',     { name: 'Iron',      unit: 'bars',     per: 10,  local: 1.1, depth: 80,  tier: 1 }),
+  copper: mat('copper',   { name: 'Copper',    unit: 'coils',    per: 2.5, depth: 100, tier: 1 }),
+  brass:  mat('brass',    { name: 'Brass',     unit: 'fittings', per: 20,  depth: 40,  tier: 3 }),
+  pearl:  mat('pearl',    { name: 'Pearls',    unit: 'pearls',   local: 0.9, depth: 6, tier: 4 }),
 };
 export const MAT_IDS = Object.keys(MATS);
 
@@ -45,13 +49,13 @@ export const ITEMS = {
 export const ITEM_IDS = Object.keys(ITEMS);
 
 export const LINES = {
-  pier:   { name: 'Extend the Pier', costs: [9000, 300000, 3_600_000, 26_000_000] },
-  reel:   { name: 'Reel', costs: [2400, 108000, 1_080_000, 8_400_000, 48_000_000], speed: [45, 58, 74, 92, 115, 140],
+  pier:   { name: 'Extend the Pier', costs: [270, 9000, 108000, 780000] },
+  reel:   { name: 'Reel', costs: [72, 3240, 32400, 252000, 1_440_000], speed: [45, 58, 74, 92, 115, 140],
             levels: ['Cotton Reel', 'Bicycle Wheel', 'Kettle Winch', 'Capstan', 'Steam Winch'] },
-  line:   { name: 'Line', costs: [4200, 180000, 1_920_000, 14_400_000, 72_000_000],
+  line:   { name: 'Line', costs: [126, 5400, 57600, 432000, 2_160_000],
             strength: [1, 1.3, 1.7, 2.2, 2.8, 3.6],
             levels: ['Doubled Line', 'Braided Line', 'Waxed Cord', 'Plaited Hawser', 'Piano-Wire Leader'] },
-  lots:   { name: 'Auction Lots', costs: [18000, 600000, 6_000_000, 36_000_000], depth: [1, 2.5, 6, 15, 40],
+  lots:   { name: 'Auction Lots', costs: [540, 18000, 180000, 1_080_000], depth: [1, 2.5, 6, 15, 40],
             levels: ['Chalkboard', 'Printed Catalogue', 'Telegraph Bids', 'Wireless Hour'] },
 };
 export const PIER_NAMES = ['stub', 'jetty', 'pier', 'long pier', 'breakwater'];
@@ -59,45 +63,45 @@ export const PIER_X = [330, 300, 268, 236, 204];   // where the pier ends: the l
 
 // One-time upgrades. kind: 'odd' does very little. need: pier tier to show.
 export const UP = {
-  souwester: { name: "Sou'wester", cost: 1500, kind: 'odd', need: 0,
+  souwester: { name: "Sou'wester", cost: 45, kind: 'odd', need: 0,
                desc: 'A yellow oilskin hat, for the heron. It is not raining. Does nothing.' },
-  ledger:    { name: 'Auction Ledger', cost: 3600, need: 0,
+  ledger:    { name: 'Auction Ledger', cost: 108, need: 0,
                desc: 'A damp notebook of every winning bid. Every lot gets a two-minute price chart, so you can sell at the top.' },
-  bucket:    { name: 'Glass-Bottom Bucket', cost: 6000, need: 0,
+  bucket:    { name: 'Glass-Bottom Bucket', cost: 180, need: 0,
                desc: 'Look through it and see what each glint is before you cast.' },
-  net:       { name: 'Landing Net', cost: 13000, need: 0,
+  net:       { name: 'Landing Net', cost: 390, need: 0,
                desc: 'A long-handled net for the last few yards. Whatever comes up the harbour wall in it scrapes half as badly.' },
-  rod:       { name: 'Bamboo Rod', cost: 12000, need: 0,
+  rod:       { name: 'Bamboo Rod', cost: 360, need: 0,
                desc: 'Split bamboo, whipped with twine. Casts land closer to where you aim, and catch from a little further.' },
-  forge:     { name: 'Harbour Forge', cost: 27000, need: 1,
+  forge:     { name: 'Harbour Forge', cost: 810, need: 1,
                desc: 'A brazier on the quay. Melt the rust off: +50% iron from everything.' },
-  postcard:  { name: 'Postcard Home', cost: 96000, kind: 'odd', need: 1,
+  postcard:  { name: 'Postcard Home', cost: 2880, kind: 'odd', need: 1,
                desc: 'A postcard of the harbour, written, stamped, and addressed to nobody in particular. "Weather: fair. Wish you were here." Does nothing.' },
-  sardines:  { name: 'Sardine Barrel', cost: 144000, need: 1,
+  sardines:  { name: 'Sardine Barrel', cost: 4320, need: 1,
                desc: 'A barrel of sardines at the end of the pier. Well-fed cormorants dive twice as often.' },
-  bootpress: { name: 'Boot Press', cost: 264000, need: 1,
+  bootpress: { name: 'Boot Press', cost: 7920, need: 1,
                desc: 'Flatten the wellingtons before they go to auction: +50% rubber from everything.' },
-  magnet:    { name: 'Horseshoe Magnet', cost: 180000, need: 2,
+  magnet:    { name: 'Horseshoe Magnet', cost: 5400, need: 2,
                desc: 'Tied above the hook. Anything with iron in it is easier to hook: a much bigger target.' },
-  gull:      { name: 'Gull Auctioneer', cost: 780000, need: 2,
+  gull:      { name: 'Gull Auctioneer', cost: 23400, need: 2,
                desc: 'A herring gull with a gavel. Every few seconds it sells the easy part of any lot that is at or above its usual price, and keeps going while you are away.' },
-  coiler:    { name: 'Wire Coiler', cost: 960000, need: 2,
+  coiler:    { name: 'Wire Coiler', cost: 28800, need: 2,
                desc: 'Strip the copper out of the kettles and pipes and wind it tight: +50% copper from everything.' },
-  barometer: { name: 'Barometer', cost: 1_080_000, need: 2,
+  barometer: { name: 'Barometer', cost: 32400, need: 2,
                desc: 'A brass barometer from a porthole frame. Weather comes in about half as often again.' },
-  shanty:    { name: 'Shanty Songbook', cost: 600000, kind: 'odd', need: 2,
+  shanty:    { name: 'Shanty Songbook', cost: 18000, kind: 'odd', need: 2,
                desc: 'For the cormorants. They do not sing. They do look at the pictures. Does nothing.' },
-  divingbell:{ name: 'Diving Bell', cost: 3_600_000, need: 3,
+  divingbell:{ name: 'Diving Bell', cost: 108000, need: 3,
                desc: 'An upturned copper tub on a rope. The cormorants rest in it between dives: they dive twice as often again, and can bring up anchors.' },
-  polish:    { name: 'Brass Polish', cost: 4_200_000, need: 3,
+  polish:    { name: 'Brass Polish', cost: 126000, need: 3,
                desc: 'A tin of the good stuff. Polished brass fetches more bidders: +50% brass from everything.' },
-  lighthouse:{ name: 'Tiny Lighthouse', cost: 3_000_000, kind: 'odd', need: 3,
+  lighthouse:{ name: 'Tiny Lighthouse', cost: 90000, kind: 'odd', need: 3,
                desc: 'A lighthouse for the end of the pier, knee-high to a heron. It warns no ships. Does nothing.' },
-  plaque:    { name: 'Brass Plaque', cost: 2_400_000, kind: 'odd', need: 3,
+  plaque:    { name: 'Brass Plaque', cost: 72000, kind: 'odd', need: 3,
                desc: '"Tanglewake Salvage · Proprietor: The Heron · Est. This Year." Screwed to the pier. Does nothing.' },
-  oyster:    { name: 'Oyster Knife', cost: 14_400_000, need: 4,
+  oyster:    { name: 'Oyster Knife', cost: 432000, need: 4,
                desc: 'The sea chests are crusted with oysters. Open them: +50% pearls from every chest.' },
-  deckchairs:{ name: 'Forty Deck Chairs', cost: 10_800_000, kind: 'odd', need: 4,
+  deckchairs:{ name: 'Forty Deck Chairs', cost: 324000, kind: 'odd', need: 4,
                desc: 'Striped, in rows along the breakwater, facing the sea, for an audience the heron is sure will come. Does nothing.' },
 };
 export const UP_IDS = Object.keys(UP);
@@ -141,10 +145,10 @@ export const glintCap = S => 3 + Math.floor(S.buoys / 2) + (S.ev?.id === 'regatt
 export const cormEvery = S => 30 / (S.up.sardines ? 2 : 1) / (S.up.divingbell ? 2 : 1) / (S.ev?.id === 'shoal' ? 2 : 1); // seconds per dive, per cormorant
 export const cormLift = S => 4 + 3 * S.tier + (S.up.divingbell ? 6 : 0); // heaviest thing a cormorant brings up
 export const GLINT_LIFE = 45;      // seconds before the tide carries an unclaimed glint off
-export const cormCost = S => Math.round(3000 * Math.pow(1.13, S.corm));
-export const buoyCost = S => Math.round(1800 * Math.pow(1.24, S.buoys));
+export const cormCost = S => Math.round(90 * Math.pow(1.13, S.corm));
+export const buoyCost = S => Math.round(54 * Math.pow(1.24, S.buoys));
 export const snapYards = S => 60 * (1 + S.lv.line);       // line lost with the hook when it snaps
-export const CHANDLER = 4;                                 // dollars a yard: the chandler's price for new line
+export const CHANDLER = GOODS.line.value;                   // dollars a yard: the chandler's price for new line
 export const lineCostOf = (S, id) => LINES[id].costs[id === 'pier' ? S.tier : S.lv[id]];
 export const lineMax = (S, id) => (id === 'pier' ? S.tier : S.lv[id]) >= LINES[id].costs.length;
 export const unlockedMats = S => MAT_IDS.filter(m => MATS[m].tier <= S.tier);

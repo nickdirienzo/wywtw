@@ -20,6 +20,7 @@
 // Every number here is this game's own. Nothing comes from any other game.
 import { R, pickWeighted } from '../../core/rng.mjs';
 import { createMarket } from '../../core/market.mjs';
+import { mat } from '../../goods.mjs';
 import { autoSell, priceEvent, endPriceEvent, awaySales } from '../../core/exchange.mjs';
 
 export const GOAL = 400_000;         // six figures: a works counts in plain dollars, and this is a lot of them
@@ -34,13 +35,13 @@ export const VALUE = 1.6;            // a sound part is worth about VALUE × v a
 // Scrap metal by the pound, small parts by the piece, and later the fine stuff. tier: the bay that
 // brings it in.
 export const MATS = {
-  tin:       { name: 'Tin',             unit: 'lb',        base: 0.5,  depth: 40, tier: 0 },
-  iron:      { name: 'Iron',            unit: 'lb',        base: 0.8,  depth: 40, tier: 0 },
-  smalls:    { name: 'Gears & Springs', unit: 'pieces',    base: 1.5,  depth: 20, tier: 0 },
-  brass:     { name: 'Brass',           unit: 'lb',        base: 4,    depth: 14, tier: 1 },
-  clockwork: { name: 'Clockwork',       unit: 'movements', base: 30,   depth: 5,  tier: 3 },
-  copper:    { name: 'Copper Wire',     unit: 'coils',     base: 60,   depth: 4,  tier: 4 },
-  fittings:  { name: 'Steam Fittings',  unit: 'fittings',  base: 200,  depth: 3,  tier: 5 },
+  tin:       mat('tin',       { name: 'Tin',             unit: 'lb',        depth: 40, tier: 0 }),
+  iron:      mat('iron',      { name: 'Iron',            unit: 'lb',        depth: 40, tier: 0 }),
+  smalls:    mat('smalls',    { name: 'Gears & Springs', unit: 'pieces',    depth: 20, tier: 0 }),
+  brass:     mat('brass',     { name: 'Brass',           unit: 'lb',        depth: 14, tier: 1 }),
+  clockwork: mat('clockwork', { name: 'Clockwork',       unit: 'movements', depth: 5,  tier: 3 }),
+  copper:    mat('copper',    { name: 'Copper Wire',     unit: 'coils',     per: 10, depth: 4,  tier: 4 }),   // 10 lb a coil
+  fittings:  mat('fittings',  { name: 'Steam Fittings',  unit: 'fittings',  depth: 3,  tier: 5 }),
 };
 export const MAT_IDS = Object.keys(MATS);
 

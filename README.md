@@ -24,7 +24,8 @@ Debug: add `?debug` to the URL for `window.__game`. `#skip-to-tanglewake`, `#ski
 npm test               # golden Lowmarsh sim, pacing sims, the world (travel, letters, arrangements, saves)
 npm run check          # browser check (Playwright): Lowmarsh → milestone → letter → Tanglewake → back, arrangements, offline, touch, phone
 npm run sim            # the whole coast on the world model, seeded (--two for two towns, --no-links to compare)
-node sim/tanglewake.mjs 30 3 -v     # the fishing game alone: [sitting minutes] [hours away]
+node sim/tanglewake.mjs 30 3 11 -v  # the fishing game alone: [sitting minutes] [hours away] [seed]
+node sim/pace.mjs                   # the pacing table: every town on four seeds, the coast on three
 ```
 
 ## Layout
@@ -35,6 +36,8 @@ node sim/tanglewake.mjs 30 3 -v     # the fishing game alone: [sitting minutes] 
 - `src/towns/<town>/`: each town's economy, page, music and text (Lowmarsh, Tanglewake; Tinspar,
   Pearlwick and the cove are provisional)
 - `src/text/letters.mjs`: letters; `src/pages.mjs`, `src/ui/`: browser wiring and road markers
+- `src/goods.mjs`: what every material is worth on the coast, in dollars; each town's market is
+  priced from it
 - `src/core/`: shared primitives (seeded RNG, commodity market and exchange, formatting, 1-bit drawing
   kit, tweens/particles/rope, tooltips/shop/alerts)
 - `sim/`, `tests/`: seeded sims, golden output, tests; `docs/`: design, the audit, adding a town

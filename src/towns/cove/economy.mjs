@@ -27,6 +27,7 @@
 // million earned at the fish market over the whole game.
 import { R } from '../../core/rng.mjs';
 import { createMarket } from '../../core/market.mjs';
+import { mat } from '../../goods.mjs';
 import { autoSell, priceEvent, endPriceEvent, awaySales } from '../../core/exchange.mjs';
 import * as Reef from './reef.mjs';
 
@@ -113,12 +114,12 @@ export const CON_IDS = Object.keys(CONTRACTS);
 // tier: the permit that opens it to the market. from: the reef feature it comes from.
 export const RECOVER = 25;
 export const MATS = {
-  mussels:  { name: 'Mussels',        unit: 'sacks',    base: 1,   depth: 150, tier: 0, from: 'surfaces' },
-  lobsters: { name: 'Lobsters',       unit: 'lobsters', base: 6,   depth: 60,  tier: 0, from: 'nooks' },
-  sponges:  { name: 'Sponges',        unit: 'sponges',  base: 4,   depth: 80,  tier: 1, from: 'charming surfaces' },
-  urchins:  { name: 'Sea urchins',    unit: 'trays',    base: 15,  depth: 40,  tier: 2, from: 'the sunlit shallows' },
-  coral:    { name: 'Coral cuttings', unit: 'cuttings', base: 60,  depth: 15,  tier: 2, from: 'variety' },
-  pearls:   { name: 'Pearls',         unit: 'pearls',   base: 500, depth: 3,   tier: 3, from: 'age' },
+  mussels:  mat('mussels',  { name: 'Mussels',        unit: 'sacks',    depth: 150, tier: 0, from: 'surfaces' }),
+  lobsters: mat('lobsters', { name: 'Lobsters',       unit: 'lobsters', depth: 60,  tier: 0, from: 'nooks' }),
+  sponges:  mat('sponges',  { name: 'Sponges',        unit: 'sponges',  depth: 80,  tier: 1, from: 'charming surfaces' }),
+  urchins:  mat('urchins',  { name: 'Sea urchins',    unit: 'trays',    depth: 40,  tier: 2, from: 'the sunlit shallows' }),
+  coral:    mat('coral',    { name: 'Coral cuttings', unit: 'cuttings', depth: 15,  tier: 2, from: 'variety' }),
+  pearls:   mat('pearl',    { name: 'Pearls',         unit: 'pearls',   depth: 3,   tier: 3, from: 'age' }),
 };
 export const MAT_IDS = Object.keys(MATS);
 

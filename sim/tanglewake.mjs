@@ -55,7 +55,7 @@ export function runTanglewake({ sit = 30, away = 3, seed = 11, verbose = false, 
         else if (S.inv[m] > 4 * d) T.sell(S, m, S.inv[m] - 3 * d);
       }
     }
-    if (T.ready(S)) { mark('*** $100M earned: the Leviathan (showdown) ***'); played += 150; S.ended = true; break; }
+    if (T.ready(S)) { mark('*** $3M earned: the Leviathan (showdown) ***'); played += 150; S.ended = true; break; }
     // Buying
     for (let k = 0; k < 20; k++) {
       const opts = [];
@@ -68,7 +68,7 @@ export function runTanglewake({ sit = 30, away = 3, seed = 11, verbose = false, 
       let goal = Infinity;
       for (const u of T.items(S)) if (u.kind !== 'odd') goal = Math.min(goal, u.cost);
       for (const id of Object.keys(T.LINES)) if (!T.lineMax(S, id)) goal = Math.min(goal, T.lineCostOf(S, id));
-      for (let i = opts.length - 1; i >= 0; i--) if (opts[i].rep && opts[i].c > Math.max(goal * 0.25, 5000)) opts.splice(i, 1);
+      for (let i = opts.length - 1; i >= 0; i--) if (opts[i].rep && opts[i].c > Math.max(goal * 0.25, 150)) opts.splice(i, 1);
       const pc = T.lineMax(S, 'pier') ? Infinity : T.lineCostOf(S, 'pier');
       if (pc <= incRate * 300 && S.cash < pc) for (let i = opts.length - 1; i >= 0; i--) if (opts[i].c > pc * 0.04) opts.splice(i, 1);
       if (!opts.length) break;
@@ -89,7 +89,7 @@ export const fmtT = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).pad
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const a = process.argv.slice(2).filter(x => !x.startsWith('-'));
-  const r = runTanglewake({ sit: Number(a[0] || 30), away: Number(a[1] || 3), verbose: process.argv.includes('-v') });
+  const r = runTanglewake({ sit: Number(a[0] || 30), away: Number(a[1] || 3), seed: Number(a[2] || 11), verbose: process.argv.includes('-v') });
   for (const [t, what] of r.log) if (process.argv.includes('-v') || !/^(cormorant|buoy)$/.test(what)) console.log(fmtT(t).padStart(6), what);
   console.log('\n' + r.summary);
 }

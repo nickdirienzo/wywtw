@@ -35,8 +35,10 @@ Wire it in:
 - **The business owns its money.** Nothing is shared with any other town except through an
   arrangement (`src/links.mjs`).
 - **The same money side as Lowmarsh.**
-  - Income only from selling bulk materials on the town's market. Define `MATS` (name, unit, base
-    price, depth, unlock tier) and build the market with `createMarket`.
+  - Income only from selling bulk materials on the town's market. Define `MATS` with `mat()` from
+    `src/goods.mjs` (the good, the town's unit and how many reference units it holds, a local price
+    near 1, depth, unlock tier); add a good to the table if it's new. Money is dollars. Build the
+    market with `createMarket`.
   - A broker upgrade (`autoSell`), rumours and gluts (`priceEvent`), and a "more buyers" depth line.
   - Time away like `awaySales`.
 - **Time and the ending.**

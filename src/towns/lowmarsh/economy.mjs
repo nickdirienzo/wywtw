@@ -8,6 +8,7 @@
 
 import { R, rng, setRandom, pickWeighted } from '../../core/rng.mjs';
 import { createMarket } from '../../core/market.mjs';
+import { mat } from '../../goods.mjs';
 import { fmt, money } from '../../core/fmt.mjs';
 export { rng, setRandom, fmt, money };
 
@@ -17,12 +18,12 @@ export const DONE = 0.9;            // scratched clean enough to recycle
 export const RECOVER = 25;         // seconds for a flooded price to win back two thirds of its sag
 
 export const MATS = {
-  paper:   { name: 'Paper',       unit: 'sheets',  base: 1,   depth: 120,  tier: 0 },
-  string:  { name: 'String',      unit: 'yards',   base: 1.5, depth: 160,  tier: 0 },
-  silk:    { name: 'Silk',        unit: 'panels',  base: 8,   depth: 80,  tier: 1 },
-  bamboo:  { name: 'Bamboo',      unit: 'spars',   base: 5,   depth: 100,  tier: 1 },
-  ripstop: { name: 'Ripstop',     unit: 'panels',  base: 45,  depth: 40,  tier: 3 },
-  gold:    { name: 'Gold thread', unit: 'spools',  base: 250, depth: 6,   tier: 4 },
+  paper:   mat('paper',      { name: 'Paper',       unit: 'sheets',  depth: 120,  tier: 0 }),
+  string:  mat('string',     { name: 'String',      unit: 'yards',   depth: 160,  tier: 0 }),
+  silk:    mat('silk',       { name: 'Silk',        unit: 'panels',  depth: 80,  tier: 1 }),
+  bamboo:  mat('bamboo',     { name: 'Bamboo',      unit: 'spars',   depth: 100,  tier: 1 }),
+  ripstop: mat('ripstop',    { name: 'Ripstop',     unit: 'panels',  depth: 40,  tier: 3 }),
+  gold:    mat('goldThread', { name: 'Gold thread', unit: 'spools',  depth: 6,   tier: 4 }),
 };
 export const MAT_IDS = Object.keys(MATS);
 

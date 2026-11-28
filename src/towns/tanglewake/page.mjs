@@ -460,7 +460,7 @@ const STATUS_TIPS = {
   'tw-gauge': () => ({ id: 'tw-gauge', name: 'Line tension', desc: 'How hard the line is pulling. Past the red line, the salvage scrapes. At the top, the line snaps, and the chandler charges for new line.', foot: `line strength ×${T.strength(S)} · a snap costs ${fmt(T.snapYards(S))} yards of line (${money(T.snapYards(S) * T.CHANDLER)})\nreel ${T.reelSpeed(S)} px/s` }),
   'tw-glintBox': () => ({ id: 'tw-glintBox', name: 'Glints', desc: 'Salvage under the surface, catching the light. The tide carries unclaimed ones off after a while. Buoys mark more wrecks.', foot: `one every ${secs(T.spawnEvery(S))} · room for ${T.glintCap(S)} · gone after ${T.GLINT_LIFE}s` }),
   'tw-cormBox': () => ({ id: 'tw-cormBox', name: 'Cormorants', desc: 'They dive for glints you leave, anything they can lift, and bring it up undamaged.', foot: `${S.corm} cormorants · about ${fmt(perMin())} dives a minute · lift up to weight ${T.cormLift(S)}` }),
-  'tw-meter': () => ({ id: 'tw-meter', name: 'Nine figures', desc: 'Every dollar the Harbour Auction has paid you. The heron has promised itself nine figures.', foot: `${money(S.earned)} of $100,000,000${S.tier < 4 ? '\nthe biggest things lie beyond a breakwater' : ''}` }),
+  'tw-meter': () => ({ id: 'tw-meter', name: 'Seven figures', desc: 'Every dollar the Harbour Auction has paid you. The heron has promised itself seven figures.', foot: `${money(S.earned)} of $100,000,000${S.tier < 4 ? '\nthe biggest things lie beyond a breakwater' : ''}` }),
 };
 for (const [id, f] of Object.entries(STATUS_TIPS)) tipWire($(id), f, null);
 
@@ -666,7 +666,7 @@ function hud() {
   $('tw-pierLbl').textContent = S.ended ? (S.post ? 'breakwater · open for business' : 'breakwater · engine landed') : S.show ? 'something enormous' : T.PIER_NAMES[S.tier];
   const ready = T.ready(S), rich = S.earned >= T.GOAL && !S.show && !S.ended;
   $('tw-goalNote').hidden = !rich;
-  $('tw-goalNote').textContent = ready ? 'Nine figures. Out past the breakwater, something very large is glinting…' : 'Nine figures! But the biggest thing in the harbour lies past a breakwater. Extend the pier.';
+  $('tw-goalNote').textContent = ready ? 'Seven figures. Out past the breakwater, something very large is glinting…' : 'Seven figures! But the biggest thing in the harbour lies past a breakwater. Extend the pier.';
   $('tw-faceBtn').hidden = !ready;
   $('tw-incRate').textContent = incRate > 0.05 ? `${money(incRate)}/s` : '';
 }
@@ -687,7 +687,7 @@ function tick(dt) {
   if (rateT > 0.5) { rateT = 0; incRate = incWin.length > 1 ? (S.earned - incWin[0][1]) / Math.max(1, S.t - incWin[0][0]) : 0; renderExchange(S.histT < 0.5); renderShop(); hud(); }
   else if (S.cast || S.show) hud();
   alert.step(() => S.ev == null);
-  if (T.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say('Nine figures. Out past the breakwater, something very large is glinting. Press “Hook the big one” when you’re ready.'); hud(); }
+  if (T.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say('Seven figures. Out past the breakwater, something very large is glinting. Press “Hook the big one” when you’re ready.'); hud(); }
 }
 function drawFrame(t, dt) {
   ctx.imageSmoothingEnabled = false;

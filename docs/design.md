@@ -78,10 +78,31 @@ Every business has the same money side, Lowmarsh's:
 Shared pieces are in `src/core/exchange.mjs`. A shared money side also means the towns' goods are
 comparable, which is what lets them trade.
 
+### One currency, one table of values
+
+- **Dollars everywhere.** Pearlwick no longer counts in guineas.
+- **`src/goods.mjs`** holds every material's underlying value, once: iron $0.80/lb, brass $4/lb,
+  copper $6/lb, pearls $500, string $1.50/yd, kelp $0.60/strand, and so on. Each town's market is
+  built from it: a town sells a good in its own unit (a 10 lb bar of iron, a 2.5 lb coil of copper,
+  a 20 lb brass fitting) at a local price that stays within 0.8–1.25 of the coast's, and says why
+  (Tanglewake's forge-cleaned iron is a little dear; its river pearls are a little cheaper than the
+  reef's). `tests/goods.test.mjs` holds every town to the table.
+- **Shared materials today:** iron, brass and copper (Tanglewake and Tinspar), pearls (Tanglewake
+  and Wrack Cove). Pearlwick's "silver & brass" is antiques, worth far more than their metal.
+- **Scale isn't standardised.** Businesses earn what their goods and volumes earn:
+
+| Business | Its milestone | Why that size |
+|---|---|---|
+| the flower's kite recycling | $1M | the original's numbers, kept |
+| the heron's salvage auction | $3M (was $100M) | a harbour of bicycles, bells and anchors sold at auction: bigger than a hill of kites |
+| the mole's Works | $400k | a works rebuilding from a yard nobody could clear; for review |
+| the tortoise's shop | $250,000 (was guineas) | one small shop, high-value pieces, few of them |
+| the crab's reef | 18 fathoms to the surface | not money: an island (it earns ~$2.7M of rent on the way) |
+
 ## Wealth and ownership
 
 - **Each business has its own finances.** The Lowmarsh business's money is the flower's ("Seven
-  figures for the flower"). Tanglewake's is the heron's ("Nine figures for the heron").
+  figures for the flower"). Tanglewake's is the heron's ("Seven figures for the heron").
 - **The player helps decide and grow, but owns nothing.**
 - **No shared wallet, no player fortune, no leaderboard.**
 - **Number-go-up stays,** inside each business.
@@ -207,6 +228,15 @@ pass.
 
 ## Economic balance: changes in this revision
 
+- **One currency and one table of values** (above). Tanglewake was rescaled by ×0.03: every price,
+  cost and its goal ($100M → $3M), so its curve is unchanged; its metal prices then moved to the
+  table's (iron −2%, copper +4%, brass −1%; pearls exact). Over 16 seeds its sim time went from a
+  mean of 106.4 to 108.6 minutes. Lowmarsh, Tinspar, Pearlwick and Wrack Cove kept their prices
+  exactly (the golden test still passes); their sims are unchanged. The arrangements matter a
+  little more to the heron now: the flower's string costs it about $50k of $3M.
+- **The chandler's line** is a good too: cheap cotton at 12¢ a yard, against braided kite string
+  at $1.50.
+
 - **Lowmarsh:** unchanged. The golden test still reproduces the original's sim line for line.
 - **Tanglewake:**
   - Still self-contained: it starts from $0 and needs nothing from Lowmarsh.
@@ -227,13 +257,14 @@ pass.
 | | sim minutes | scale |
 |---|---|---|
 | Lowmarsh | ~79 | $1M (the original's numbers) |
-| Tanglewake, alone | ~93–126 (seeds 11–14) | $100M |
-| Tinspar | ~84–91 (in the campaign, seeds 7–9) | $400k |
-| Pearlwick | ~74 | 250,000 guineas |
+| Tanglewake, alone | ~110 (seeds 11–14; 97–114 over 16 seeds) | $3M |
+| Tinspar | ~80–90 | $400k |
+| Pearlwick | ~69–76 | $250,000 |
 | Wrack Cove | ~69–73 | 18 fathoms; ~$2.7M earned on the way |
-| the whole coast, with arrangements | ~6.9–7.6 h | |
+| the whole coast, with arrangements | ~6.9–7.8 h (seeds 7–9) | |
 
-`npm run sim` plays all five towns on the world model (`--two` for the first two, `--no-links` to
+`node sim/pace.mjs` prints this table (each town on seeds 11–14, the coast on seeds 7–9, what each
+arrangement paid): run it before and after a balance change. `npm run sim` plays all five towns on the world model (`--two` for the first two, `--no-links` to
 compare without arrangements). Each town also has its own sim (`node sim/<town>.mjs`).
 
 ## Code
@@ -298,8 +329,13 @@ game, which becomes Lowmarsh (a finished hill opens the road).
 - **Letters.** How many, how often? Photographs? Replies?
 - **The fifth town.** Wrack Cove (the reef) is the prototype's answer: it puts things *into* the
   water. Its name is a placeholder.
-- **Money scales.** Each town was built standalone, so the units differ ($1M, $100M, $400k, 250k
-  guineas, a reef 18 fathoms high). Is that charming or confusing?
+- **Ambitions, not just wealth.** Every proprietor already has a physical finale behind the money:
+  the Tremendous kite cleaned, the traction engine landed, the Great Engine stripped, the Hall's
+  mirror restored, the reef an island. Only the crab's goal is the physical thing itself. Should
+  the others' be too, with money as a step towards it (the flower's seminar, the heron's engine
+  returned to Tinspar, the mole's Works open for business, the tortoise's…)? A writing and design
+  question more than a systems one.
+- **Tinspar's scale.** $400k for an industrial works, smaller than a kite recycler. Kept for now.
 - **Music** for the three provisional towns.
 - **The campaign's end:** what counts as a self-sustaining network?
 - **Writing:** the editorial pass, starting with the `text.mjs` files.

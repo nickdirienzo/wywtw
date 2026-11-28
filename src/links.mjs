@@ -7,6 +7,7 @@
 //   - while supplied, gives the buyer a modest effect, kept in S.boost (the economies read it).
 // A small buffer smooths supply: the effect lasts while there's up to a minute of supply in hand.
 import { TOWNS } from './towns.mjs';
+import { GOODS } from './goods.mjs';
 
 const BUFFER = 60;   // seconds of supply an arrangement can hold
 
@@ -30,7 +31,7 @@ export const LINKS = {
     letter: 'offer:kelp',
     ready: W => W.towns.tanglewake?.kelp >= 40 && W.towns.lowmarsh.wormN >= 1,
     rate: W => 0.04 * Math.max(1, W.towns.lowmarsh.wormN),                    // strands a second: the worms work through it
-    price: () => 0.6,                                                         // a fair price for something nobody else wants
+    price: () => GOODS.kelp.value,                                            // a fair price for something nobody else wants
     have: W => W.towns.tanglewake.kelp,
     take: (W, q) => { W.towns.tanglewake.kelp -= q; },
     effect: (W, on) => { (W.towns.lowmarsh.boost ||= {}).worms = on ? 1.5 : 1; },

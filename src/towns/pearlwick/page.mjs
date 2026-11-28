@@ -10,14 +10,14 @@ import { createDraw, line, textSprite } from '../../core/draw.mjs';
 import { createParticles, createShake, ease } from '../../core/anim.mjs';
 import { tipWire, showTip, hideTip, tipOpenFor, createShop, createLog, createAlert, drawSpark, reduced, pick } from '../../core/ui.mjs';
 import { createExchange } from '../../core/exchange.mjs';
-import { fmt } from '../../core/fmt.mjs';
+import { fmt, money } from '../../core/fmt.mjs';
 import { clock } from '../../core/fmt.mjs';
 
 // Walnut ink on old ivory, brass and baize for the accents, a rose-taupe desktop: an antiques shop.
 export const PAL = { INK: '#4a3428', PAPER: '#f6efe2', PINK: '#d9a84e', MINT: '#9cc3a2', THISTLE: '#c9b3a8' };
 const { INK, PAPER, PINK: BRASS, MINT: BAIZE, THISTLE: TAUPE } = PAL;
 const W = E.W, H = E.H, WALL = 104;
-export const gns = n => n === 1 ? '1 gn' : (n < 10 ? n.toFixed(1).replace(/\.0$/, '') : Math.round(n).toLocaleString('en-GB')) + ' gns';
+export const gns = money;   // (Pearlwick once counted in guineas; the coast uses one currency now)
 const cap = s => s[0].toUpperCase() + s.slice(1);
 const an = s => (/^[aeiouéAEIOU]/.test(s) ? 'an ' : 'a ') + s;
 
@@ -65,12 +65,12 @@ app.root.innerHTML = `
   </div>
   <div class="pw-acts" id="${ID}-acts"></div>
   <div class="market" id="${ID}-xwin" hidden>
-    <div class="mhead"><b>The Pearlwick Trade · <span id="${ID}-cash">0 gns</span></b><span class="xnote" id="${ID}-xnote"></span></div>
+    <div class="mhead"><b>The Pearlwick Trade · <span id="${ID}-cash">$0</span></b><span class="xnote" id="${ID}-xnote"></span></div>
     <div class="xrows" id="${ID}-xrows"></div>
     <div class="stock" id="${ID}-stock"></div>
   </div>
   <div class="meter" id="${ID}-meter" tabindex="0" aria-describedby="tip">
-    <div class="lbl"><span>A quarter of a million guineas: <b id="${ID}-earned">0 gns</b> of 250,000 gns taken</span><span id="${ID}-incRate"></span></div>
+    <div class="lbl"><span>A quarter of a million dollars: <b id="${ID}-earned">$0</b> of $250,000 taken</span><span id="${ID}-incRate"></span></div>
     <div class="track"><b id="${ID}-meterFill"></b></div>
     <div class="goalnote" id="${ID}-goalNote" hidden></div>
     <button type="button" class="mac def facebtn" id="${ID}-faceBtn" hidden>Open the Pier Ballroom</button>
@@ -665,7 +665,7 @@ const STATUS_TIPS = {
   boxBox: () => ({ id: 'boxBox', name: 'The clearance box', desc: 'House clearances arrive here, one thing at a time. Contacts bring them sooner; grander houses bring finer things.', foot: `one every ${E.arriveEvery(S).toFixed(1)}s · room for ${E.boxCap(S)}` }),
   apprBox: () => ({ id: 'apprBox', name: 'Apprentices', desc: `They take the simple things out of the box (up to ${E.apprMax(S)} shards), and restore them slowly and not quite straight. Junk they recycle. They keep working when the shop is shut.`, foot: `${S.appr} apprentices · ${S.apprMade} pieces restored so far` }),
   repBox: () => ({ id: 'repBox', name: 'Reputation', desc: 'Good restorations get talked about on the promenade. Reputation brings buyers: every market is deeper, so prices sag less when you sell. Over-polished or crooked work lowers it.', foot: `${Math.round(S.rep)} of 100 · markets ×${E.repDepth(S).toFixed(2)} deeper` }),
-  meter: () => ({ id: 'meter', name: 'A quarter of a million guineas', desc: 'Every guinea the shop has taken. The tortoise has promised itself a quarter of a million, and then something rather grander than a teapot.', foot: `${gns(S.earned)} of ${gns(E.GOAL)}${S.tier < 4 ? '\nthe finest things come from the Hall' : ''}` }),
+  meter: () => ({ id: 'meter', name: 'A quarter of a million dollars', desc: 'Every dollar the shop has taken. The tortoise has promised itself a quarter of a million, and then something rather grander than a teapot.', foot: `${gns(S.earned)} of ${gns(E.GOAL)}${S.tier < 4 ? '\nthe finest things come from the Hall' : ''}` }),
 };
 for (const [id, f] of Object.entries(STATUS_TIPS)) tipWire($(id), f, null);
 
@@ -909,7 +909,7 @@ function tick(dt) {
   if (rateT > 0.25) { rateT = 0; incRate = incWin.length > 1 ? (S.earned - incWin[0][1]) / Math.max(1, S.t - incWin[0][0]) : 0; renderMarket(S.histT < 0.3); renderShop(); hud(); acts(); }
   gauge();
   alert.step(() => S.ev == null);
-  if (E.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say('A quarter of a million guineas. And in the Hall’s last box, wrapped in a duster: the keys to the Pier Ballroom. Press “Open the Pier Ballroom” when you’re ready.'); hud(); }
+  if (E.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say('A quarter of a million dollars. And in the Hall’s last box, wrapped in a duster: the keys to the Pier Ballroom. Press “Open the Pier Ballroom” when you’re ready.'); hud(); }
 }
 let autoT = 0;
 function drawFrame(t, dt) {

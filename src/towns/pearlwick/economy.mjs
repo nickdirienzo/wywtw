@@ -16,12 +16,13 @@
 // only seller, each sale sags the price, and it climbs back. Later an apprentice restores the simple
 // things (slowly, imperfectly) and an auctioneer sells the easy part of anything at a good price.
 //
-// Money is guineas; the goal is a quarter of a million. Randomness only through R().
+// Money is dollars, like everywhere on the coast; the goal is a quarter of a million. Randomness only through R().
 import { R, pickWeighted } from '../../core/rng.mjs';
 import { createMarket } from '../../core/market.mjs';
+import { mat } from '../../goods.mjs';
 import { autoSell, priceEvent, endPriceEvent, awaySales } from '../../core/exchange.mjs';
 
-export const GOAL = 250_000;          // guineas taken at the shop, all time: a quarter of a million
+export const GOAL = 250_000;          // dollars taken at the shop, all time: a quarter of a million
 export const W = 400, H = 260;        // the page's canvas; positions below are in its pixels
 export const DAY = 120;               // seconds from opening to dusk: the evening auction sells at dusk
 
@@ -85,7 +86,7 @@ export const KINDS = {
 };
 export const KIND_IDS = Object.keys(KINDS).filter(k => !KINDS[k].special);
 
-export const TIER_BASE = [4, 13, 38, 105, 460];     // a typical restored piece, guineas
+export const TIER_BASE = [4, 13, 38, 105, 460];     // a typical restored piece, dollars
 export const TIERS = ['bungalows', 'villas', 'the rectory', 'the manor', 'the Hall'];
 // What each object is made of (its look, and what recycling it yields).
 export const STUFF = {
@@ -107,13 +108,13 @@ export const MAKERS = {
 // ---------- The trade: what the shop sells ----------
 // Every restored piece becomes units of its category; everything recycled becomes oddments.
 export const MATS = {
-  oddments:  { name: 'Oddments',         unit: 'boxes',  base: 0.4, depth: 30, tier: 0 },
-  bricabrac: { name: 'Bric-à-brac',      unit: 'pieces', base: 4,   depth: 5,  tier: 0 },
-  china:     { name: 'Fine China',       unit: 'pieces', base: 14,  depth: 4,  tier: 1 },
-  silver:    { name: 'Silver & Brass',   unit: 'pieces', base: 16,  depth: 4,  tier: 1 },
-  clocks:    { name: 'Clocks',           unit: 'pieces', base: 45,  depth: 3,  tier: 2 },
-  glass:     { name: 'Glassware',        unit: 'lots',   base: 120, depth: 3,  tier: 3 },
-  objets:    { name: "Objets d'Art",     unit: 'pieces', base: 480, depth: 2,  tier: 4 },
+  oddments:  mat('oddments',  { name: 'Oddments',         unit: 'boxes',  depth: 30, tier: 0 }),
+  bricabrac: mat('bricabrac', { name: 'Bric-à-brac',      unit: 'pieces', depth: 5,  tier: 0 }),
+  china:     mat('china',     { name: 'Fine China',       unit: 'pieces', depth: 4,  tier: 1 }),
+  silver:    mat('silver',    { name: 'Silver & Brass',   unit: 'pieces', depth: 4,  tier: 1 }),
+  clocks:    mat('clocks',    { name: 'Clocks',           unit: 'pieces', depth: 3,  tier: 2 }),
+  glass:     mat('glassware', { name: 'Glassware',        unit: 'lots',   depth: 3,  tier: 3 }),
+  objets:    mat('objets',    { name: "Objets d'Art",     unit: 'pieces', depth: 2,  tier: 4 }),
 };
 export const MAT_IDS = Object.keys(MATS);
 export const CAT = {
