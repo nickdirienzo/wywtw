@@ -5,11 +5,13 @@
 // Kites blow onto Tumble Hill caked in mud. Scratch the mud off (the page measures real pixels; the
 // sim models it) and the kite is recycled into scrap. Scrap sells on the Scrap Exchange, whose prices
 // drift on their own and sag when you sell a lot of one thing at once (you are the only supplier).
+// Names and descriptions come from text.mjs (the town's words); the numbers are here.
 
 import { R, rng, setRandom, pickWeighted } from '../../core/rng.mjs';
 import { createMarket } from '../../core/market.mjs';
 import { mat } from '../../goods.mjs';
 import { fmt, money } from '../../core/fmt.mjs';
+import { TEXT } from './text.mjs';
 export { rng, setRandom, fmt, money };
 
 export const GOAL = 1_000_000;      // dollars earned, all time: the seven figures
@@ -17,84 +19,85 @@ export const KITE_AREA = 15000;     // mud on a paper diamond, in canvas pixels 
 export const DONE = 0.9;            // scratched clean enough to recycle
 export const RECOVER = 25;         // seconds for a flooded price to win back two thirds of its sag
 
+const SCRAP = TEXT.market.scrap, KITE = TEXT.playing.kites, G = TEXT.growing, C = TEXT.catalogue, EV = TEXT.events;
 export const MATS = {
-  paper:   mat('paper',      { name: 'Paper',       unit: 'sheets',  depth: 120,  tier: 0 }),
-  string:  mat('string',     { name: 'String',      unit: 'yards',   depth: 160,  tier: 0 }),
-  silk:    mat('silk',       { name: 'Silk',        unit: 'panels',  depth: 80,  tier: 1 }),
-  bamboo:  mat('bamboo',     { name: 'Bamboo',      unit: 'spars',   depth: 100,  tier: 1 }),
-  ripstop: mat('ripstop',    { name: 'Ripstop',     unit: 'panels',  depth: 40,  tier: 3 }),
-  gold:    mat('goldThread', { name: 'Gold thread', unit: 'spools',  depth: 6,   tier: 4 }),
+  paper:   mat('paper',      { name: SCRAP.paper,       unit: 'sheets',  depth: 120,  tier: 0 }),
+  string:  mat('string',     { name: SCRAP.string,      unit: 'yards',   depth: 160,  tier: 0 }),
+  silk:    mat('silk',       { name: SCRAP.silk,        unit: 'panels',  depth: 80,  tier: 1 }),
+  bamboo:  mat('bamboo',     { name: SCRAP.bamboo,      unit: 'spars',   depth: 100,  tier: 1 }),
+  ripstop: mat('ripstop',    { name: SCRAP.ripstop,     unit: 'panels',  depth: 40,  tier: 3 }),
+  gold:    mat('goldThread', { name: SCRAP.gold,  unit: 'spools',  depth: 6,   tier: 4 }),
 };
 export const MAT_IDS = Object.keys(MATS);
 
 export const KITES = {
-  diamond: { name: 'paper diamond',  tier: 0, area: 1.0,  yield: { paper: 4, string: 2 } },
-  delta:   { name: 'silk delta',     tier: 1, area: 1.12, yield: { silk: 3, bamboo: 1, string: 3 } },
-  box:     { name: 'box kite',       tier: 2, area: 1.25, yield: { bamboo: 12, paper: 10, silk: 6, string: 8 } },
-  stunt:   { name: 'stunt kite',     tier: 3, area: 1.3,  yield: { ripstop: 7, bamboo: 6, string: 12 } },
-  dragon:  { name: 'dragon kite',    tier: 4, area: 1.55, yield: { gold: 2, silk: 16, ripstop: 5, string: 16 } },
+  diamond: { name: KITE.diamond,  tier: 0, area: 1.0,  yield: { paper: 4, string: 2 } },
+  delta:   { name: KITE.delta,     tier: 1, area: 1.12, yield: { silk: 3, bamboo: 1, string: 3 } },
+  box:     { name: KITE.box,       tier: 2, area: 1.25, yield: { bamboo: 12, paper: 10, silk: 6, string: 8 } },
+  stunt:   { name: KITE.stunt,     tier: 3, area: 1.3,  yield: { ripstop: 7, bamboo: 6, string: 12 } },
+  dragon:  { name: KITE.dragon,    tier: 4, area: 1.55, yield: { gold: 2, silk: 16, ripstop: 5, string: 16 } },
 };
 export const KITE_IDS = Object.keys(KITES);
 
 // Leveled lines: one cell each in the shop, with a count.
 export const LINES = {
-  stalk:  { name: 'Grow Taller', costs: [150, 2500, 30000, 220000],
-            levels: ['Grow Taller', 'Grow Taller', 'Grow Taller', 'Grow Taller'] },
-  scrape: { name: 'Scraper', costs: [40, 900, 9000, 70000, 400000], radius: [11, 13, 16, 19, 23, 28],
-            levels: ['Thorn File', 'Leaf Edge', 'Second Leaf', 'Old Rake', 'Petal Comb'] },
-  steady: { name: 'Steady Stem', costs: [70, 1500, 16000, 120000, 600000], speed: [380, 480, 610, 760, 950, 1150],
-            levels: ['Lolly Stick', 'Twine Brace', 'Bamboo Stake', 'Trellis', 'Posture Coach'] },
-  advert: { name: 'Advertise', costs: [300, 5000, 50000, 300000], depth: [1, 2.5, 6, 15, 40],
-            levels: ['SCRAP WANTED sign', 'Classified ad', 'Billboard', 'Newsletter'] },
+  stalk:  { name: G.stalk.line.text, costs: [150, 2500, 30000, 220000],
+            levels: [G.stalk.line.text, G.stalk.line.text, G.stalk.line.text, G.stalk.line.text] },
+  scrape: { name: G.scrape.name.text, costs: [40, 900, 9000, 70000, 400000], radius: [11, 13, 16, 19, 23, 28],
+            levels: G.scrape.levels.text },
+  steady: { name: G.steady.name.text, costs: [70, 1500, 16000, 120000, 600000], speed: [380, 480, 610, 760, 950, 1150],
+            levels: G.steady.levels.text },
+  advert: { name: G.advert.name.text, costs: [300, 5000, 50000, 300000], depth: [1, 2.5, 6, 15, 40],
+            levels: G.advert.levels.text },
 };
-export const STALK_NAMES = ['knee-high', 'waist-high', 'head-high', 'lamp-post-high', 'cloud-high'];
+export const STALK_NAMES = G.stalk.heights.text;
 
 // One-time upgrades. kind: 'odd' is a silly one-off. need: stalk tier required to show.
 export const UP = {
-  mirror:   { name: 'Affirmation Mirror', cost: 25, kind: 'odd', need: 0,
-              desc: 'A shard of mirror propped against a stone, for morning affirmations. Does nothing to the economy.' },
-  ticker:   { name: 'Ticker Tape', cost: 60, need: 0,
-              desc: 'A strip of kite paper that remembers prices. Every scrap gets a two-minute price chart, so you can sell at the top.' },
-  patch:    { name: 'Patch Kit', cost: 220, need: 0,
-              desc: 'Glue and offcuts. A tear costs the kite 4% of its grade instead of 7%.' },
-  worms:    { name: 'Worm Hotel', cost: 1200, need: 1,
-              desc: 'A cosy layer of leaf litter. Every earthworm cleans twice as fast.' },
-  press:    { name: 'Sail Press', cost: 450, need: 1,
-              desc: 'Two flat stones. Flattened paper goes further: +50% paper from every kite.' },
-  splitter: { name: 'Bamboo Splitter', cost: 2200, need: 1,
-              desc: 'Split a cracked spar into two good ones: +50% bamboo from every kite.' },
-  testimonial: { name: 'Worm Testimonial', cost: 800, kind: 'odd', need: 1,
-              desc: 'A satisfied customer, on the record. Pinned to the stalk. Does nothing.' },
-  magpie:   { name: 'Magpie Broker', cost: 6500, need: 2,
-              desc: 'A magpie in a little visor. Every few seconds it sells the easy part of any scrap that is trading at or above its usual price, and keeps going while you are away.' },
-  vane:     { name: 'Weathervane', cost: 9000, need: 2,
-              desc: 'A tin rooster on the top leaf. Sky events blow in about half as often again.' },
-  iron:     { name: 'Silk Iron', cost: 8000, need: 2,
-              desc: 'A warm flat stone for the creases: +50% silk from every kite.' },
-  vision:   { name: 'Vision Board', cost: 5000, kind: 'odd', need: 2,
-              desc: 'Kite paper, glue and a dream: a picture of a million dollars, and forty folding chairs, full. Does nothing.' },
-  compost:  { name: 'Compost Heap', cost: 30000, need: 3,
-              desc: 'The worms eat the mud and make more soil, which makes more worms happy. Every earthworm cleans twice as fast again.' },
-  shears:   { name: 'Ripstop Shears', cost: 35000, need: 3,
-              desc: 'Cut round the tears instead of through them: +50% ripstop from every kite.' },
-  snail:    { name: 'Detective Snail', cost: 25000, kind: 'odd', need: 3,
-              desc: 'Hire a snail to find out who L.K.C. is. Does nothing, slowly.' },
-  lanyard:  { name: 'VIP Lanyard', cost: 20000, kind: 'odd', need: 3,
-              desc: 'Woven from the best string. For the first attendee of the seminar. Does nothing (yet).' },
-  tweezers: { name: 'Gold Tweezers', cost: 120000, need: 4,
-              desc: 'Pick the gold thread out of the knots: +50% gold thread from every dragon kite.' },
-  chairs:   { name: 'Forty Folding Chairs', cost: 90000, kind: 'odd', need: 4,
-              desc: 'Set out on the hilltop for the seminar, in rows. For the attendees. Who will come. Does nothing.' },
+  mirror:   { name: C.mirror.text, cost: 25, kind: 'odd', need: 0,
+              desc: C.mirror.desc.text },
+  ticker:   { name: C.ticker.text, cost: 60, need: 0,
+              desc: C.ticker.desc.text },
+  patch:    { name: C.patch.text, cost: 220, need: 0,
+              desc: C.patch.desc.text },
+  worms:    { name: C.worms.text, cost: 1200, need: 1,
+              desc: C.worms.desc.text },
+  press:    { name: C.press.text, cost: 450, need: 1,
+              desc: C.press.desc.text },
+  splitter: { name: C.splitter.text, cost: 2200, need: 1,
+              desc: C.splitter.desc.text },
+  testimonial: { name: C.testimonial.text, cost: 800, kind: 'odd', need: 1,
+              desc: C.testimonial.desc.text },
+  magpie:   { name: C.magpie.text, cost: 6500, need: 2,
+              desc: C.magpie.desc.text },
+  vane:     { name: C.vane.text, cost: 9000, need: 2,
+              desc: C.vane.desc.text },
+  iron:     { name: C.iron.text, cost: 8000, need: 2,
+              desc: C.iron.desc.text },
+  vision:   { name: C.vision.text, cost: 5000, kind: 'odd', need: 2,
+              desc: C.vision.desc.text },
+  compost:  { name: C.compost.text, cost: 30000, need: 3,
+              desc: C.compost.desc.text },
+  shears:   { name: C.shears.text, cost: 35000, need: 3,
+              desc: C.shears.desc.text },
+  snail:    { name: C.snail.text, cost: 25000, kind: 'odd', need: 3,
+              desc: C.snail.desc.text },
+  lanyard:  { name: C.lanyard.text, cost: 20000, kind: 'odd', need: 3,
+              desc: C.lanyard.desc.text },
+  tweezers: { name: C.tweezers.text, cost: 120000, need: 4,
+              desc: C.tweezers.desc.text },
+  chairs:   { name: C.chairs.text, cost: 90000, kind: 'odd', need: 4,
+              desc: C.chairs.desc.text },
 };
 export const UP_IDS = Object.keys(UP);
 
 export const EVENTS = {
-  gust:    { name: 'Gust', secs: 30 },     // kites arrive three times as fast
-  rain:    { name: 'Drizzle', secs: 40 },  // worms come up: twice as fast
-  dew:     { name: 'Heavy Dew', secs: 30 },// soft mud: scraper half again as wide
-  rumour:  { name: 'Rumour', secs: 45 },   // one scrap's price ×1.8
-  glut:    { name: 'Glut', secs: 45 },     // one scrap's price ×0.55
-  fireball:{ name: 'Fireball', secs: 12 }, // a slow Taurid: the valley looks up and lets go: a kite shower
+  gust:    { name: EV.gust.name.text, secs: 30 },     // kites arrive three times as fast
+  rain:    { name: EV.rain.name.text, secs: 40 },  // worms come up: twice as fast
+  dew:     { name: EV.dew.name.text, secs: 30 },// soft mud: scraper half again as wide
+  rumour:  { name: EV.rumour.name.text, secs: 45 },   // one scrap's price ×1.8
+  glut:    { name: EV.glut.name.text, secs: 45 },     // one scrap's price ×0.55
+  fireball:{ name: EV.fireball.name.text, secs: 12 }, // a slow Taurid: the valley looks up and lets go: a kite shower
 };
 
 // The Scrap Exchange: a core market over the scrap table. Advertising deepens every scrap.

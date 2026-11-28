@@ -5,11 +5,40 @@ import * as Sprites from '../../../vendor/kit/sprites.mjs';
 import { scale } from '../../../vendor/kit/audio.mjs';
 import * as E from './economy.mjs';
 import { tipWire, showTip, hideTip, tipOpenFor } from '../../core/ui.mjs';
-import { TEAR_LINES, RECYCLE_LINES, LKC_LINES, WORM_LINES, SNAIL_LINES, BUY_LINES, STALK_LINES, STALK_DESC, LINE_LINES, EV_TEXT } from './text.mjs';
+import { line as words, nth, all as alts } from '../../text/line.mjs';
+import { TEXT } from './text.mjs';
+const { arrival: A0, playing: P, growing: G, catalogue: C, market: M, events: EV, finale: F0, ending: END, after: AFTER, away: AWAY, interface: UI } = TEXT;
 
 export function createLowmarsh(app) {
 
 const $ = id => document.getElementById(id);
+// The town's words in the page (index.html leaves these empty): filled in before anything else reads them.
+function fillPage() {
+  const sec = document.querySelector('section[data-for="lowmarsh"]');
+  sec.querySelector('.bar h2').textContent = words(UI.heading);
+  sec.querySelector('.bar .bar-r').innerHTML = words(UI.business);
+  $('stage').setAttribute('aria-label', words(UI.stage));
+  $('kiteBox').innerHTML = words(UI.status.kite);
+  $('gauge').querySelector('span').textContent = words(UI.status.gauge);
+  $('queueBox').innerHTML = words(UI.status.queue);
+  $('wormBox').innerHTML = words(UI.status.worms);
+  $('xwin').querySelector('.mhead b').innerHTML = words(M.name);
+  $('meter').querySelector('.lbl span').innerHTML = words(UI.meter);
+  $('faceBtn').textContent = words(F0.face);
+  const end = $('ending'), p = end.querySelectorAll('.body p');
+  end.querySelector('.bar h2').textContent = words(END.title);
+  p[0].textContent = words(END.found);
+  p[1].textContent = words(END.sail);
+  p[2].innerHTML = words(END.club);
+  p[3].innerHTML = words(END.coming);
+  p[4].textContent = words(END.rhyme);
+  p[5].textContent = words(END.waders);
+  $('againBtn').textContent = words(END.again);
+  $('cwinTitle').textContent = words(UI.catalogue.title);
+  $('cwin').querySelector('.close').setAttribute('aria-label', words(UI.catalogue.close));
+  $('bought').querySelector('summary').innerHTML = words(C.shelf.summary);
+}
+fillPage();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const INK = '#74569b', PAPER = '#f7ffae', PINK = '#ffb3cb', MINT = '#96fbc7', THISTLE = '#d8bfd8';
 
@@ -249,7 +278,7 @@ const KITE_DRAW = {
     g.fillStyle = PAPER; g.fillRect(x + 14, y + 22, w - 28, h - 44);
     g.fillStyle = INK; g.fillRect(x, y, w, 3); g.fillRect(x, y + h - 3, w, 3); g.fillRect(x, y, 3, h); g.fillRect(x + w - 3, y, 3, h);
     g.fillRect(x + 14, y + 22, w - 28, 2); g.fillRect(x + 14, y + h - 24, w - 28, 2);
-    const t1 = textSprite('THANK YOU, FLOWER!', 22), t2 = textSprite('SAME AGAIN NEXT YEAR?', 16), t3 = textSprite('· L.K.C. ·', 14);
+    const [s1, s2, s3] = alts(F0.sail), t1 = textSprite(s1, 22), t2 = textSprite(s2, 16), t3 = textSprite(s3, 14);
     g.drawImage(t1, Math.round(W / 2 - 30 - t1.width / 2 + 30), y + 34);
     g.drawImage(t2, Math.round(W / 2 - t2.width / 2), y + 70);
     g.drawImage(t3, Math.round(W / 2 - t3.width / 2), y + 98);
@@ -458,7 +487,7 @@ function scratchAt(x0, y0, x1, y1) {
     ptr.lastTear = now;
     if (S.show) { S.show.grade = Math.max(0.3, S.show.grade - E.tearCost(S)); S.show.tears++; S.tears++; } else E.tear(S);
     drawTear(x1, y1); sfx.tear(); $('gauge').classList.remove('rip'); void $('gauge').offsetWidth; $('gauge').classList.add('rip');
-    if (S.tears === 1 || Math.random() < 0.15) say(pick(TEAR_LINES), true);
+    if (S.tears === 1 || Math.random() < 0.15) say(pick(alts(P.tear)), true);
   }
   if (n > 0) {
     scratchN += n;
@@ -517,14 +546,14 @@ const with_ = (patch) => { const s = { ...S, lv: { ...S.lv }, up: { ...S.up }, e
 const STATUS_TIPS = {
   kiteBox: () => {
     const k = curKite();
-    const type = S.show ? 'the Tremendous' : k ? E.KITES[k.type].name : 'no kite yet';
-    return { id: 'kiteBox', name: S.show ? 'The Tremendous' : 'The kite on the board', desc: `Drag across it to scratch the mud off. At ${Math.round(E.DONE * 100)}% clean it is recycled into scrap, and every tear takes ${Math.round(E.tearCost(S) * 100)}% off its grade (and its scrap).`,
-      foot: `${type} · ${Math.round((k?.clean || 0) * 100)}% clean · grade ${Math.round((k?.grade ?? 1) * 100)}%${k && !S.show ? `\nworth about ${money(E.kiteValue(S, k.type) * k.grade)} at usual prices` : ''}` };
+    const T = UI.tips.kite, type = S.show ? words(F0.kite) : k ? E.KITES[k.type].name : words(T.none);
+    return { id: 'kiteBox', name: S.show ? words(F0.kite.tipName) : words(T.name), desc: words(T.desc, Math.round(E.DONE * 100), Math.round(E.tearCost(S) * 100)),
+      foot: `${words(T.foot, type, Math.round((k?.clean || 0) * 100), Math.round((k?.grade ?? 1) * 100))}${k && !S.show ? `\n${words(T.worth, money(E.kiteValue(S, k.type) * k.grade))}` : ''}` };
   },
-  gauge: () => ({ id: 'gauge', name: 'Scratching speed', desc: 'How fast your petal is moving. Past the line, a droopy petal goes through the sail. Steady Stem moves the line.', foot: `tears above ${E.tearSpeed(S)} px/s${S.show ? ' · a third of that in a gust' : ''}\nscraper ${Math.round(E.radius(S) * 2)} px wide${S.ev?.id === 'dew' ? ' (dew!)' : ''}` }),
-  queueBox: () => ({ id: 'queueBox', name: 'Kites on the wind', desc: 'The Tramontane drops runaway kites on the hill. They wait in the air until the board is free. Snag Lines catch more of them.', foot: `one every ${secs(E.arriveEvery(S))} · room for ${E.queueCap(S)}` }),
-  wormBox: () => ({ id: 'wormBox', name: 'Earthworms', desc: 'They eat the mud off whatever is on the board, all on their own, and never tear anything.', foot: `${S.wormN} worms · about ${pm(perMin(S))} ${E.KITES[tierKite(S)].name}s a minute${S.ev?.id === 'rain' ? ' (drizzle: doubled)' : ''}` }),
-  meter: () => ({ id: 'meter', name: 'Seven figures', desc: 'Every dollar the Exchange has ever paid you. The seminar promises a million.', foot: `${money(S.earned)} of $1,000,000${S.tier < 4 ? '\nthe biggest kites fly cloud-high' : ''}` }),
+  gauge: () => { const T = UI.tips.gauge; return { id: 'gauge', name: words(T.name), desc: words(T.desc), foot: `${words(T.tears, E.tearSpeed(S))}${S.show ? ` · ${words(T.inGust)}` : ''}\n${words(T.scraper, Math.round(E.radius(S) * 2))}${S.ev?.id === 'dew' ? ` (${words(T.dew)})` : ''}` }; },
+  queueBox: () => { const T = UI.tips.queue; return { id: 'queueBox', name: words(T.name), desc: words(T.desc), foot: words(T.foot, secs(E.arriveEvery(S)), E.queueCap(S)) }; },
+  wormBox: () => { const T = UI.tips.worms; return { id: 'wormBox', name: words(T.name), desc: words(T.desc), foot: `${words(T.foot, S.wormN, pm(perMin(S)), E.KITES[tierKite(S)].name)}${S.ev?.id === 'rain' ? ` (${words(T.rain)})` : ''}` }; },
+  meter: () => { const T = UI.tips.meter; return { id: 'meter', name: words(T.name), desc: words(T.desc), foot: `${words(T.foot, money(S.earned))}${S.tier < 4 ? `\n${words(T.notTall)}` : ''}` }; },
 };
 for (const [id, f] of Object.entries(STATUS_TIPS)) tipWire($(id), f, null);
 
@@ -534,8 +563,8 @@ const xEls = {};
 let sellN = 0, xSig = '';
 function sellTip(m) {
   const q = S.inv[m], unit = E.price(S, m), d = E.depth(S, m);
-  return { id: 'sell:' + m, group: 'sell', name: `Sell ${E.MATS[m].name.toLowerCase()}`, desc: `Sells all you have. You are the Exchange’s only supplier: the more you sell at once, the further the price sags, and it climbs back in about ${E.RECOVER}s.`,
-    foot: `${fmt(q)} ${E.MATS[m].unit} → ${money(E.quote(S, m))}\nnow ${money(unit)} each · usually ${money(E.MATS[m].base)}\nthe price halves after ${fmt(d * Math.LN2)} ${E.MATS[m].unit}` };
+  return { id: 'sell:' + m, group: 'sell', name: words(M.sellTip.name, E.MATS[m].name.toLowerCase()), desc: words(M.sellTip.desc, E.RECOVER),
+    foot: words(M.sellTip.foot, fmt(q), E.MATS[m].unit, money(E.quote(S, m)), money(unit), money(E.MATS[m].base), fmt(d * Math.LN2)) };
 }
 function buildExchange() {
   const mats = E.unlockedMats(S), sig = mats.join('|');
@@ -543,8 +572,8 @@ function buildExchange() {
   xSig = sig; xrows.innerHTML = '';
   for (const m of mats) {
     const row = document.createElement('div'); row.className = 'xrow';
-    row.innerHTML = `<div class="nm"><b>${E.MATS[m].name}</b><small></small></div><div class="pr"><span></span><small></small></div><canvas width="50" height="18"></canvas><button type="button" class="sell" aria-describedby="tip">Sell</button>`;
-    const btn = row.querySelector('.sell');
+    row.innerHTML = `<div class="nm"><b>${E.MATS[m].name}</b><small></small></div><div class="pr"><span></span><small></small></div><canvas width="50" height="18"></canvas><button type="button" class="sell" aria-describedby="tip"></button>`;
+    const btn = row.querySelector('.sell'); btn.textContent = words(M.sell);
     tipWire(btn, () => sellTip(m), () => doSell(m), { onceTouch: true });
     xrows.append(row);
     xEls[m] = { row, held: row.querySelector('.nm small'), pr: row.querySelector('.pr span'), arrow: row.querySelector('.pr small'), spark: row.querySelector('canvas'), btn };
@@ -554,9 +583,9 @@ function doSell(m) {
   if (S.inv[m] < 0.5 || over()) { sfx.deny(); return; }
   const q = S.inv[m], got = E.sell(S, m);
   sfx.sell(sellN++);
-  $('xnote').textContent = `Sold ${fmt(q)} ${E.MATS[m].unit} of ${E.MATS[m].name.toLowerCase()} → L.K.C. · ${money(got)}`;
-  if (sellN === 1) say('Sold to someone called L.K.C. The flower is delighted to have a client.');
-  else if (Math.random() < 0.08) say(pick(LKC_LINES));
+  $('xnote').textContent = words(M.sold, fmt(q), E.MATS[m].unit, E.MATS[m].name.toLowerCase(), money(got));
+  if (sellN === 1) say(words(A0.firstSale));
+  else if (Math.random() < 0.08) say(pick(alts(M.lkc)));
   save(); renderShop(); hud();
 }
 function drawSpark(m) {
@@ -580,11 +609,11 @@ function renderExchange(full) {
     const el = xEls[m], f = E.fair(S, m), base = E.MATS[m].base;
     el.held.textContent = `${fmt(S.inv[m])} ${E.MATS[m].unit}`;
     el.pr.textContent = money(E.price(S, m));
-    el.arrow.textContent = S.ev?.mat === m ? (S.ev.id === 'rumour' ? '▲ rumour' : '▼ glut') : f >= base * 1.08 ? '▲ high' : f <= base * 0.92 ? '▼ low' : 'usual';
+    el.arrow.textContent = words(M.trend[S.ev?.mat === m ? (S.ev.id === 'rumour' ? 'rumour' : 'glut') : f >= base * 1.08 ? 'high' : f <= base * 0.92 ? 'low' : 'usual']);
     el.row.classList.toggle('rise', S.ev?.mat === m && S.ev.id === 'rumour');
     el.row.classList.toggle('fall', S.ev?.mat === m && S.ev.id === 'glut');
     const can = S.inv[m] >= 0.5;
-    el.btn.textContent = can ? `Sell ${money(E.quote(S, m))}` : 'Sell';
+    el.btn.textContent = can ? words(M.sell.amount, money(E.quote(S, m))) : words(M.sell);
     el.btn.setAttribute('aria-disabled', String(!can));
     if (full) drawSpark(m);
   }
@@ -596,50 +625,48 @@ const shop = $('shop');
 const newUntil = {};
 let shopSig = null;
 function lineEffect(id, s, s2) {
-  if (id === 'scrape') return `scraper ${Math.round(E.radius(s) * 2)} → ${Math.round(E.radius(s2) * 2)} px wide`;
-  if (id === 'steady') return `tears above ${E.tearSpeed(s)} → ${E.tearSpeed(s2)} px/s`;
-  if (id === 'advert') return `price halves after ${fmt(E.depth(s, 'paper') * Math.LN2)} → ${fmt(E.depth(s2, 'paper') * Math.LN2)} sheets of paper (every scrap ×${(E.depthMult(s2) / E.depthMult(s)).toFixed(1)})`;
-  if (id === 'stalk') { const k = E.KITE_IDS[s2.tier]; return `new: ${E.KITES[k].name}s, worth about ${money(E.kiteValue(s2, k))} each`; }
+  if (id === 'scrape') return words(G.scrape.effect, Math.round(E.radius(s) * 2), Math.round(E.radius(s2) * 2));
+  if (id === 'steady') return words(G.steady.effect, E.tearSpeed(s), E.tearSpeed(s2));
+  if (id === 'advert') return words(G.advert.effect, fmt(E.depth(s, 'paper') * Math.LN2), fmt(E.depth(s2, 'paper') * Math.LN2), (E.depthMult(s2) / E.depthMult(s)).toFixed(1));
+  if (id === 'stalk') { const k = E.KITE_IDS[s2.tier]; return words(G.stalk.effect, E.KITES[k].name, money(E.kiteValue(s2, k))); }
   return '';
 }
 function lineTip(id) {
   const L = E.LINES[id], lv = id === 'stalk' ? S.tier : S.lv[id];
   const s2 = with_(s => { if (id === 'stalk') s.tier++; else s.lv[id]++; });
-  const name = id === 'stalk' ? `Grow ${E.STALK_NAMES[S.tier + 1]}` : L.levels[lv];
-  const desc = id === 'stalk' ? STALK_DESC[S.tier] : id === 'scrape' ? `A wider scraper takes more mud off with every stroke.` : id === 'steady' ? 'A steadier stem: you can scratch faster before the petal tears the sail.' : 'More buyers for scrap: every price sags less when you sell a lot at once.';
-  return { id: 'l:' + id, name, desc, foot: `${lineEffect(id, S, s2)}\n${money(E.lineCostOf(S, id))} · level ${lv + 1} of ${L.costs.length}` };
+  const name = id === 'stalk' ? words(G.stalk.name, E.STALK_NAMES[S.tier + 1]) : L.levels[lv];
+  const desc = id === 'stalk' ? nth(G.stalk.desc, S.tier) : words(G[id].desc);
+  return { id: 'l:' + id, name, desc, foot: `${lineEffect(id, S, s2)}\n${words(G.levelFoot, money(E.lineCostOf(S, id)), lv + 1, L.costs.length)}` };
 }
 function upEffect(id) {
   const s2 = with_(s => { s.up[id] = 1; });
   const mat = { press: 'paper', splitter: 'bamboo', iron: 'silk', shears: 'ripstop', tweezers: 'gold' }[id];
-  if (mat) { const k = E.KITE_IDS.find(k => E.KITES[k].yield[mat] && E.KITES[k].tier <= Math.max(S.tier, E.MATS[mat].tier)) || 'diamond'; const q = E.KITES[k].yield[mat]; return `${E.MATS[mat].unit} of ${mat} from a ${E.KITES[k].name}: ${fmt(q * E.yieldMult(S, mat))} → ${fmt(q * E.yieldMult(s2, mat))}`; }
-  if (id === 'worms' || id === 'compost') return `the worms clean ${pm(perMin(S))} → ${pm(perMin(s2))} kites a minute`;
-  if (id === 'patch') return `a tear costs ${Math.round(E.tearCost(S) * 100)}% → ${Math.round(E.tearCost(s2) * 100)}% of the grade`;
-  if (id === 'ticker') return 'price charts: none → two minutes of every scrap';
-  if (id === 'magpie') return 'selling while you scratch (and while you’re away, at three quarters, not half): no → yes';
-  if (id === 'vane') return 'a sky event about every 100s → 66s';
+  if (mat) { const k = E.KITE_IDS.find(k => E.KITES[k].yield[mat] && E.KITES[k].tier <= Math.max(S.tier, E.MATS[mat].tier)) || 'diamond'; const q = E.KITES[k].yield[mat]; return words(C.shared.yieldEffect, E.MATS[mat].unit, mat, E.KITES[k].name, fmt(q * E.yieldMult(S, mat)), fmt(q * E.yieldMult(s2, mat))); }
+  if (id === 'worms' || id === 'compost') return words(C.shared.wormEffect, pm(perMin(S)), pm(perMin(s2)));
+  if (id === 'patch') return words(C.patch.effect, Math.round(E.tearCost(S) * 100), Math.round(E.tearCost(s2) * 100));
+  if (id === 'ticker' || id === 'magpie' || id === 'vane') return words(C[id].effect);
   return '';
 }
 function upTip(u) {
   let foot = `${money(u.cost)}`;
-  if (u.kind === 'odd') foot += ' · does very little';
+  if (u.kind === 'odd') foot = words(C.shared.oddFoot, foot);
   const fx = upEffect(u.id);
   return { id: u.id, name: u.name, desc: u.desc, foot: fx ? `${fx}\n${foot}` : foot };
 }
-const wormTip = () => { const s2 = with_(s => { s.wormN++; }); return { id: 'r:worm', name: 'Earthworm', desc: 'Dig one up and put it to work. It eats the mud off the kite on the board, all on its own, and never tears anything.', foot: `the worms clean ${pm(perMin(S))} → ${pm(perMin(s2))} kites a minute\nyou have ${S.wormN} · ${money(E.wormCost(S))}` }; };
-const snagTip = () => { const s2 = with_(s => { s.lines++; }); return { id: 'r:snag', name: 'Snag Line', desc: 'Another length of recycled string between the leaves. It catches more of the kites the wind blows past.', foot: `a kite every ${secs(E.arriveEvery(S))} → ${secs(E.arriveEvery(s2))} · room for ${E.queueCap(S)} → ${E.queueCap(s2)}\nyou have ${S.lines} · ${money(E.lineCost(S))}` }; };
+const wormTip = () => { const s2 = with_(s => { s.wormN++; }); return { id: 'r:worm', name: words(C.worm.tipName), desc: words(C.worm.desc), foot: words(C.worm.foot, pm(perMin(S)), pm(perMin(s2)), S.wormN, money(E.wormCost(S))) }; };
+const snagTip = () => { const s2 = with_(s => { s.lines++; }); return { id: 'r:snag', name: words(C.snag.tipName), desc: words(C.snag.desc), foot: words(C.snag.foot, secs(E.arriveEvery(S)), secs(E.arriveEvery(s2)), E.queueCap(S), E.queueCap(s2), S.lines, money(E.lineCost(S))) }; };
 // Things show up once they are within reach (and stay).
 const near = c => S.earned >= c * 0.3 || S.cash >= c * 0.5;
 function cells() {
   const out = [];
   if (over()) return out;
   const vis = (id, c) => S.seen.includes(id) || near(c);
-  if (E.snagOpen(S) && vis('r:snag', E.lineCost(S))) out.push({ id: 'r:snag', name: 'Snag Lines', count: () => S.lines, cost: () => E.lineCost(S), tip: snagTip, go: () => buyRep('snag') });
-  if (E.wormsOpen(S) && vis('r:worm', E.wormCost(S))) out.push({ id: 'r:worm', name: 'Earthworms', count: () => S.wormN, cost: () => E.wormCost(S), tip: wormTip, go: () => buyRep('worm') });
+  if (E.snagOpen(S) && vis('r:snag', E.lineCost(S))) out.push({ id: 'r:snag', name: words(C.snag), count: () => S.lines, cost: () => E.lineCost(S), tip: snagTip, go: () => buyRep('snag') });
+  if (E.wormsOpen(S) && vis('r:worm', E.wormCost(S))) out.push({ id: 'r:worm', name: words(C.worm), count: () => S.wormN, cost: () => E.wormCost(S), tip: wormTip, go: () => buyRep('worm') });
   for (const id of ['stalk', 'scrape', 'steady', 'advert']) {
     if (E.lineMax(S, id) || (id === 'advert' && S.tier < 1)) continue;
     if (!vis('l:' + id, E.lineCostOf(S, id))) continue;
-    out.push({ id: 'l:' + id, name: id === 'stalk' ? `Grow ${E.STALK_NAMES[S.tier + 1]}` : E.LINES[id].name, count: id === 'stalk' ? null : () => S.lv[id], cost: () => E.lineCostOf(S, id), tip: () => lineTip(id), go: () => buyLine(id), big: id === 'stalk' });
+    out.push({ id: 'l:' + id, name: id === 'stalk' ? words(G.stalk.name, E.STALK_NAMES[S.tier + 1]) : E.LINES[id].name, count: id === 'stalk' ? null : () => S.lv[id], cost: () => E.lineCostOf(S, id), tip: () => lineTip(id), go: () => buyLine(id), big: id === 'stalk' });
   }
   for (const u of E.items(S).sort((a, b) => a.cost - b.cost)) if (vis(u.id, u.cost)) out.push({ id: u.id, odd: u.kind === 'odd', name: u.name, cost: () => u.cost, tip: () => upTip(u), go: () => doBuy(u.id) });
   return out;
@@ -661,7 +688,7 @@ function renderShop() {
       tipWire(b, () => b._c.tip(), () => { if (b.getAttribute('aria-disabled') !== 'true') b._c.go(); else sfx.deny(); });
       b._c = c; shop.append(b);
     }
-    if (!all.length && !over() && S.kites > 0) { const p = document.createElement('p'); p.className = 'none'; p.textContent = 'Nothing yet. Keep scratching, keep selling.'; shop.append(p); }
+    if (!all.length && !over() && S.kites > 0) { const p = document.createElement('p'); p.className = 'none'; p.textContent = words(C.nothingYet); shop.append(p); }
   } else for (const b of shop.querySelectorAll('button.up')) { const c = all.find(x => x.id === b._c.id); if (c) b._c = c; }
   const now = performance.now(); let n = 0;
   for (const b of shop.querySelectorAll('button.up')) {
@@ -672,7 +699,7 @@ function renderShop() {
     const isNew = (newUntil[c.id] || 0) > now;
     b.classList.toggle('new', isNew);
     let tag = b.querySelector('.tag');
-    if (isNew && !tag) { tag = document.createElement('i'); tag.className = 'tag'; tag.textContent = 'new'; b.append(tag); }
+    if (isNew && !tag) { tag = document.createElement('i'); tag.className = 'tag'; tag.textContent = words(C.newTag); b.append(tag); }
     if (!isNew && tag) tag.remove();
   }
   $('afford').textContent = n ? `· ${n}` : '';
@@ -684,25 +711,25 @@ function buyRep(k) {
   const ok = k === 'worm' ? E.buyWorm(S) : E.buySnag(S);
   if (!ok) { sfx.deny(); return; }
   delete newUntil[k === 'worm' ? 'r:worm' : 'r:snag']; sfx.buy();
-  if (k === 'worm' && S.wormN === 1) say('Earthworm, my friend, here’s the mud. Eat your fill. / You’re not an employee. You’re a guru-in-skill.', true);
-  else if (k === 'snag' && S.lines === 1) say('A line of old string, tied from leaf to leaf. It catches the next kite that blows past.');
-  else if (k === 'worm' && Math.random() < 0.12) say(pick(WORM_LINES));
+  if (k === 'worm' && S.wormN === 1) say(words(C.worm.first), true);
+  else if (k === 'snag' && S.lines === 1) say(words(C.snag.first));
+  else if (k === 'worm' && Math.random() < 0.12) say(pick(alts(P.worms)));
   save(); renderShop(); hud();
 }
 function buyLine(id) {
   if (!E.buyLine(S, id)) { sfx.deny(); return; }
   delete newUntil['l:' + id]; hideTip();
   if (id === 'stalk') {
-    sfx.stalk(); say(STALK_LINES[S.tier - 1], true);
+    sfx.stalk(); say(nth(G.stalk.grown, S.tier - 1), true);
     xSig = ''; skyCache = null;
     if (music) { lastKey = musicKey(); music.update(); }
-  } else { sfx.buy(); say(LINE_LINES[id][S.lv[id] - 1], true); }
+  } else { sfx.buy(); say(nth(G[id].bought, S.lv[id] - 1), true); }
   save(); renderShop(); hud(); renderExchange(true);
 }
 function doBuy(id) {
   if (!E.buy(S, id)) { sfx.deny(); return; }
   delete newUntil[id]; hideTip(); sfx.buy();
-  say(BUY_LINES[id], true);
+  say(words(C[id].bought), true);
   if (id === 'snail') S.snailT = S.t;
   save(); renderShop(); hud(); renderExchange(true);
 }
@@ -712,7 +739,7 @@ const shelfEl = $('bought');
 const ui = app.ui, saveUi = () => app.saveUi();
 shelfEl.open = !!ui.bought;
 shelfEl.addEventListener('toggle', () => { if (!shelfEl.open) hideTip(true); if (!!ui.bought === shelfEl.open) return; ui.bought = shelfEl.open; saveUi(); });
-const boughtTip = u => ({ id: 'bought:' + u.id, name: u.name, desc: u.desc, joke: BUY_LINES[u.id] ? `“${BUY_LINES[u.id]}”` : '', foot: u.kind === 'odd' ? 'Bought · did very little' : 'Bought', inline: true });
+const boughtTip = u => ({ id: 'bought:' + u.id, name: u.name, desc: u.desc, joke: C[u.id]?.bought ? `“${words(C[u.id].bought)}”` : '', foot: words(u.kind === 'odd' ? C.shelf.oddFoot : C.shelf.foot), inline: true });
 let shelfSig = null;
 function renderShelf() {
   const list = over() ? [] : E.bought(S);
@@ -738,7 +765,7 @@ function renderShelf() {
 // ---------- Sky events: classic Mac alerts over the hill ----------
 const alertEl = $('alert');
 let alertBar = null, alertUntil = 0, alertLen = 1;
-function showAlert(title, text, rhyme, { icon = ALERT_ICON, until = 0, ok = 'OK' } = {}) {
+function showAlert(title, text, rhyme, { icon = ALERT_ICON, until = 0, ok = words(EV.ok) } = {}) {
   alertEl.innerHTML = '';
   const ic = Sprites.scaleUp(icon, 2); ic.className = 'icon'; alertEl.append(ic);
   const h = document.createElement('h3'); h.textContent = title; alertEl.append(h);
@@ -754,7 +781,8 @@ function showAlert(title, text, rhyme, { icon = ALERT_ICON, until = 0, ok = 'OK'
   alertEl.hidden = false;
 }
 function eventStarted() {
-  const ev = S.ev, [t, txt, rh] = EV_TEXT[ev.id](ev.mat);
+  const ev = S.ev, T = EV[ev.id], scrap = ev.mat && E.MATS[ev.mat].name;
+  const [t, txt, rh] = [words(T.title), words(T.says, ev.id === 'glut' ? scrap.toLowerCase() : scrap), words(T.rhyme)];
   sfx.alert(); if (ev.id === 'gust' || ev.id === 'fireball') sfx.gust();
   showAlert(t, txt, rh, { icon: ev.id === 'fireball' ? FIRE_ICON : ALERT_ICON, until: ev.until });
   if (ev.id === 'fireball') fireball = { t: 0 };
@@ -769,8 +797,8 @@ function startShowdown() {
   S.cur = null; E.startShowdown(S); board = null;
   $('faceBtn').hidden = true; alertEl.hidden = true;
   sfx.gust(); sfx.alert();
-  say('You’ve huffed and you’ve puffed and you’ve brought me your best. / Now bring me the big one. I’m ready. I’m blessed.', true);
-  showAlert('The Tremendous', 'The Tramontane’s last gale brings the Lowmarsh festival kite, the biggest kite in the valley, down on the hill. Scratch it clean. In a gust, hold still or go very gently: the wind makes the sail tear easily, and blows mud back on. The earthworms have gone underground until it passes.', '', { ok: 'Ready' });
+  say(words(F0.begin), true);
+  showAlert(words(F0.alert.title), words(F0.alert.says), '', { ok: words(F0.alert.ok) });
   if (music) { lastKey = musicKey(); music.update(); }
   save(); renderShop(); hud();
 }
@@ -793,9 +821,9 @@ function finishKite() {
   const parts = Object.entries(res.got).map(([m, q]) => `+${fmt(q)} ${m}`);
   if (!floaters.length || floaters[floaters.length - 1].t > 0.8) floaters.push({ x: CX, y: CY - 30, t: 0, text: parts.slice(0, 3).join(' ') });
   if (byWorm) sfx.wormDone(); else sfx.recycle();
-  if (S.kites === 1) say(`Clean! The ${E.KITES[type].name} goes in the scrap pile. Sell it on the Exchange.`);
-  else if (S.kites === 3) say('A kite in the mud is a gift in disguise. / Scratch off the failure, and money will rise.', true);
-  else if (logT > 14 && Math.random() < 0.25) say(pick(RECYCLE_LINES), true);
+  if (S.kites === 1) say(words(A0.firstClean, E.KITES[type].name));
+  else if (S.kites === 3) say(words(A0.thirdKite), true);
+  else if (logT > 14 && Math.random() < 0.25) say(pick(alts(P.recycled)), true);
   board = null; E.nextKite(S);
   save(); renderExchange(true); renderShop(); hud();
 }
@@ -811,9 +839,9 @@ function finishShowdown() {
 // ---------- HUD ----------
 function hud() {
   const k = curKite();
-  $('kiteName').textContent = S.show ? 'the Tremendous' : k ? E.KITES[k.type].name : 'waiting for the wind';
+  $('kiteName').textContent = S.show ? words(F0.kite) : k ? E.KITES[k.type].name : words(UI.status.noKite);
   $('kiteClean').parentElement.classList.toggle('idle', !k);
-  $('kiteClean').textContent = `${Math.min(100, Math.floor((k?.clean || 0) * 100))}% clean`;
+  $('kiteClean').textContent = words(UI.status.clean, Math.min(100, Math.floor((k?.clean || 0) * 100)));
   $('kiteGrade').textContent = `${Math.round((k?.grade ?? 1) * 100)}%`;
   $('queueN').textContent = S.show ? '—' : S.queue;
   $('queueRate').textContent = `1 / ${secs(E.arriveEvery(S))}`;
@@ -823,10 +851,10 @@ function hud() {
   const shownEarned = S.ended ? Math.max(S.earned, E.GOAL) : S.earned;
   $('earned').textContent = money(Math.min(shownEarned, 1e9));
   $('meterFill').style.width = `${Math.min(100, shownEarned / E.GOAL * 100)}%`;
-  $('stalkLbl').textContent = S.ended ? (S.post ? 'cloud-high · season two' : 'cloud-high · seminar in session') : S.show ? 'the last gale' : E.STALK_NAMES[S.tier];
+  $('stalkLbl').textContent = S.ended ? (S.post ? words(AFTER.height) : words(END.height)) : S.show ? words(F0.height) : E.STALK_NAMES[S.tier];
   const ready = E.ready(S), rich = S.earned >= E.GOAL && !S.show && !S.ended;
   $('goalNote').hidden = !rich;
-  $('goalNote').textContent = ready ? 'Seven figures. The wind is picking up…' : 'Seven figures! But the biggest kite of all only flies cloud-high. Grow taller.';
+  $('goalNote').textContent = ready ? words(F0.ready) : words(F0.notTall);
   $('faceBtn').hidden = !ready;
   $('incRate').textContent = incRate > 0.05 ? `${money(incRate)}/s` : '';
 }
@@ -850,26 +878,26 @@ let endKite = null;
 function end(resumed) {
   S.ended = true; S.show = null; save();
   $('ending').hidden = false; app.shopState('lowmarsh', { open: false }); $('xwin').hidden = true; alertEl.hidden = true;
-  $('chairWord').textContent = S.up.chairs ? 'the forty folding chairs' : 'chairs they brought themselves';
+  $('chairWord').textContent = words(S.up.chairs ? END.chairs.bought : END.chairs.none);
   const mins = Math.floor((S.t || 0) / 60);
   const time = mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}m` : `${mins}m`;
   const grade = Math.round((S.grade ?? 1) * 100);
-  $('endStats').textContent = `${time} on the hill · ${fmt(S.kites)} kites recycled · ${money(Math.max(S.earned, E.GOAL))} earned · the Tremendous at ${grade}% grade`;
+  $('endStats').textContent = words(END.stats, time, fmt(S.kites), money(Math.max(S.earned, E.GOAL)), grade);
   $('endStats').hidden = !S.kites;
   if (!resumed) {
     sfx.finale();
-    say('I knew they would come. It was all in my vision. / Take notes, little ones: wilting’s a decision.', true);
+    say(words(F0.done), true);
     if (music) { lastKey = musicKey(); music.update(); }
-    app.finished('lowmarsh', [`⏱ ${time}`, `💰 ${money(Math.max(S.earned, E.GOAL))} earned`, `🪁 ${fmt(S.kites)} kites`, `🌬 Tremendous at ${grade}%`]);
+    app.finished('lowmarsh', [words(END.record.time, time), words(END.record.earned, money(Math.max(S.earned, E.GOAL))), words(END.record.kites, fmt(S.kites)), words(END.record.grade, grade)]);
     setTimeout(() => $('ending').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), 600);
-  } else say('The Lowmarsh Kite Club, all of them, in the folding chairs. The seminar is going very well.');
+  } else say(words(END.resumed));
   hud();
 }
 // Same again next year: the hill keeps going (its postgame).
 $('againBtn').addEventListener('click', () => {
   $('ending').hidden = true; board = null;
   S.post = true; save();
-  say('Same again next year? Of course. / The hill keeps on turning. So does the course.', true);
+  say(words(AFTER.again), true);
   renderExchange(true); renderShop(); hud();
   if (music) { lastKey = musicKey(); music.update(); }
   scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
@@ -883,7 +911,7 @@ function tick(dt) {
   logT += dt;
   if (o.ev === 'start') eventStarted();
   if (o.ev === 'end') renderExchange(true);
-  if (o.magpie) { sfx.coin(); const [m, q, got] = o.magpie[0]; $('xnote').textContent = `🐦 The magpie sold ${fmt(q)} ${E.MATS[m].unit} of ${E.MATS[m].name.toLowerCase()} → L.K.C. · ${money(o.magpie.reduce((a, x) => a + x[2], 0))}`; if (Math.random() < 0.05) say('The magpie sells a little of everything, at the top, and keeps a shiny coin for itself.'); }
+  if (o.magpie) { sfx.coin(); const [m, q, got] = o.magpie[0]; $('xnote').textContent = words(M.magpie.sold, fmt(q), E.MATS[m].unit, E.MATS[m].name.toLowerCase(), money(o.magpie.reduce((a, x) => a + x[2], 0))); if (Math.random() < 0.05) say(words(M.magpie.aside)); }
   if (o.arrived && S.queue === 1 && !S.cur) sfx.unlock();
   // the board
   if (!S.show && !S.cur && board == null && E.nextKite(S)) { board = null; }
@@ -899,13 +927,13 @@ function tick(dt) {
   } else if (S.cur && S.cur.clean >= E.DONE) {
     board.mctx.clearRect(0, 0, W, H); finishKite();
   }
-  if (S.snailT != null && S.t - S.snailT > 90 && (S.snailN || 0) < SNAIL_LINES.length) { S.snailT = S.t; say(SNAIL_LINES[S.snailN = (S.snailN || 0) + 1, S.snailN - 1]); }
-  wormLineT += dt; if (S.wormN && wormLineT > 150 && logT > 20) { wormLineT = 0; if (Math.random() < 0.5) say(pick(WORM_LINES)); }
+  if (S.snailT != null && S.t - S.snailT > 90 && (S.snailN || 0) < alts(C.snail.reports).length) { S.snailT = S.t; S.snailN = (S.snailN || 0) + 1; say(nth(C.snail.reports, S.snailN - 1)); }
+  wormLineT += dt; if (S.wormN && wormLineT > 150 && logT > 20) { wormLineT = 0; if (Math.random() < 0.5) say(pick(alts(P.worms))); }
   // income rate (a 20 s window)
   rateT += dt; incWin.push([S.t, S.earned]); while (incWin.length && S.t - incWin[0][0] > 20) incWin.shift();
   if (rateT > 0.5) { rateT = 0; incRate = incWin.length > 1 ? (S.earned - incWin[0][1]) / Math.max(1, S.t - incWin[0][0]) : 0; renderExchange(S.histT < 0.5); renderShop(); hud(); }
   if (alertUntil && alertBar) { const f = Math.max(0, (alertUntil - S.t) / alertLen); alertBar.style.width = `${f * 100}%`; if (f <= 0 && S.ev == null) { alertEl.hidden = true; alertUntil = 0; } }
-  if (E.ready(S) && !$('faceBtn').dataset.said) { $('faceBtn').dataset.said = '1'; sfx.alert(); say('A million! The wind is picking up. Something very big is on its way. Press “Face the gale” when you’re ready.'); hud(); }
+  if (E.ready(S) && !$('faceBtn').dataset.said) { $('faceBtn').dataset.said = '1'; sfx.alert(); say(words(F0.readySay)); hud(); }
   const mk = musicKey(); if (mk !== lastKey) { lastKey = mk; if (music) music.update(); }
 }
 function draw(t, dt) {
@@ -938,10 +966,10 @@ function draw(t, dt) {
     }
     if (S.wormN > 5 && board.worms[0]) ctx.drawImage(textSprite(`×${S.wormN}`, 10), Math.round(board.worms[0].x) + 6, Math.round(board.worms[0].y) - 12);
   } else if (!S.show) {
-    ctx.drawImage(textSprite('waiting for the wind…', 12), 104, 120);
+    ctx.drawImage(textSprite(words(UI.waiting), 12), 104, 120);
   }
-  if (S.show && gale.warn) ctx.drawImage(textSprite('GUST INCOMING', 16), 128, 8);
-  if (S.show && gale.gust) ctx.drawImage(textSprite('GUST! GENTLY…', 16), 136, 8);
+  if (S.show && gale.warn) ctx.drawImage(textSprite(words(F0.gustIncoming), 16), 128, 8);
+  if (S.show && gale.gust) ctx.drawImage(textSprite(words(F0.gusting), 16), 136, 8);
   // the scraper: a ring that goes jagged near tearing speed
   if (ptr.x > -50 && (ptr.inside || ptr.on) && !(ptr.touch && !ptr.on)) {
     const r = E.radius(S) * (S.show ? 1.15 : 1), hot = ptr.on && ptr.speed > E.tearSpeed(S) * 0.8;
@@ -957,7 +985,7 @@ function draw(t, dt) {
   const f = Math.min(1.5, ptr.speed / lim);
   $('gaugeFill').style.width = `${f / 1.5 * 100}%`;
   $('gauge').classList.toggle('hot', f > 0.8);
-  $('gaugeWord').textContent = f > 1 ? 'rip!' : f > 0.8 ? 'careful' : 'steady';
+  $('gaugeWord').textContent = words(UI.status.speed[f > 1 ? 'rip' : f > 0.8 ? 'careful' : 'steady']);
 }
 function drawFloaters(dt) {
   for (const fl of floaters) {
@@ -977,15 +1005,15 @@ async function init() {
     Sprites.register('the hill', sky());
   }
   if (S.ended && !S.post) end(true);
-  else if (S.kites === 0) say('Kites keep landing on Tumble Hill, all caked in mud. Drag across the kite to scratch the mud off. Gently.');
-  else say(S.post ? 'Back on Tumble Hill. The worms have been busy, and the Kite Club waves.' : 'Back on the hill. The wind has been busy.');
+  else if (S.kites === 0) say(words(A0.welcome));
+  else say(words(S.post ? AWAY.backSeasonTwo : AWAY.back));
   renderExchange(true); renderShop(); hud();
 }
 // Coming back from another town: rebuild the board from the kite's saved progress.
 function show() { board = null; skyCache = null; xSig = ''; shopSig = null; shelfSig = null; renderExchange(true); renderShop(); hud(); }
 function awayNote(got) {
   if (!got || !got.kites) return null;
-  return `Tumble Hill: your ${S.wormN} earthworms cleaned ${fmt(got.kites)} kites, and L.K.C. bought the scrap${S.up.magpie ? ' from the magpie' : ''}: ${money(got.cash)}.`;
+  return words(S.up.magpie ? AWAY.noteMagpie : AWAY.note, S.wormN, fmt(got.kites), money(got.cash));
 }
 // What the column badge counts: affordable things in the catalogue.
 const affordable = () => over() ? 0 : cells().filter(canBuy).length;
