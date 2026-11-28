@@ -47,14 +47,9 @@ fictional-computer direction. For each part: **keep**, **remove** or **adapt**. 
 
 ## Provisional towns (out of scope)
 
-Tinspar (Scrap), Pearlwick (Polish) and the cove (Sink) were prototyped under the previous
-direction.
-
-- **Not reachable in the game.** They aren't in `src/towns.mjs`.
-- **Kept on file.** Their folders, sims and tests stay in the repository, and their headless tests
-  still run, as reference for when those towns are designed again.
-- **Their pages are out of date.** They use the superseded "built window" contract, and their
-  titles and framing belong to the old direction.
+Tinspar (Scrap), Pearlwick (Polish) and a reef-building cove (Sink) were prototyped under the previous
+direction. They've been removed from the repository; git history has them if their ideas are wanted
+when those towns are designed again.
 
 ## Interconnection: the foundations
 

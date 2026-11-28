@@ -34,8 +34,6 @@ node sim/tanglewake.mjs 30 3 -v     # the fishing game alone: [sitting minutes] 
 - `src/text/letters.mjs`: letters; `src/pages.mjs`, `src/ui/`: browser wiring and road markers
 - `src/core/`: shared primitives (seeded RNG, commodity market and exchange, formatting, 1-bit drawing
   kit, tweens/particles/rope, tooltips/shop/alerts)
-- `src/towns/{tinspar,pearlwick,cove}/`: provisional prototypes from an earlier direction, not in the
-  game (see `docs/revision-audit.md`)
 - `sim/`, `tests/`: seeded sims, golden output, tests; `docs/`: design, the audit, adding a town
 
 ## License

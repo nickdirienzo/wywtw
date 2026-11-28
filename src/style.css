@@ -206,12 +206,6 @@
   dialog.win { margin: auto; }
   @media (max-width: 560px) { #apps .bar .bar-r { display: none; } #apps .bar h2 { max-width: calc(100% - 50px); } }
 
-  /* Pages that build their own panel (the shelved prototypes) */
-  [data-for][data-off] { display: none !important; }
-  canvas.scene { display: block; width: min(100%, calc((100vh - var(--chrome, 360px)) * 400 / 260)); min-width: min(100%, 400px); height: auto; margin: 0 auto;
-    image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-  canvas.scene:focus-visible { outline: 2px dashed var(--ink); outline-offset: -4px; }
-
   /* ================= PROVISIONAL INTERFACE (for the art director's review) =================
      No operating-system chrome: a title, the coast road, plain controls; panels with a plain heading
      instead of striped title bars. The pixel art, palettes and dithering are kept as they were. */

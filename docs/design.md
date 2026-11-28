@@ -46,8 +46,7 @@ desktop, no applications.
 | Pearlwick | antique restoration | provisional | appraise, restore or recycle, fit the pieces | antiques, collectibles |
 | (fifth, TBD) | a distinct salvage activity, perhaps maritime | provisional | | |
 
-Only Lowmarsh and Tanglewake are in scope. Tinspar, Pearlwick and a reef-building cove were
-prototyped under the previous direction. They're kept on file, out of the game (see the audit).
+Only Lowmarsh and Tanglewake are in scope. The other towns are provisional concepts, not built.
 
 Every town has:
 
@@ -231,8 +230,6 @@ pass.
   loop). `src/pages.mjs`: each town's page, music and marker. `src/ui/markers.mjs`: road markers.
 - **`src/towns/<town>/`:** a town's economy (rules, no DOM), page, music, text and art. Towns stay
   independently testable; they share only `src/core/` and the vendored kit.
-- **`src/towns/prototypes.mjs`:** registry for the shelved Tinspar, Pearlwick and cove prototypes,
-  for their tests only.
 - `docs/town-contract.md` says what a town must provide.
 
 ### Saves
@@ -249,8 +246,7 @@ game, which becomes Lowmarsh (a finished hill opens the road).
   - Tanglewake pacing on three seeds;
   - both towns back to back;
   - the world (fresh state, the milestone letter, travel and progress, separate money, background
-    and offline, both arrangements, pausing, the postcard, saves, the original game's save);
-  - the shelved prototypes' headless tests.
+    and offline, both arrangements, pausing, the postcard, saves, the original game's save).
 - **`npm run check`** (browser):
   - the milestone path: Lowmarsh → scratch → conclusion → the heron's letter → travel → fish →
     travel back (the hill kept working) → an arrangement → reload;
