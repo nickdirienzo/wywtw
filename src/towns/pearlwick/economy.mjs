@@ -21,6 +21,11 @@ import { R, pickWeighted } from '../../core/rng.mjs';
 import { createMarket } from '../../core/market.mjs';
 import { mat } from '../../goods.mjs';
 import { autoSell, priceEvent, endPriceEvent, awaySales } from '../../core/exchange.mjs';
+import { all } from '../../text/line.mjs';
+import { TEXT } from './text.mjs';
+
+// Every name below that the player reads comes from text.mjs; the numbers stay here.
+const O = TEXT.things.objects, G = TEXT.growing, C = TEXT.catalogue;
 
 export const GOAL = 250_000;          // dollars taken at the shop, all time: a quarter of a million
 export const W = 400, H = 260;        // the page's canvas; positions below are in its pixels
@@ -35,86 +40,89 @@ const r = (x, y, w, h, cut) => ['r', x, y, w, h, cut];
 const p = (pts, cut) => ['p', pts, cut];
 export const KINDS = {
   // the bungalows
-  teapot:   { name: 'teapot', tier: 0, mat: 'porcelain', w: 80, h: 64, shards: [2, 4],
+  teapot:   { name: O.bungalows.teapot, tier: 0, mat: 'porcelain', w: 80, h: 64, shards: [2, 4],
               shape: [e(.45, .62, .32, .34), r(.32, .18, .26, .14), e(.45, .14, .07, .07), p([[.7, .5], [.98, .2], [1, .3], [.78, .78]]), e(.12, .58, .12, .2), e(.12, .58, .05, .1, 'cut')] },
-  cup:      { name: 'cup and saucer', tier: 0, mat: 'porcelain', w: 76, h: 58, shards: [2, 3],
+  cup:      { name: O.bungalows.cup, tier: 0, mat: 'porcelain', w: 76, h: 58, shards: [2, 3],
               shape: [p([[.12, .2], [.78, .2], [.68, .82], [.22, .82]]), e(.45, .88, .45, .1), e(.86, .46, .12, .16), e(.86, .46, .05, .08, 'cut')] },
-  candlestick: { name: 'candlestick', tier: 0, mat: 'brass', w: 48, h: 96, shards: [2, 4],
+  candlestick: { name: O.bungalows.candlestick, tier: 0, mat: 'brass', w: 48, h: 96, shards: [2, 4],
               shape: [e(.5, .93, .42, .07), r(.4, .2, .2, .72), e(.5, .2, .34, .06), r(.32, .05, .36, .14), e(.5, .55, .18, .05)] },
-  frame:    { name: 'picture frame', tier: 0, mat: 'wood', w: 84, h: 70, shards: [3, 4],
+  frame:    { name: O.bungalows.frame, tier: 0, mat: 'wood', w: 84, h: 70, shards: [3, 4],
               shape: [r(0, 0, 1, 1), r(.2, .22, .6, .56, 'cut')] },
-  jug:      { name: 'milk jug', tier: 0, mat: 'porcelain', w: 66, h: 76, shards: [2, 4],
+  jug:      { name: O.bungalows.jug, tier: 0, mat: 'porcelain', w: 66, h: 76, shards: [2, 4],
               shape: [e(.45, .64, .34, .34), r(.24, .1, .42, .34), p([[.6, .08], [.82, .02], [.66, .2]]), e(.86, .5, .12, .22), e(.86, .5, .05, .12, 'cut')] },
   // the villas
-  vase:     { name: 'vase', tier: 1, mat: 'porcelain', w: 66, h: 96, shards: [3, 5],
+  vase:     { name: O.villas.vase, tier: 1, mat: 'porcelain', w: 66, h: 96, shards: [3, 5],
               shape: [e(.5, .64, .44, .34), r(.34, .12, .32, .3), e(.5, .1, .26, .07)] },
-  carriageclock: { name: 'carriage clock', tier: 2, mat: 'brass', w: 70, h: 88, shards: [3, 5],
+  carriageclock: { name: O.villas.carriageclock, tier: 2, mat: 'brass', w: 70, h: 88, shards: [3, 5],
               shape: [r(.08, .18, .84, .8), r(.28, .02, .44, .1), r(.36, .05, .28, .05, 'cut'), r(.3, .1, .08, .1), r(.62, .1, .08, .1)] },
-  cruet:    { name: 'cruet', tier: 1, mat: 'silver', w: 84, h: 84, shards: [3, 5],
+  cruet:    { name: O.villas.cruet, tier: 1, mat: 'silver', w: 84, h: 84, shards: [3, 5],
               shape: [e(.5, .92, .46, .08), r(.12, .34, .2, .56), r(.4, .14, .2, .76), r(.68, .34, .2, .56), e(.22, .32, .1, .06), e(.5, .12, .1, .06), e(.78, .32, .1, .06), r(.06, .6, .88, .06)] },
-  figurine: { name: 'china dog', tier: 1, mat: 'porcelain', w: 80, h: 80, shards: [3, 5],
+  figurine: { name: O.villas.figurine, tier: 1, mat: 'porcelain', w: 80, h: 80, shards: [3, 5],
               shape: [e(.56, .56, .3, .2), e(.26, .34, .17, .17), e(.16, .2, .07, .12), r(.38, .62, .1, .2), r(.66, .62, .1, .2), p([[.82, .5], [.98, .3], [.94, .26], [.8, .44]]), r(.08, .82, .86, .16)] },
   // the rectory
-  urn:      { name: 'tea urn', tier: 2, mat: 'silver', w: 84, h: 100, shards: [3, 6],
+  urn:      { name: O.rectory.urn, tier: 2, mat: 'silver', w: 84, h: 100, shards: [3, 6],
               shape: [e(.5, .5, .36, .3), r(.38, .74, .24, .14), e(.5, .93, .32, .07), e(.5, .2, .22, .08), e(.5, .1, .06, .06), e(.1, .44, .09, .13), e(.1, .44, .04, .07, 'cut'), e(.9, .44, .09, .13), e(.9, .44, .04, .07, 'cut'), r(.46, .62, .16, .06)] },
-  tureen:   { name: 'soup tureen', tier: 2, mat: 'porcelain', w: 96, h: 76, shards: [4, 6],
+  tureen:   { name: O.rectory.tureen, tier: 2, mat: 'porcelain', w: 96, h: 76, shards: [4, 6],
               shape: [e(.5, .62, .46, .28), e(.5, .38, .38, .14), e(.5, .2, .08, .08), r(.18, .84, .12, .14), r(.7, .84, .12, .14)] },
-  barometer: { name: 'barometer', tier: 2, mat: 'wood', w: 64, h: 100, shards: [3, 6],
+  barometer: { name: O.rectory.barometer, tier: 2, mat: 'wood', w: 64, h: 100, shards: [3, 6],
               shape: [e(.5, .7, .46, .28), r(.36, .04, .28, .48), e(.5, .05, .2, .05)] },
-  oillamp:  { name: 'oil lamp', tier: 1, mat: 'brass', w: 64, h: 100, shards: [3, 6],
+  oillamp:  { name: O.rectory.oillamp, tier: 1, mat: 'brass', w: 64, h: 100, shards: [3, 6],
               shape: [e(.5, .58, .38, .16), r(.3, .72, .4, .22), e(.5, .95, .34, .05), r(.4, .12, .2, .36), e(.5, .1, .14, .06)] },
   // the manor
-  punchbowl: { name: 'punch bowl', tier: 3, mat: 'glass', w: 100, h: 84, shards: [4, 7],
+  punchbowl: { name: O.manor.punchbowl, tier: 3, mat: 'glass', w: 100, h: 84, shards: [4, 7],
               shape: [p([[0, .2], [1, .2], [.8, .64], [.2, .64]]), e(.5, .2, .5, .07), r(.42, .6, .16, .22), e(.5, .9, .34, .09)] },
-  clockface: { name: 'longcase dial', tier: 3, mat: 'brass', w: 88, h: 100, shards: [4, 7],
+  clockface: { name: O.manor.clockface, tier: 3, mat: 'brass', w: 88, h: 100, shards: [4, 7],
               shape: [r(.04, .3, .92, .68), e(.5, .32, .46, .3)] },
-  epergne:  { name: 'épergne', tier: 3, mat: 'silver', w: 100, h: 100, shards: [4, 7],
+  epergne:  { name: O.manor.epergne, tier: 3, mat: 'silver', w: 100, h: 100, shards: [4, 7],
               shape: [e(.5, .92, .4, .08), r(.45, .3, .1, .62), p([[.36, .02], [.64, .02], [.54, .34], [.46, .34]]), e(.14, .44, .14, .08), e(.86, .44, .14, .08), p([[.2, .5], [.5, .6], [.8, .5], [.8, .56], [.5, .66], [.2, .56]])] },
   // the Hall
-  mirror:   { name: 'Venetian mirror', tier: 4, mat: 'glass', w: 84, h: 104, shards: [5, 8],
+  mirror:   { name: O.hall.mirror, tier: 4, mat: 'glass', w: 84, h: 104, shards: [5, 8],
               shape: [e(.5, .54, .46, .44), e(.5, .1, .18, .1), e(.12, .2, .1, .08), e(.88, .2, .1, .08)] },
-  globe:    { name: 'library globe', tier: 4, mat: 'wood', w: 90, h: 104, shards: [5, 8],
+  globe:    { name: O.hall.globe, tier: 4, mat: 'wood', w: 90, h: 104, shards: [5, 8],
               shape: [e(.5, .4, .4, .36), r(.44, .74, .12, .16), e(.5, .93, .36, .06), p([[.06, .4], [.12, .4], [.12, .44], [.06, .44]])] },
-  harp:     { name: 'gilded harp', tier: 4, mat: 'wood', w: 80, h: 104, shards: [5, 8],
+  harp:     { name: O.hall.harp, tier: 4, mat: 'wood', w: 80, h: 104, shards: [5, 8],
               shape: [p([[.12, .96], [.2, .04], [.34, .02], [.96, .62], [.96, .96]]), p([[.3, .86], [.32, .22], [.84, .7], [.84, .86]], 'cut')] },
   // the seed: it is never explained
-  string:   { name: 'reel of string', tier: 0, mat: 'none', w: 40, h: 40, shards: [0, 0], special: true,
+  string:   { name: O.others.string, tier: 0, mat: 'none', w: 40, h: 40, shards: [0, 0], special: true,
               shape: [e(.5, .5, .4, .4)] },
   // the finale: the Pier Ballroom's great mirror
-  ballroom: { name: 'the great ballroom mirror', tier: 5, mat: 'glass', w: 132, h: 170, shards: [14, 14], special: true,
+  ballroom: { name: O.others.ballroom, tier: 5, mat: 'glass', w: 132, h: 170, shards: [14, 14], special: true,
               shape: [e(.5, .56, .46, .42), e(.5, .1, .24, .1), e(.1, .14, .1, .08), e(.9, .14, .1, .08), r(.4, .9, .2, .1)] },
 };
 export const KIND_IDS = Object.keys(KINDS).filter(k => !KINDS[k].special);
 
 export const TIER_BASE = [4, 13, 38, 105, 460];     // a typical restored piece, dollars
-export const TIERS = ['bungalows', 'villas', 'the rectory', 'the manor', 'the Hall'];
+export const HOUSE_IDS = ['bungalows', 'villas', 'rectory', 'manor', 'hall'];     // in order; their words are in text.mjs
+export const TIERS = HOUSE_IDS.map(h => G.houses[h].tier.text);
 // What each object is made of (its look, and what recycling it yields).
 export const STUFF = {
-  porcelain: { name: 'porcelain', scrap: 0.10 },
-  silver:    { name: 'silver',    scrap: 0.30 },
-  brass:     { name: 'brass',     scrap: 0.18 },
-  wood:      { name: 'wood',      scrap: 0.08 },
-  glass:     { name: 'glass',     scrap: 0.06 },
-  none:      { name: 'string',    scrap: 0 },
+  porcelain: { name: TEXT.things.materials.porcelain, scrap: 0.10 },
+  silver:    { name: TEXT.things.materials.silver,    scrap: 0.30 },
+  brass:     { name: TEXT.things.materials.brass,     scrap: 0.18 },
+  wood:      { name: TEXT.things.materials.wood,      scrap: 0.08 },
+  glass:     { name: TEXT.things.materials.glass,     scrap: 0.06 },
+  none:      { name: TEXT.things.materials.none,      scrap: 0 },
 };
 export const MAKERS = {
-  porcelain: ['Hartwell', 'Prowse & Daughters', 'Bellingham', 'Royal Pearlwick'],
-  silver:    ['Ashby & Lane', 'J. Merriman', 'Coombe Bros.', 'Hester Vane'],
-  brass:     ['Tolley', 'Gage & Wren', 'Pound Foundry', 'Arbuthnot'],
-  wood:      ['Sefton', 'Mallory', 'Cotter & Son', 'Quennell'],
-  glass:     ['Fairlie', 'Ostrander', 'Lisle', 'Murano (perhaps)'],
+  // four each, picked at random by R() (the order and the count matter to the seeded sims); the fourth is famous
+  porcelain: all(TEXT.things.makers.porcelain),
+  silver:    all(TEXT.things.makers.silver),
+  brass:     all(TEXT.things.makers.brass),
+  wood:      all(TEXT.things.makers.wood),
+  glass:     all(TEXT.things.makers.glass),
   none:      ['—'],
 };
 // ---------- The trade: what the shop sells ----------
 // Every restored piece becomes units of its category; everything recycled becomes oddments.
+const MK = TEXT.market.goods;
 export const MATS = {
-  oddments:  mat('oddments',  { name: 'Oddments',         unit: 'boxes',  depth: 30, tier: 0 }),
-  bricabrac: mat('bricabrac', { name: 'Bric-à-brac',      unit: 'pieces', depth: 5,  tier: 0 }),
-  china:     mat('china',     { name: 'Fine China',       unit: 'pieces', depth: 4,  tier: 1 }),
-  silver:    mat('silver',    { name: 'Silver & Brass',   unit: 'pieces', depth: 4,  tier: 1 }),
-  clocks:    mat('clocks',    { name: 'Clocks',           unit: 'pieces', depth: 3,  tier: 2 }),
-  glass:     mat('glassware', { name: 'Glassware',        unit: 'lots',   depth: 3,  tier: 3 }),
-  objets:    mat('objets',    { name: "Objets d'Art",     unit: 'pieces', depth: 2,  tier: 4 }),
+  oddments:  mat('oddments',  { name: MK.oddments, unit: 'boxes',  depth: 30, tier: 0 }),
+  bricabrac: mat('bricabrac', { name: MK.bricabrac, unit: 'pieces', depth: 5,  tier: 0 }),
+  china:     mat('china',     { name: MK.china, unit: 'pieces', depth: 4,  tier: 1 }),
+  silver:    mat('silver',    { name: MK.silver, unit: 'pieces', depth: 4,  tier: 1 }),
+  clocks:    mat('clocks',    { name: MK.clocks, unit: 'pieces', depth: 3,  tier: 2 }),
+  glass:     mat('glassware', { name: MK.glass, unit: 'lots',   depth: 3,  tier: 3 }),
+  objets:    mat('objets',    { name: MK.objets, unit: 'pieces', depth: 2,  tier: 4 }),
 };
 export const MAT_IDS = Object.keys(MATS);
 export const CAT = {
@@ -123,9 +131,13 @@ export const CAT = {
   carriageclock: 'clocks', barometer: 'clocks', clockface: 'clocks', punchbowl: 'glass', mirror: 'objets', globe: 'objets', harp: 'objets',
 };
 export const RECOVER = 30;
-export const FAMOUS = new Set(['Royal Pearlwick', 'Hester Vane', 'Arbuthnot', 'Quennell', 'Murano (perhaps)']);
-export const ERAS = [['Edwardian', 1], ['Victorian', 1.25], ['Regency', 1.6], ['Georgian', 2]];
-export const RARITY = [['common', 1, 60], ['uncommon', 1.6, 24], ['rare', 3, 9], ['very rare', 6, 2.5], ['a reproduction', 0.15, 4.5]];
+// the last maker of each material is the famous one: worth half as much again
+export const FAMOUS = new Set(Object.values(MAKERS).map(a => a[3]).filter(Boolean));
+// [name, value ×]; the names, in this order, are in text.mjs
+export const ERAS = all(TEXT.things.eras).map((n, i) => [n, [1, 1.25, 1.6, 2][i]]);
+// [name, value ×, how often]; the last is a reproduction (a fake)
+export const RARITY = all(TEXT.things.rarities).map((n, i) => [n, ...[[1, 60], [1.6, 24], [3, 9], [6, 2.5], [0.15, 4.5]][i]]);
+export const REPRODUCTION = RARITY[4][0];
 
 export const kindsAt = S => KIND_IDS.filter(k => KINDS[k].tier <= S.tier);
 export function kindWeights(S) {
@@ -194,7 +206,7 @@ export function makeObject(S, kind = pickWeighted(kindWeights(S)), opts = {}) {
   o.era = ERAS[era][0];
   const rar = opts.rare ? 2 + (R() < 0.3 ? 1 : 0) : pickWeighted(RARITY.map(([, , w], i) => [i, w]));
   o.rarity = RARITY[rar][0];
-  o.fake = o.rarity === 'a reproduction';
+  o.fake = o.rarity === REPRODUCTION;
   o.plate = K.mat === 'silver' && !o.fake && R() < 0.3;
   o.cond = Math.round((0.45 + 0.55 * R()) * 100) / 100;
   const [lo, hi] = K.shards;
@@ -208,7 +220,7 @@ export function makeObject(S, kind = pickWeighted(kindWeights(S)), opts = {}) {
 }
 export function makeFinale(S) {
   const o = makeObject(S, 'ballroom');
-  Object.assign(o, { finale: true, maker: 'unknown, Venice', era: 'Regency', rarity: 'unique', cond: 0.2, n: 14, value: 0, sweet: 0.6, known: true, phase: 'judged' });
+  Object.assign(o, { finale: true, maker: TEXT.finale.mirror.maker, era: TEXT.finale.mirror.era, rarity: TEXT.finale.mirror.rarity, cond: 0.2, n: 14, value: 0, sweet: 0.6, known: true, phase: 'judged' });
   o.seeds = seedsFor('ballroom', 14); o.n = o.seeds.length;
   return o;
 }
@@ -234,11 +246,11 @@ function blank() {
 
 // ---------- Derived numbers ----------
 export const LINES = {
-  houses:  { name: 'Grander Houses', costs: [110, 900, 8500, 32000] },
-  glue:    { name: 'Glue', costs: [20, 300, 3000], cost: [0.1, 0.07, 0.045, 0.03],
-             levels: ['Hide Glue', 'Fish Glue', 'Museum Glue'] },
-  buyers:  { name: 'More Buyers', costs: [90, 1200, 9000, 70000], depth: [1, 2.5, 6, 15, 30],
-             levels: ['Printed Catalogue', 'Gaslit Saleroom', 'Telephone Bidders', 'Overseas Agents'] },
+  houses:  { name: G.houses.name.text, costs: [110, 900, 8500, 32000] },
+  glue:    { name: G.glue.name.text, costs: [20, 300, 3000], cost: [0.1, 0.07, 0.045, 0.03],
+             levels: [G.glue.hide, G.glue.fish, G.glue.museum].map(l => l.name.text) },
+  buyers:  { name: G.buyers.name.text, costs: [90, 1200, 9000, 70000], depth: [1, 2.5, 6, 15, 30],
+             levels: [G.buyers.catalogue, G.buyers.saleroom, G.buyers.telephone, G.buyers.overseas].map(l => l.name.text) },
 };
 export const lineCostOf = (S, id) => LINES[id].costs[id === 'houses' ? S.tier : S.lv[id]];
 export const lineMax = (S, id) => (id === 'houses' ? S.tier : S.lv[id]) >= LINES[id].costs.length;
@@ -434,12 +446,12 @@ export function step(S, dt, { background = false } = {}) {
 
 // ---------- Events ----------
 export const EVENTS = {
-  collector: { name: 'A famous collector in town', secs: 45 },  // rumour: one category ×1.8
-  dealer:    { name: 'A dealer clearing stock', secs: 45 },     // glut: one category ×0.55
-  grand:     { name: 'A grand house clearance', secs: 20 },     // three fine things arrive at once
-  mist:      { name: 'Sea mist', secs: 40 },                    // glue won't take: shards snap from closer; apprentices slow
-  rain:      { name: 'Rain on the promenade', secs: 35 },       // attics get cleared: boxes come faster
-  scrapman:  { name: 'The scrap man', secs: 40 },              // oddments ×2
+  collector: { name: TEXT.events.collector.name.text, secs: 45 },  // rumour: one category ×1.8
+  dealer:    { name: TEXT.events.dealer.name.text, secs: 45 },     // glut: one category ×0.55
+  grand:     { name: TEXT.events.grand.name.text, secs: 20 },     // three fine things arrive at once
+  mist:      { name: TEXT.events.mist.name.text, secs: 40 },                    // glue won't take: shards snap from closer; apprentices slow
+  rain:      { name: TEXT.events.rain.name.text, secs: 35 },       // attics get cleared: boxes come faster
+  scrapman:  { name: TEXT.events.scrapman.name.text, secs: 40 },              // oddments ×2
 };
 export function eventPool(S) {
   const p = ['collector', 'mist', 'rain', 'scrapman'];
@@ -467,34 +479,34 @@ export function endEvent(S) { endPriceEvent(S, S.ev); S.ev = null; S.nextEv = S.
 // ---------- Buying ----------
 // kind 'odd': does nothing (it shows in the shop, though). need: house tier to show.
 export const UP = {
-  bell:      { name: 'Bell over the Door', cost: 6, kind: 'odd', need: 0,
-               desc: 'A brass bell on a curl of spring. It rings when a buyer comes in. It rang before, too, in a sense. Does nothing.' },
-  loupe:     { name: 'Jeweller’s Loupe', cost: 15, need: 0,
-               desc: 'Turn a piece over and read its marks at a glance. Every shard shows a tiny maker’s mark on its top edge, so you can see which way up it goes.' },
-  touch:     { name: '“Please Do Not Touch”', cost: 30, kind: 'odd', need: 0,
-               desc: 'A hand-lettered card for the shelf. Everyone touches it. Does nothing.' },
-  lamp:      { name: 'Anglepoise Lamp', cost: 45, need: 0,
-               desc: 'A good light over the mat. You can see where each shard goes: it snaps in from further away.' },
-  ledger:    { name: 'Dealer’s Price Ledger', cost: 70, need: 0,
-               desc: 'Every price the trade has paid, written down in pencil. Each line of stock gets a two-minute price chart, so you can sell near the top.' },
-  chamois:   { name: 'Chamois Leather', cost: 120, need: 1,
-               desc: 'A soft leather for the finish. It slows down as you near the sweet spot, and the shine is worth a little more.' },
-  turntable: { name: 'Turntable', cost: 200, need: 1,
-               desc: 'A cake stand that spins. Turn the whole piece instead of every shard: shards come out of the box the right way up far more often.' },
-  broker:    { name: 'The Auctioneer', cost: 320, need: 1,
-               desc: 'A retired auctioneer with a gavel and a good voice. Every few seconds he sells the easy part of any stock that is fetching its usual price or better, and keeps going while you are away.' },
-  window:    { name: 'Window Display', cost: 300, need: 1,
-               desc: 'A velvet cushion in the window, and one good piece on it. More buyers come in: every market is a quarter deeper.' },
-  aspidistra:{ name: 'Aspidistra', cost: 450, kind: 'odd', need: 1,
-               desc: 'In a brass pot by the door. It has been in every antiques shop since antiques shops began. Does nothing.' },
-  manual:    { name: 'Apprentice’s Manual', cost: 1800, need: 2,
-               desc: 'Written by the tortoise, slowly, in longhand. Apprentices take on things in up to five pieces, work faster, and glue straighter.' },
-  telescope: { name: 'Brass Telescope', cost: 2500, kind: 'odd', need: 2,
-               desc: 'On the windowsill, pointed at the pier. The Pier Ballroom has been shut for years. Does nothing.' },
-  sign:      { name: 'Gilt Shop Sign', cost: 6000, need: 3,
-               desc: 'Painted over the door in gold leaf. Good work is talked about: reputation (which brings buyers) climbs half as fast again.' },
-  cosy:      { name: 'Tea Cosy', cost: 15000, kind: 'odd', need: 3,
-               desc: 'Knitted, for the teapot. Worn by the tortoise. Does nothing.' },
+  bell:      { name: C.bell.name.text, cost: 6, kind: 'odd', need: 0,
+               desc: C.bell.desc.text },
+  loupe:     { name: C.loupe.name.text, cost: 15, need: 0,
+               desc: C.loupe.desc.text },
+  touch:     { name: C.touch.name.text, cost: 30, kind: 'odd', need: 0,
+               desc: C.touch.desc.text },
+  lamp:      { name: C.lamp.name.text, cost: 45, need: 0,
+               desc: C.lamp.desc.text },
+  ledger:    { name: C.ledger.name.text, cost: 70, need: 0,
+               desc: C.ledger.desc.text },
+  chamois:   { name: C.chamois.name.text, cost: 120, need: 1,
+               desc: C.chamois.desc.text },
+  turntable: { name: C.turntable.name.text, cost: 200, need: 1,
+               desc: C.turntable.desc.text },
+  broker:    { name: C.broker.name.text, cost: 320, need: 1,
+               desc: C.broker.desc.text },
+  window:    { name: C.window.name.text, cost: 300, need: 1,
+               desc: C.window.desc.text },
+  aspidistra:{ name: C.aspidistra.name.text, cost: 450, kind: 'odd', need: 1,
+               desc: C.aspidistra.desc.text },
+  manual:    { name: C.manual.name.text, cost: 1800, need: 2,
+               desc: C.manual.desc.text },
+  telescope: { name: C.telescope.name.text, cost: 2500, kind: 'odd', need: 2,
+               desc: C.telescope.desc.text },
+  sign:      { name: C.sign.name.text, cost: 6000, need: 3,
+               desc: C.sign.desc.text },
+  cosy:      { name: C.cosy.name.text, cost: 15000, kind: 'odd', need: 3,
+               desc: C.cosy.desc.text },
 };
 export const UP_IDS = Object.keys(UP);
 export const shown = (S, id) => UP[id].need <= S.tier;
@@ -509,9 +521,9 @@ export function buyLine(S, id) {
   return true;
 }
 export const REP = {
-  contacts: { name: 'Clearance Contacts', cost: contactCost, open: contactOpen, max: 24 },
-  shelf:    { name: 'Display Cabinets', cost: shelfCost, open: shelfOpen, max: 10 },
-  appr:     { name: 'Apprentices', cost: apprCost, open: apprOpen, max: 6 },
+  contacts: { name: G.contacts.name.text, cost: contactCost, open: contactOpen, max: 24 },
+  shelf:    { name: G.cabinets.name.text, cost: shelfCost, open: shelfOpen, max: 10 },
+  appr:     { name: G.apprentices.name.text, cost: apprCost, open: apprOpen, max: 6 },
 };
 export const repCount = (S, id) => id === 'contacts' ? S.contacts : id === 'shelf' ? S.shelfLv : S.appr;
 export function buyRep(S, id) {
