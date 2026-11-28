@@ -8,7 +8,8 @@ import { createDraw, line, poly, textSprite } from '../../core/draw.mjs';
 import { createTweens, createParticles, createRope, createShake, ease } from '../../core/anim.mjs';
 import { tipWire, showTip, hideTip, tipOpenFor, createShop, createLog, createAlert, drawSpark, reduced, pick } from '../../core/ui.mjs';
 import { fmt, money, secs, clock } from '../../core/fmt.mjs';
-import { WINDS, MISS_LINES, SNAP_LINES, BOTTLES, BUY_LINES, PIER_LINES, LINE_LINES, EV_TEXT, PIER_DESC } from './text.mjs';
+import { TEXT as X } from './text.mjs';
+import { line as words, nth, all } from '../../text/line.mjs';
 
 // The harbour palette: navy ink on sea-foam paper, coral, sea green, fog. Same five-colour language as
 // the first game, different weather.
@@ -22,6 +23,31 @@ const S = app.state;
 const A = app.A;
 const save = () => app.save();
 const over = () => S.ended && !S.post;
+
+// ---------- The panel's words (index.html holds only the structure) ----------
+(function fillPanel() {
+  const I = X.interface, sec = document.querySelector('section[data-for="tanglewake"]');
+  sec.querySelector('.bar h2').textContent = words(I.title);
+  $('tw-pierLbl').before(`${words(I.business)} · `);
+  $('tw-stage').setAttribute('aria-label', words(I.stage));
+  $('tw-catchGrade').before(` · ${words(I.catch.grade)} `);
+  $('tw-gauge').querySelector('span').textContent = words(I.gauge.label);
+  $('tw-gaugeWord').textContent = words(I.gauge.slack);
+  $('tw-glintRate').before(` ${words(I.glints)} · `);
+  $('tw-cormRate').after(` ${words(I.dives)}`);
+  $('tw-cash').before(`${words(X.market.name)} · `);
+  $('tw-earned').before(`${words(I.meter.before)} `); $('tw-earned').after(` ${words(I.meter.after)}`);
+  $('tw-faceBtn').textContent = words(X.finale.button);
+  const E = X.ending, end = $('tw-ending');
+  end.querySelector('.bar h2').textContent = words(E.title);
+  const ps = end.querySelectorAll('.body > p:not(.stats)');
+  [E.opening, E.plate, E.story, E.rhyme, E.closing].forEach((b, i) => { ps[i].textContent = words(b); });
+  $('tw-againBtn').textContent = words(E.again);
+  const C = I.chandlery, pop = $('tw-cwin');
+  $('tw-cwinTitle').textContent = words(C.title);
+  pop.querySelector('[data-pop-close]').setAttribute('aria-label', words(C.close));
+  $('tw-boughtN').before(`${words(C.bought)} · `);
+})();
 
 // ---------- Sound: D dorian, on the music's scale ----------
 const D = scale('dorian', 62);
@@ -363,7 +389,7 @@ stage.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') k
 stage.addEventListener('blur', () => { keyHold = false; });
 
 function tryCast(x, y, fromKey = false) {
-  if (y < TOP - 4 || x > T.pierX(S) - 10) { if (!fromKey) say('Cast at the water: tap a glint. Then hold to reel, and ease off when the line sings.'); return; }
+  if (y < TOP - 4 || x > T.pierX(S) - 10) { if (!fromKey) say(words(X.arrival.castHint)); return; }
   // On a narrow screen the glints are drawn twice as big: a tap anywhere on one aims at it.
   if (!fromKey && stage.clientWidth && stage.clientWidth < 600) {
     let best = null, bd = 16;
@@ -394,8 +420,8 @@ function reelTick(dt) {
       flight = null; sfx.plop();
       ptr.castPress = false;   // still holding the press that cast? then it reels: tap-and-hold works
       const c = S.cast; parts.emit(10, c.x, c.y, { colors: [PAPER, INK], speed: 40, spread: 1.8, life: 0.5, gravity: 150 });
-      if (c.item) { sfx.hooked(); if (!S.seenHook) { S.seenHook = 1; say('Hooked! Hold to reel it in. Let go when the tension gets near the red line, or it scrapes the wall on the way up.'); } }
-      else if (Math.random() < 0.4) say(pick(MISS_LINES), true);
+      if (c.item) { sfx.hooked(); if (!S.seenHook) { S.seenHook = 1; say(words(X.arrival.firstHook)); } }
+      else if (Math.random() < 0.4) say(pick(all(X.playing.miss)), true);
     }
     return;
   }
@@ -414,20 +440,20 @@ function snapped() {
   sfx.snap(); shake.add(4);
   const h = lastHook; if (h) parts.emit(14, h.x, h.y, { colors: [INK, PAPER], speed: 60, life: 0.6 });
   const yards = T.snapYards(S);
-  say(S.snaps === 1 ? `The line parted. The hook and ${fmt(yards)} yards of line are at the bottom of the harbour. The ${T.ITEMS[lastItem]?.name || 'salvage'} sank back down: it still glints.` : pick(SNAP_LINES), S.snaps !== 1);
-  $('tw-xnote').textContent = `The chandler sold you a new hook and ${fmt(yards)} yards of line · ${money(yards * T.CHANDLER)}`;
+  say(S.snaps === 1 ? words(X.arrival.firstSnap, fmt(yards), T.ITEMS[lastItem]?.name) : pick(all(X.playing.snap)), S.snaps !== 1);
+  $('tw-xnote').textContent = words(X.market.chandler, fmt(yards), money(yards * T.CHANDLER));
   save(); hud();
 }
 function landed() {
   const lc = S.lastCatch, it = T.ITEMS[lc.item];
   sfx.land(); shake.add(1.5);
-  const parts_ = Object.entries(lc.got).map(([m, q]) => `+${fmt(q)} ${m}`);
+  const parts_ = Object.entries(lc.got).map(([m, q]) => words(X.market.landed, fmt(q), X.market.landed.names[m]));
   floaters.push({ x: T.pierX(S) - 10, y: PIER_Y - 30, t: 0, text: parts_.slice(0, 3).join(' ') });
   landing = { item: lc.item, t: 0 };
   const grade = Math.round(lc.grade * 100);
-  if (S.catches === 1) say(`Landed: a ${it.name}. Sorted, it goes to the Harbour Auction. Sell it there.`);
+  if (S.catches === 1) say(words(X.arrival.firstCatch, it.name));
   else if (lc.item === 'bottle' && Math.random() < 0.35) bottleMessage();
-  else if (grade < 100 && Math.random() < 0.3) say(`${cap(it.name)}, ${grade}% grade. Scraped on the harbour wall. ${pick(['Sea state: rough.', 'Visibility: moderate.', 'Outlook: polish.'])}`, true);
+  else if (grade < 100 && Math.random() < 0.3) say(words(X.playing.scraped, cap(it.name), grade, pick(all(X.playing.scraped.outlook))), true);
   else if (log.since > 14 && Math.random() < 0.3) say(forecast(it.name), true);
   save(); renderExchange(true); renderShop(); hud();
 }
@@ -437,13 +463,15 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 // ---------- Words: the heron speaks only in shipping forecasts ----------
 const log = createLog($('tw-log'), '🪶');
 const say = (t, q) => log.say(t, q);
-const forecast = name => `Tanglewake, pier head. ${pick(WINDS)}, ${pick(['three', 'four', 'four or five', 'moderate', 'light'])}. ${cap(name)}. ${pick(['Good.', 'Good, occasionally excellent.', 'Profitable.', 'Fair, becoming good.', 'Wet.'])}`;
-function bottleMessage() { const i = S.bottleN || 0; if (i < BOTTLES.length) { S.bottleN = i + 1; say(BOTTLES[i]); } else say(forecast('bottle'), true); }
+const F = X.playing.forecast;
+const forecast = name => words(F, pick(all(F.wind)), pick(all(F.force)), cap(name), pick(all(F.outlook)));
+function bottleMessage() { const i = S.bottleN || 0; if (i < all(X.playing.bottles).length) { S.bottleN = i + 1; say(nth(X.playing.bottles, i)); } else say(forecast(words(F.subjects.bottle)), true); }
 
 // ---------- Alerts ----------
 const alert = createAlert($('tw-alert'), { mark: '🪶', now: () => S.t });
 function eventStarted() {
-  const ev = S.ev, [title, text, q] = EV_TEXT[ev.id](ev.mat);
+  const ev = S.ev, E = X.events[ev.id], mat = ev.mat ? T.MATS[ev.mat].name.toLowerCase() : undefined;
+  const title = words(E.title), text = words(E.news, mat), q = words(E.heron);
   sfx.alert(); if (ev.id === 'squall' || ev.id === 'regatta') sfx.horn();
   alert.show(title, text, q, { icon: ALERT_ICON, until: ev.until });
   renderExchange(true);
@@ -451,16 +479,17 @@ function eventStarted() {
 
 // ---------- Status tips ----------
 const perMin = () => S.corm ? Math.min(S.corm / T.cormEvery(S), 1 / T.spawnEvery(S)) * 60 : 0;
+const TIP = X.interface.tips;
 const STATUS_TIPS = {
   'tw-catchBox': () => {
-    const c = S.cast, name = S.show ? 'something enormous' : c?.item ? T.ITEMS[c.item].name : c ? 'nothing (yet)' : 'nothing on the line';
-    return { id: 'tw-catchBox', name: 'On the line', desc: 'Tap a glint to cast. Then hold to reel it in. Holding builds tension, faster for heavy things; letting go eases it. Past the red line, the salvage scrapes the harbour wall and loses grade. At the top, the line snaps.',
-      foot: `${name}${c?.item ? ` · grade ${Math.round(c.grade * 100)}%\nworth about ${money(T.itemValue(S, c.item) * c.grade)} at usual prices` : ''}` };
+    const c = S.cast, P = TIP.catch, name = S.show ? words(X.finale.enormous) : c?.item ? T.ITEMS[c.item].name : c ? words(P.nothingYet) : words(P.nothing);
+    return { id: 'tw-catchBox', name: words(P), desc: words(P.desc),
+      foot: c?.item ? words(P.hooked, name, Math.round(c.grade * 100), money(T.itemValue(S, c.item) * c.grade)) : name };
   },
-  'tw-gauge': () => ({ id: 'tw-gauge', name: 'Line tension', desc: 'How hard the line is pulling. Past the red line, the salvage scrapes. At the top, the line snaps, and the chandler charges for new line.', foot: `line strength ×${T.strength(S)} · a snap costs ${fmt(T.snapYards(S))} yards of line (${money(T.snapYards(S) * T.CHANDLER)})\nreel ${T.reelSpeed(S)} px/s` }),
-  'tw-glintBox': () => ({ id: 'tw-glintBox', name: 'Glints', desc: 'Salvage under the surface, catching the light. The tide carries unclaimed ones off after a while. Buoys mark more wrecks.', foot: `one every ${secs(T.spawnEvery(S))} · room for ${T.glintCap(S)} · gone after ${T.GLINT_LIFE}s` }),
-  'tw-cormBox': () => ({ id: 'tw-cormBox', name: 'Cormorants', desc: 'They dive for glints you leave, anything they can lift, and bring it up undamaged.', foot: `${S.corm} cormorants · about ${fmt(perMin())} dives a minute · lift up to weight ${T.cormLift(S)}` }),
-  'tw-meter': () => ({ id: 'tw-meter', name: 'Seven figures', desc: 'Every dollar the Harbour Auction has paid you. The heron has promised itself seven figures.', foot: `${money(S.earned)} of $100,000,000${S.tier < 4 ? '\nthe biggest things lie beyond a breakwater' : ''}` }),
+  'tw-gauge': () => ({ id: 'tw-gauge', name: words(TIP.gauge), desc: words(TIP.gauge.desc), foot: words(TIP.gauge.foot, T.strength(S), fmt(T.snapYards(S)), money(T.snapYards(S) * T.CHANDLER), T.reelSpeed(S)) }),
+  'tw-glintBox': () => ({ id: 'tw-glintBox', name: words(TIP.glints), desc: words(TIP.glints.desc), foot: words(TIP.glints.foot, secs(T.spawnEvery(S)), T.glintCap(S), T.GLINT_LIFE) }),
+  'tw-cormBox': () => ({ id: 'tw-cormBox', name: words(TIP.cormorants), desc: words(TIP.cormorants.desc), foot: words(TIP.cormorants.foot, S.corm, fmt(perMin()), T.cormLift(S)) }),
+  'tw-meter': () => ({ id: 'tw-meter', name: words(TIP.meter), desc: words(TIP.meter.desc), foot: words(TIP.meter.foot, money(S.earned)) + (S.tier < 4 ? words(TIP.meter.beyond) : '') }),
 };
 for (const [id, f] of Object.entries(STATUS_TIPS)) tipWire($(id), f, null);
 
@@ -468,8 +497,9 @@ for (const [id, f] of Object.entries(STATUS_TIPS)) tipWire($(id), f, null);
 const xEls = {}; let xSig = '';
 function sellTip(m) {
   const q = S.inv[m], unit = T.price(S, m), d = T.depth(S, m);
-  return { id: 'sell:' + m, group: 'sell', name: `Sell ${T.MATS[m].name.toLowerCase()}`, desc: `Sells all you have. The auction has few bidders: the more you sell at once, the further the price sags, and it takes about ${T.RECOVER}s to come back.`,
-    foot: `${fmt(q)} ${T.MATS[m].unit} → ${money(T.quote(S, m))}\nnow ${money(unit)} each · usually ${money(T.MATS[m].base)}\nthe price halves after ${fmt(d * Math.LN2)} ${T.MATS[m].unit}` };
+  const ST = X.market.sellTip;
+  return { id: 'sell:' + m, group: 'sell', name: words(ST.name, T.MATS[m].name.toLowerCase()), desc: words(ST.desc, T.RECOVER),
+    foot: words(ST.foot, fmt(q), T.MATS[m].unit, money(T.quote(S, m)), money(unit), money(T.MATS[m].base), fmt(d * Math.LN2)) };
 }
 function buildExchange() {
   const mats = T.unlockedMats(S), sig = mats.join('|');
@@ -477,7 +507,7 @@ function buildExchange() {
   xSig = sig; const rows = $('tw-xrows'); rows.innerHTML = '';
   for (const m of mats) {
     const row = document.createElement('div'); row.className = 'xrow';
-    row.innerHTML = `<div class="nm"><b>${T.MATS[m].name}</b><small></small></div><div class="pr"><span></span><small></small></div><canvas width="50" height="18"></canvas><button type="button" class="sell" aria-describedby="tip">Sell</button>`;
+    row.innerHTML = `<div class="nm"><b>${T.MATS[m].name}</b><small></small></div><div class="pr"><span></span><small></small></div><canvas width="50" height="18"></canvas><button type="button" class="sell" aria-describedby="tip">${words(X.market.sell)}</button>`;
     const btn = row.querySelector('.sell');
     tipWire(btn, () => sellTip(m), () => doSell(m), { onceTouch: true });
     rows.append(row);
@@ -488,8 +518,8 @@ function doSell(m) {
   if (S.inv[m] < 0.05 || over()) { sfx.deny(); return; }
   const q = S.inv[m], got = T.sell(S, m);
   sfx.sell(sellN++);
-  $('tw-xnote').textContent = `Sold ${fmt(q)} ${T.MATS[m].unit} of ${T.MATS[m].name.toLowerCase()} at auction · ${money(got)}`;
-  if (sellN === 1) say('Going, going, gone: the Harbour Auction takes its first lot. The bidders are mostly gulls, and two humans in very good coats.');
+  $('tw-xnote').textContent = words(X.market.sold, fmt(q), T.MATS[m].unit, T.MATS[m].name.toLowerCase(), money(got));
+  if (sellN === 1) say(words(X.market.firstSale));
   save(); renderShop(); hud();
 }
 function renderExchange(full) {
@@ -501,69 +531,72 @@ function renderExchange(full) {
     const el = xEls[m], f = T.fair(S, m), base = T.MATS[m].base;
     el.held.textContent = `${fmt(S.inv[m])} ${T.MATS[m].unit}`;
     el.pr.textContent = money(T.price(S, m));
-    el.arrow.textContent = S.ev?.mat === m ? (S.ev.id === 'rumour' ? '▲ collector' : '▼ glut') : f >= base * 1.08 ? '▲ high' : f <= base * 0.92 ? '▼ low' : 'usual';
+    const TR = X.market.trend;
+    el.arrow.textContent = words(S.ev?.mat === m ? (S.ev.id === 'rumour' ? TR.collector : TR.glut) : f >= base * 1.08 ? TR.high : f <= base * 0.92 ? TR.low : TR.usual);
     el.row.classList.toggle('rise', S.ev?.mat === m && S.ev.id === 'rumour');
     el.row.classList.toggle('fall', S.ev?.mat === m && S.ev.id === 'glut');
     const can = S.inv[m] >= 0.05;
-    el.btn.textContent = can ? `Sell ${money(T.quote(S, m))}` : 'Sell';
+    el.btn.textContent = can ? words(X.market.sellFor, money(T.quote(S, m))) : words(X.market.sell);
     el.btn.setAttribute('aria-disabled', String(!can));
     if (full) drawSpark(el.spark, S.mk[m].hist, base, !!S.up.ledger, PAL, draw);
   }
   // kelp comes up with everything and piles up on the pier; nobody here wants it
   $('tw-cash').textContent = money(S.cash);
-  $('tw-stock').textContent = S.kelp >= 1 ? `kelp on the pier: ${fmt(S.kelp)} strands (no bidders)` : '';
+  $('tw-stock').textContent = S.kelp >= 1 ? words(X.market.kelp, fmt(S.kelp)) : '';
   if (tipOpenFor()?.startsWith('sell:')) { const m = tipOpenFor().slice(5); if (xEls[m]) showTip(xEls[m].btn, sellTip(m)); }
 }
 
 // ---------- The catalogue ----------
 const with_ = patch => { const s = { ...S, lv: { ...S.lv }, up: { ...S.up }, ev: null }; patch(s); return s; };
 function lineEffect(id, s, s2) {
-  if (id === 'pier') { const k = T.ITEM_IDS.filter(k => T.ITEMS[k].tier === s2.tier); return `new: ${k.map(k => T.ITEMS[k].name + 's').join(' and ')}, worth about ${money(T.itemValue(s2, k[0]))} each`; }
-  if (id === 'reel') return `reel ${T.reelSpeed(s)} → ${T.reelSpeed(s2)} px/s`;
-  if (id === 'line') return `line strength ×${T.strength(s)} → ×${T.strength(s2)} (tension builds slower)`;
-  if (id === 'lots') return `price halves after ${fmt(T.depth(s, 'glass') * Math.LN2)} → ${fmt(T.depth(s2, 'glass') * Math.LN2)} jars of glass (every lot ×${(T.depthMult(s2) / T.depthMult(s)).toFixed(1)})`;
+  if (id === 'pier') { const k = T.ITEM_IDS.filter(k => T.ITEMS[k].tier === s2.tier); return words(X.growing.pier.effect, k.map(k => T.ITEMS[k].name), money(T.itemValue(s2, k[0]))); }
+  if (id === 'reel') return words(X.catalogue.reel.effect, T.reelSpeed(s), T.reelSpeed(s2));
+  if (id === 'line') return words(X.catalogue.line.effect, T.strength(s), T.strength(s2));
+  if (id === 'lots') return words(X.catalogue.lots.effect, fmt(T.depth(s, 'glass') * Math.LN2), fmt(T.depth(s2, 'glass') * Math.LN2), (T.depthMult(s2) / T.depthMult(s)).toFixed(1));
   return '';
 }
 function lineTip(id) {
   const L = T.LINES[id], lv = id === 'pier' ? S.tier : S.lv[id];
   const s2 = with_(s => { if (id === 'pier') s.tier++; else s.lv[id]++; });
-  const name = id === 'pier' ? `Build a ${T.PIER_NAMES[S.tier + 1]}` : L.levels[lv];
-  const desc = id === 'pier' ? PIER_DESC[S.tier] : id === 'reel' ? 'A faster reel brings things up quicker.' : id === 'line' ? 'Stronger line: tension builds more slowly, so you can hold longer.' : 'More bidders at the auction: every price sags less when you sell a lot at once.';
-  return { id: 'l:' + id, name, desc, foot: `${lineEffect(id, S, s2)}\n${money(T.lineCostOf(S, id))} · level ${lv + 1} of ${L.costs.length}` };
+  const name = id === 'pier' ? words(X.growing.pier.build, T.PIER_NAMES[S.tier + 1]) : L.levels[lv];
+  const desc = id === 'pier' ? nth(X.growing.pier.desc, S.tier) : words(X.catalogue[id].desc);
+  return { id: 'l:' + id, name, desc, foot: words(X.catalogue.level, lineEffect(id, S, s2), money(T.lineCostOf(S, id)), lv + 1, L.costs.length) };
 }
 function upEffect(id) {
   const s2 = with_(s => { s.up[id] = 1; });
   const mat = { forge: 'iron', bootpress: 'rubber', coiler: 'copper', polish: 'brass', oyster: 'pearl' }[id];
-  if (mat) return `${T.MATS[mat].unit} of ${T.MATS[mat].name.toLowerCase()}: ×${T.yieldMult(S, mat)} → ×${T.yieldMult(s2, mat)}`;
-  if (id === 'sardines' || id === 'divingbell') return `cormorant dives every ${secs(T.cormEvery(S))} → ${secs(T.cormEvery(s2))} each${id === 'divingbell' ? `\nlift ${T.cormLift(S)} → ${T.cormLift(s2)} (anchors!)` : ''}`;
-  if (id === 'net') return `scraping costs ${Math.round(T.scrapeCost(S) * 100)}% → ${Math.round(T.scrapeCost(s2) * 100)}% grade a second`;
-  if (id === 'rod') return `hook catches within ${T.hookR(S)} → ${T.hookR(s2)} px · casts scatter ${T.scatter(S)} → ${T.scatter(s2)} px`;
-  if (id === 'magnet') return `iron things hook from ${Math.round(T.hookR(S, 'bicycle'))} → ${Math.round(T.hookR(s2, 'bicycle'))} px`;
-  if (id === 'ledger') return 'price charts: none → two minutes of every lot';
-  if (id === 'bucket') return 'what a glint is: a mystery → plain to see';
-  if (id === 'gull') return 'selling while you fish (and while you’re away, at three quarters, not half): no → yes';
-  if (id === 'barometer') return 'weather about every 95s → 63s';
+  const FX = X.catalogue.effects;
+  if (mat) return words(FX.yield, T.MATS[mat].unit, T.MATS[mat].name.toLowerCase(), T.yieldMult(S, mat), T.yieldMult(s2, mat));
+  if (id === 'sardines' || id === 'divingbell') return words(FX.dives, secs(T.cormEvery(S)), secs(T.cormEvery(s2))) + (id === 'divingbell' ? words(FX.lift, T.cormLift(S), T.cormLift(s2)) : '');
+  if (id === 'net') return words(FX.net, Math.round(T.scrapeCost(S) * 100), Math.round(T.scrapeCost(s2) * 100));
+  if (id === 'rod') return words(FX.rod, T.hookR(S), T.hookR(s2), T.scatter(S), T.scatter(s2));
+  if (id === 'magnet') return words(FX.magnet, Math.round(T.hookR(S, 'bicycle')), Math.round(T.hookR(s2, 'bicycle')));
+  if (id === 'ledger') return words(FX.ledger);
+  if (id === 'bucket') return words(FX.bucket);
+  if (id === 'gull') return words(FX.gull);
+  if (id === 'barometer') return words(FX.barometer);
   return '';
 }
 function upTip(u) {
   let foot = money(u.cost);
-  if (u.kind === 'odd') foot += ' · does very little';
+  if (u.kind === 'odd') foot += ` · ${words(X.catalogue.odd)}`;
   const fx = upEffect(u.id);
   return { id: u.id, name: u.name, desc: u.desc, foot: (fx ? fx + '\n' : '') + foot };
 }
-const cormTip = () => { const s2 = with_(s => { s.corm++; }); return { id: 'r:corm', name: 'Cormorant', desc: 'Hire one. It sits on a post, dives for glints you leave alone (anything it can lift), and brings them up without a scratch.', foot: `dives a minute ${fmt(perMin())} → ${fmt(Math.min(s2.corm / T.cormEvery(s2), 1 / T.spawnEvery(s2)) * 60)}\nyou have ${S.corm} · ${money(T.cormCost(S))}` }; };
-const buoyTip = () => { const s2 = with_(s => { s.buoys++; }); return { id: 'r:buoy', name: 'Buoy', desc: 'Mark another wreck on the harbour floor: more glints, more often.', foot: `a glint every ${secs(T.spawnEvery(S))} → ${secs(T.spawnEvery(s2))} · room for ${T.glintCap(S)} → ${T.glintCap(s2)}\nyou have ${S.buoys} · ${money(T.buoyCost(S))}` }; };
+const CO = X.growing.cormorant, BU = X.growing.buoy;
+const cormTip = () => { const s2 = with_(s => { s.corm++; }); return { id: 'r:corm', name: words(CO.tipName), desc: words(CO.desc), foot: words(CO.foot, fmt(perMin()), fmt(Math.min(s2.corm / T.cormEvery(s2), 1 / T.spawnEvery(s2)) * 60), S.corm, money(T.cormCost(S))) }; };
+const buoyTip = () => { const s2 = with_(s => { s.buoys++; }); return { id: 'r:buoy', name: words(BU.tipName), desc: words(BU.desc), foot: words(BU.foot, secs(T.spawnEvery(S)), secs(T.spawnEvery(s2)), T.glintCap(S), T.glintCap(s2), S.buoys, money(T.buoyCost(S))) }; };
 const near = c => S.earned >= c * 0.3 || S.cash >= c * 0.5;
 function cells() {
   const out = [];
   if (over()) return out;
   const vis = (id, c) => S.seen.includes(id) || near(c);
-  if (T.buoyOpen(S) && vis('r:buoy', T.buoyCost(S))) out.push({ id: 'r:buoy', name: 'Buoys', count: () => S.buoys, cost: () => T.buoyCost(S), tip: buoyTip, go: () => buyRep('buoy') });
-  if (T.cormOpen(S) && vis('r:corm', T.cormCost(S))) out.push({ id: 'r:corm', name: 'Cormorants', count: () => S.corm, cost: () => T.cormCost(S), tip: cormTip, go: () => buyRep('corm') });
+  if (T.buoyOpen(S) && vis('r:buoy', T.buoyCost(S))) out.push({ id: 'r:buoy', name: words(BU), count: () => S.buoys, cost: () => T.buoyCost(S), tip: buoyTip, go: () => buyRep('buoy') });
+  if (T.cormOpen(S) && vis('r:corm', T.cormCost(S))) out.push({ id: 'r:corm', name: words(CO), count: () => S.corm, cost: () => T.cormCost(S), tip: cormTip, go: () => buyRep('corm') });
   for (const id of ['pier', 'reel', 'line', 'lots']) {
     if (T.lineMax(S, id) || (id === 'lots' && S.tier < 1)) continue;
     if (!vis('l:' + id, T.lineCostOf(S, id))) continue;
-    out.push({ id: 'l:' + id, name: id === 'pier' ? `Build a ${T.PIER_NAMES[S.tier + 1]}` : T.LINES[id].name, count: id === 'pier' ? null : () => S.lv[id], cost: () => T.lineCostOf(S, id),
+    out.push({ id: 'l:' + id, name: id === 'pier' ? words(X.growing.pier.build, T.PIER_NAMES[S.tier + 1]) : T.LINES[id].name, count: id === 'pier' ? null : () => S.lv[id], cost: () => T.lineCostOf(S, id),
       tip: () => lineTip(id), go: () => buyLine(id), big: id === 'pier' });
   }
   for (const u of T.items(S).sort((a, b) => a.cost - b.cost)) if (vis(u.id, u.cost)) out.push({ id: u.id, odd: u.kind === 'odd', name: u.name, cost: () => u.cost, tip: () => upTip(u), go: () => doBuy(u.id) });
@@ -573,29 +606,29 @@ const canBuy = c => !over() && !S.show && T.canAfford(S, c.cost());
 const shop = createShop({
   shopEl: $('tw-shop'), affordEl: $('tw-afford'), shelfEl: $('tw-bought'), shelfList: $('tw-shelf'), shelfCount: $('tw-boughtN'),
   cells, canBuy, seen: () => S.seen, t: () => S.t, sfx, boughtList: () => over() ? [] : T.bought(S),
-  boughtTip: u => ({ id: 'bought:' + u.id, name: u.name, desc: u.desc, joke: BUY_LINES[u.id] ? `“${BUY_LINES[u.id]}”` : '', foot: u.kind === 'odd' ? 'Bought · did very little' : 'Bought', inline: true }),
-  ui: app.ui, uiKey: 'twBought', emptyText: () => S.catches > 0 ? 'Nothing yet. Keep fishing, keep selling.' : '', money,
+  boughtTip: u => ({ id: 'bought:' + u.id, name: u.name, desc: u.desc, joke: X.catalogue[u.id]?.bought ? `“${words(X.catalogue[u.id].bought)}”` : '', foot: words(u.kind === 'odd' ? X.catalogue.shelf.boughtOdd : X.catalogue.shelf.bought), inline: true }),
+  ui: app.ui, uiKey: 'twBought', emptyText: () => S.catches > 0 ? words(X.catalogue.shelf.empty) : '', money,
 });
 function renderShop() { const n = shop.render(); app.shopState('tanglewake', { open: !(over() || (!cells().length && S.catches === 0)), fresh: shop.hasNew(), n }); return n; }
 function buyRep(k) {
   const ok = k === 'corm' ? T.buyCorm(S) : T.buyBuoy(S);
   if (!ok) { sfx.deny(); return; }
   sfx.buy();
-  if (k === 'corm' && S.corm === 1) say('Cormorant hired. Wages: fish. References: excellent. It will dive for glints you leave alone.');
-  else if (k === 'buoy' && S.buoys === 1) { say('A buoy over a wreck. More glints will come up around it.'); }
-  else if (k === 'corm' && Math.random() < 0.1) say(forecast('cormorant'), true);
+  if (k === 'corm' && S.corm === 1) say(words(CO.first));
+  else if (k === 'buoy' && S.buoys === 1) { say(words(BU.first)); }
+  else if (k === 'corm' && Math.random() < 0.1) say(forecast(words(F.subjects.cormorant)), true);
   save(); renderShop(); hud();
 }
 function buyLine(id) {
   if (!T.buyLine(S, id)) { sfx.deny(); return; }
   hideTip();
-  if (id === 'pier') { sfx.pier(); say(PIER_LINES[S.tier - 1], true); xSig = ''; skyCache = null; rope.reset(); app.musicUpdate(); shake.add(2); }
-  else { sfx.buy(); say(LINE_LINES[id][S.lv[id] - 1], true); }
+  if (id === 'pier') { sfx.pier(); say(nth(X.growing.pier.built, S.tier - 1), true); xSig = ''; skyCache = null; rope.reset(); app.musicUpdate(); shake.add(2); }
+  else { sfx.buy(); say(nth(X.catalogue[id].bought, S.lv[id] - 1), true); }
   save(); renderShop(); hud(); renderExchange(true);
 }
 function doBuy(id) {
   if (!T.buy(S, id)) { sfx.deny(); return; }
-  hideTip(); sfx.buy(); say(BUY_LINES[id], true);
+  hideTip(); sfx.buy(); say(words(X.catalogue[id].bought), true);
   save(); renderShop(); hud(); renderExchange(true);
 }
 
@@ -606,8 +639,8 @@ function startShowdown() {
   T.startShowdown(S); flight = null; rope.reset();
   $('tw-faceBtn').hidden = true;
   sfx.horn(); sfx.alert();
-  say('Tanglewake. Sea state: heaving. Something on the line. Large. Very large. Hold on.', true);
-  alert.show('Something enormous', 'The breakwater hook has caught on something on the harbour floor, and it is coming up. Hold to reel; let go when it surges (the line won’t snap: the hawser holds, but the winch slips and you lose ground). Gently: every scrape on the wall costs it grade.', '', { ok: 'Hold on', icon: ALERT_ICON });
+  say(words(X.finale.hooked), true);
+  alert.show(words(X.finale.alert.title), words(X.finale.alert.body), '', { ok: words(X.finale.alert.ok), icon: ALERT_ICON });
   app.musicUpdate(); save(); renderShop(); hud();
 }
 $('tw-faceBtn').addEventListener('click', startShowdown);
@@ -618,7 +651,7 @@ function showTick(dt) {
   else if (surge.on && surge.next <= 0) { surge.on = false; surge.next = 5 + Math.random() * 3; }
   const r = T.showStep(S, dt, holding(), surge.on ? 2.4 : 1);
   if (holding()) { clickT += dt; if (clickT > 0.09) { clickT = 0; sfx.click(clickN++); } }
-  if (r === 'slip') { sfx.snap(); shake.add(4); say('The winch slipped. Ground lost. Sea state: winning, for now.', true); }
+  if (r === 'slip') { sfx.snap(); shake.add(4); say(words(X.finale.slip), true); }
   if (r === 'landed') finishShowdown();
 }
 function finishShowdown() {
@@ -632,19 +665,20 @@ function end(resumed) {
   S.ended = true; S.show = null; save();
   $('tw-ending').hidden = false; app.shopState('tanglewake', { open: false }); $('tw-xwin').hidden = true; alert.hide();
   const grade = Math.round((S.grade ?? 1) * 100);
-  $('tw-endStats').textContent = `${clock(S.t || 0)} on the pier · ${fmt(S.catches)} things fished out · ${money(Math.max(S.earned, T.GOAL))} at auction · the traction engine at ${grade}% grade`;
+  $('tw-endStats').textContent = words(X.ending.stats, clock(S.t || 0), fmt(S.catches), money(Math.max(S.earned, T.GOAL)), grade);
   if (!resumed) {
     sfx.finale();
-    say('Tanglewake. Traction engine, one. Owner: known. Outlook: a long walk upriver.', true);
-    app.finished('tanglewake', [`⏱ ${clock(S.t || 0)}`, `💰 ${money(Math.max(S.earned, T.GOAL))} at auction`, `🪝 ${fmt(S.catches)} catches`, `🚂 engine at ${grade}%`]);
+    say(words(X.finale.landed), true);
+    const SU = X.ending.summary;
+    app.finished('tanglewake', [words(SU.time, clock(S.t || 0)), words(SU.earned, money(Math.max(S.earned, T.GOAL))), words(SU.catches, fmt(S.catches)), words(SU.engine, grade)]);
     app.musicUpdate();
     setTimeout(() => $('tw-ending').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), 600);
-  } else say('The traction engine sits on the breakwater, dripping. The heron is writing to Tinspar.');
+  } else say(words(X.ending.resumed));
   hud();
 }
 $('tw-againBtn').addEventListener('click', () => {
   $('tw-ending').hidden = true; S.post = true;
-  say('Back to it. Tanglewake, pier head. Wind light. Salvage: still plenty. Reply from Tinspar: none, yet.', true);
+  say(words(X.after.again), true);
   app.musicUpdate(); save(); renderExchange(true); renderShop(); hud(); app.refresh();
   scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
 });
@@ -653,7 +687,8 @@ $('tw-againBtn').addEventListener('click', () => {
 let incRate = 0; const incWin = [];
 function hud() {
   const c = S.cast;
-  $('tw-catchName').textContent = S.show ? 'something enormous' : c ? (flight ? 'casting…' : c.item ? T.ITEMS[c.item].name : 'nothing on the hook') : 'tap a glint to cast';
+  const CA = X.interface.catch;
+  $('tw-catchName').textContent = S.show ? words(X.finale.enormous) : c ? (flight ? words(CA.casting) : c.item ? T.ITEMS[c.item].name : words(CA.empty)) : words(CA.idle);
   const grade = S.show ? S.show.grade : c?.item ? c.grade : 1;
   $('tw-catchGrade').textContent = `${Math.round(grade * 100)}%`;
   $('tw-glintN').textContent = S.show ? '—' : S.glints.length;
@@ -663,10 +698,10 @@ function hud() {
   const shown = S.ended ? Math.max(S.earned, T.GOAL) : S.earned;
   $('tw-earned').textContent = money(Math.min(shown, 1e12));
   $('tw-meterFill').style.width = `${Math.min(100, shown / T.GOAL * 100)}%`;
-  $('tw-pierLbl').textContent = S.ended ? (S.post ? 'breakwater · open for business' : 'breakwater · engine landed') : S.show ? 'something enormous' : T.PIER_NAMES[S.tier];
+  $('tw-pierLbl').textContent = S.ended ? words(S.post ? X.interface.pierPost : X.interface.pierEnded) : S.show ? words(X.finale.enormous) : T.PIER_NAMES[S.tier];
   const ready = T.ready(S), rich = S.earned >= T.GOAL && !S.show && !S.ended;
   $('tw-goalNote').hidden = !rich;
-  $('tw-goalNote').textContent = ready ? 'Seven figures. Out past the breakwater, something very large is glinting…' : 'Seven figures! But the biggest thing in the harbour lies past a breakwater. Extend the pier.';
+  $('tw-goalNote').textContent = words(ready ? X.finale.glinting : X.finale.notYet);
   $('tw-faceBtn').hidden = !ready;
   $('tw-incRate').textContent = incRate > 0.05 ? `${money(incRate)}/s` : '';
 }
@@ -679,15 +714,15 @@ function tick(dt) {
   if (o.ev === 'start') eventStarted();
   if (o.ev === 'end') renderExchange(true);
   for (const d of o.dives) { sfx.dive(); launchDiver(d); }
-  if (o.gull) { sfx.coin(); const [m, q] = o.gull[0]; $('tw-xnote').textContent = `🐦 The gull sold ${fmt(q)} ${T.MATS[m].unit} of ${T.MATS[m].name.toLowerCase()} · ${money(o.gull.reduce((a, x) => a + x[2], 0))}`; }
+  if (o.gull) { sfx.coin(); const [m, q] = o.gull[0]; $('tw-xnote').textContent = words(X.market.gullSold, fmt(q), T.MATS[m].unit, T.MATS[m].name.toLowerCase(), money(o.gull.reduce((a, x) => a + x[2], 0))); }
   if (S.show) showTick(dt); else reelTick(dt);
   tweens.step(dt); parts.step(dt);
-  lineT += dt; if (S.corm && lineT > 160 && log.since > 25) { lineT = 0; if (Math.random() < 0.5) say(forecast(pick(['cormorant', 'kettle', 'bicycle', 'wellington'])), true); }
+  lineT += dt; if (S.corm && lineT > 160 && log.since > 25) { lineT = 0; if (Math.random() < 0.5) say(forecast(pick(all(F.subjects.quiet))), true); }
   rateT += dt; incWin.push([S.t, S.earned]); while (incWin.length && S.t - incWin[0][0] > 20) incWin.shift();
   if (rateT > 0.5) { rateT = 0; incRate = incWin.length > 1 ? (S.earned - incWin[0][1]) / Math.max(1, S.t - incWin[0][0]) : 0; renderExchange(S.histT < 0.5); renderShop(); hud(); }
   else if (S.cast || S.show) hud();
   alert.step(() => S.ev == null);
-  if (T.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say('Seven figures. Out past the breakwater, something very large is glinting. Press “Hook the big one” when you’re ready.'); hud(); }
+  if (T.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say(words(X.finale.ready)); hud(); }
 }
 function drawFrame(t, dt) {
   ctx.imageSmoothingEnabled = false;
@@ -729,9 +764,9 @@ function drawFrame(t, dt) {
     const x = Math.round(ptr.x), y = Math.round(ptr.y), r = T.hookR(S);
     for (let a = 0; a < 24; a++) { const th = a / 24 * Math.PI * 2; ctx.fillStyle = a % 2 ? INK : PAPER; ctx.fillRect(Math.round(x + Math.cos(th) * r), Math.round(y + Math.sin(th) * r), 1, 1); }
   }
-  if (!S.glints.length && !S.cast && !S.show && !over()) ctx.drawImage(txt('waiting for a glint…', 12), 110, 190);
-  if (S.show && surge.warn) ctx.drawImage(txt('SURGE INCOMING', 16), 120, 8);
-  if (S.show && surge.on) ctx.drawImage(txt('SURGE! EASE OFF…', 16), 116, 8);
+  if (!S.glints.length && !S.cast && !S.show && !over()) ctx.drawImage(txt(words(X.interface.waiting), 12), 110, 190);
+  if (S.show && surge.warn) ctx.drawImage(txt(words(X.finale.surgeComing), 16), 120, 8);
+  if (S.show && surge.on) ctx.drawImage(txt(words(X.finale.surge), 16), 116, 8);
   for (const fl of floaters) { fl.t += dt; if (!fl.spr) fl.spr = txt(fl.text, 10); ctx.drawImage(fl.spr, Math.round(Math.min(W - fl.spr.width, fl.x - fl.spr.width / 2)), Math.round(fl.y - fl.t * 30)); }
   floaters = floaters.filter(f => f.t < 1.6);
   ctx.restore();
@@ -739,7 +774,8 @@ function drawFrame(t, dt) {
   const c = S.show || S.cast, ten = c && !flight ? Math.min(1, c.tension) : 0;
   $('tw-gaugeFill').style.width = `${ten * 100}%`;
   $('tw-gauge').classList.toggle('hot', ten > T.RED);
-  $('tw-gaugeWord').textContent = !c || flight ? 'slack' : ten > 0.92 ? (S.show ? 'slipping!' : 'snap!') : ten > T.RED ? 'scraping' : ten > 0.6 ? 'singing' : holding() ? 'reeling' : 'easy';
+  const GW = X.interface.gauge;
+  $('tw-gaugeWord').textContent = words(!c || flight ? GW.slack : ten > 0.92 ? (S.show ? GW.slipping : GW.snap) : ten > T.RED ? GW.scraping : ten > 0.6 ? GW.singing : holding() ? GW.reeling : GW.easy);
 }
 function drawEngineShadow(g, h, t) {
   g.fillStyle = dither(10, INK, null);
@@ -761,12 +797,12 @@ function drawEndingScene(t) {
 async function init() {
   try { await document.fonts.load('700 16px "Pixelify Sans"'); } catch (e) {}
   if (S.ended && !S.post) end(true);
-  else if (S.catches === 0) say('Tanglewake harbour, where everything the valley loses ends up. Tap a glint on the water to cast. Then hold to reel it in, and ease off when the line sings.');
-  else say(forecast('everything'), true);
+  else if (S.catches === 0) say(words(X.arrival.intro));
+  else say(forecast(words(X.away.forecast)), true);
   renderExchange(true); renderShop(); hud();
 }
 function show() { skyCache = null; xSig = ''; shop.reset(); rope.reset(); flight = null; if (S.cast && !S.cast.item) S.cast = null; renderExchange(true); renderShop(); hud(); }
-function awayNote(got) { return got && got.catches ? `Tanglewake: your ${S.corm} cormorants fished out ${fmt(got.catches)} things, and the auction sold them${S.up.gull ? ' through the gull' : ''}: ${money(got.cash)}.` : null; }
+function awayNote(got) { return got && got.catches ? words(X.away.note, S.corm, fmt(got.catches), !!S.up.gull, money(got.cash)) : null; }
 const affordable = () => over() ? 0 : cells().filter(canBuy).length;
 return {
   id: 'tanglewake', stage, init, show, tick: dt => { if (!over()) tick(dt); }, draw: drawFrame, musicKey, awayNote, affordable, say,
