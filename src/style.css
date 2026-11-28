@@ -204,6 +204,12 @@
   #stage, #tw-stage { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 
   dialog.win { margin: auto; }
+
+  /* Towns whose page builds its own panel (Tinspar, Pearlwick, Wrack Cove) */
+  [data-for][data-off] { display: none !important; }
+  canvas.scene { display: block; width: min(100%, calc((100vh - var(--chrome, 360px)) * 400 / 260)); min-width: min(100%, 400px); height: auto; margin: 0 auto;
+    image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas.scene:focus-visible { outline: 2px dashed var(--ink); outline-offset: -4px; }
   @media (max-width: 560px) { #apps .bar .bar-r { display: none; } #apps .bar h2 { max-width: calc(100% - 50px); } }
 
   /* ================= PROVISIONAL INTERFACE (for the art director's review) =================
@@ -218,7 +224,7 @@
     padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
     display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; background: var(--paper); color: var(--ink); border-bottom: 2px solid var(--ink); }
   .road .title { font: 700 17px/1 var(--head); margin: 0; white-space: nowrap; }
-  .coast { display: flex; align-items: center; gap: 0; flex: 1; min-width: 0; }
+  .coast { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; flex: 1; min-width: 0; }
   .coast .town { display: flex; align-items: center; gap: 6px; font: 600 14px/1 var(--head); padding: 4px 9px; background: none; border: 2px solid transparent; border-radius: 6px; color: var(--ink); cursor: pointer; white-space: nowrap; position: relative; }
   .coast .town canvas { width: 20px; height: 20px; image-rendering: pixelated; }
   .coast .town:hover { border-color: var(--ink); }

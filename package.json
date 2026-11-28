@@ -10,6 +10,9 @@
     "sim": "node sim/campaign.mjs",
     "sim:lowmarsh": "node sim/lowmarsh.mjs",
     "sim:tanglewake": "node sim/tanglewake.mjs",
+    "sim:tinspar": "node sim/tinspar.mjs",
+    "sim:pearlwick": "node sim/pearlwick.mjs",
+    "sim:cove": "node sim/cove.mjs",
     "check": "node tests/browser.mjs"
   }
 }

@@ -36,6 +36,44 @@ export const LINKS = {
     effect: (W, on) => { (W.towns.lowmarsh.boost ||= {}).worms = on ? 1.5 : 1; },
     describe: 'Lowmarsh earthworms clean half as fast again while there’s kelp mulch.',
   },
+  // The heron buys gears and springs from the mole's stores: a buyer for Tinspar that doesn't sag its
+  // market; faster reels for the heron.
+  springs: {
+    id: 'springs', from: 'tinspar', to: 'tanglewake', goods: 'gears and springs', unit: 'pieces',
+    letter: 'offer:springs',
+    ready: W => W.towns.tinspar?.machines >= 8,
+    rate: () => 0.8,
+    price: W => TOWNS.tinspar.E.fair(W.towns.tinspar, 'smalls'),
+    have: W => W.towns.tinspar.inv.smalls,
+    take: (W, q) => { W.towns.tinspar.inv.smalls -= q; },
+    effect: (W, on) => { (W.towns.tanglewake.boost ||= {}).reel = on ? 1.2 : 1; },
+    describe: 'Tanglewake reels wind a fifth faster while Tinspar’s springs keep coming.',
+  },
+  // The tortoise buys brass from the mole for hinges, feet and clock bushes; its apprentices mend faster.
+  brass: {
+    id: 'brass', from: 'tinspar', to: 'pearlwick', goods: 'brass', unit: 'lb',
+    letter: 'offer:brass',
+    ready: W => W.towns.pearlwick?.appr >= 1 && W.towns.tinspar.inv.brass >= 5,
+    rate: W => 0.05 * (1 + W.towns.pearlwick.appr),
+    price: W => TOWNS.tinspar.E.fair(W.towns.tinspar, 'brass'),
+    have: W => W.towns.tinspar.inv.brass,
+    take: (W, q) => { W.towns.tinspar.inv.brass -= q; },
+    effect: (W, on) => { (W.towns.pearlwick.boost ||= {}).appr = on ? 1.3 : 1; },
+    describe: 'Pearlwick apprentices mend things nearly a third faster with proper brass fittings.',
+  },
+  // The crab buys the oddments nobody wants from the tortoise, to fill the gaps in the reef; life takes
+  // hold faster.
+  oddments: {
+    id: 'oddments', from: 'pearlwick', to: 'cove', goods: 'oddments', unit: 'boxes',
+    letter: 'offer:oddments',
+    ready: W => W.towns.cove?.drops >= 6 && W.towns.pearlwick.recycled >= 10,
+    rate: () => 0.25,
+    price: W => TOWNS.pearlwick.E.fair(W.towns.pearlwick, 'oddments'),
+    have: W => W.towns.pearlwick.inv.oddments,
+    take: (W, q) => { W.towns.pearlwick.inv.oddments -= q; },
+    effect: (W, on) => { (W.towns.cove.boost ||= {}).growth = on ? 1.25 : 1; },
+    describe: 'Life grows over the Wrack Cove reef a quarter faster with Pearlwick’s oddments in the gaps.',
+  },
 };
 export const LINK_IDS = Object.keys(LINKS);
 

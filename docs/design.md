@@ -42,11 +42,14 @@ desktop, no applications.
 |---|---|---|---|---|
 | **Lowmarsh** (Tumble Hill) | kite recycling | the flower | **Scrub**: drag the mud off runaway kites, under a speed limit, without tearing them | paper, string, silk, bamboo, ripstop, gold thread |
 | **Tanglewake** (the harbour) | salvage fishing | the heron | **Hold and release**: cast at glints, reel while managing line tension | sea glass, rubber, iron, copper, brass, pearls |
-| Tinspar | machinery dismantling | provisional | take machines apart in the right order | industrial materials, spare parts |
-| Pearlwick | antique restoration | provisional | appraise, restore or recycle, fit the pieces | antiques, collectibles |
-| (fifth, TBD) | a distinct salvage activity, perhaps maritime | provisional | | |
+| Tinspar (the Works) | machine dismantling | the mole | **Sequence**: take machines apart in the right order; mind what rests on what | tin, iron, gears & springs, brass, clockwork, copper wire, steam fittings |
+| Pearlwick (the promenade) | antique restoration | the tortoise | **Judge and fit**: appraise, restore or recycle, fit the shards, stop polishing in time | oddments, bric-à-brac, china, silver & brass, clocks, glassware, objets d'art |
+| Wrack Cove (the reef) | reef building | the crab | **Place and settle**: sink things on purpose and let life grow over them | mussels, lobsters, sponges, urchins, coral, pearls |
 
-Only Lowmarsh and Tanglewake are in scope. The other towns are provisional concepts, not built.
+Lowmarsh and Tanglewake are the reviewed towns. **Tinspar, Pearlwick and Wrack Cove are provisional**:
+prototyped under the previous direction and brought onto the coast road with their mechanics and
+economies intact. Their names (Wrack Cove especially), characters, voices, text and art await the
+editorial and art passes. Each was built as a standalone game, so each has its own scale of money.
 
 Every town has:
 
@@ -95,7 +98,10 @@ comparable, which is what lets them trade.
   - previously visited towns stay on the road;
   - established businesses keep running on their automation while the player is elsewhere;
   - the flower's hill goes on after "Same again next year?";
-  - the heron's harbour goes on after "Keep fishing".
+  - the heron's harbour goes on after "Keep fishing";
+  - and so on down the coast: the heron's engine was Tinspar's (the Works writes back), Tinspar's
+    clockmaker friend is on Pearlwick's promenade, and the tortoise knows a crab who wants the things
+    nobody can mend.
 - **Benefits from earlier accomplishments** come through relationships, not multipliers. For now
   that means the arrangements below. What else the tinkerer carries (tools, know-how, a reputation)
   is left to deliberate design.
@@ -106,13 +112,19 @@ Each local economy is learned alone first. Relationships between businesses come
 time, through letters, as opportunities the player recognises. There is no regional market to
 manage.
 
-Two arrangements exist (`src/links.mjs`). Each is proposed by a letter when it would make sense. It's
+Five arrangements exist (`src/links.mjs`). Each is proposed by a letter when it would make sense. It's
 optional, it can be stopped or restarted from Letters, and it pays both sides:
 
 | Arrangement | Offered when | Goods → | Money ← | While supplied |
 |---|---|---|---|---|
 | **String for the line** | the heron has a jetty and some income | the flower's string → Tanglewake (0.4 yd/s × line level) | the heron pays the flower the Exchange's fair price for string (a new buyer; no price sag) | the heron's line is 25% stronger |
 | **Kelp for the worms** | kelp piles up on the pier and the flower has worms | Tanglewake's kelp → Lowmarsh (0.04 strand/s per worm) | the flower pays the heron 0.6 a strand (kelp had no other buyer) | the flower's earthworms clean 1.5× as fast |
+| **Springs for the reels** | Tinspar has stripped 8 machines | Tinspar's gears & springs → Tanglewake (0.8 piece/s) | the heron pays Tinspar's fair price | the heron's reels wind 1.2× as fast |
+| **Brass for the hinges** | Pearlwick has an apprentice and Tinspar has brass | Tinspar's brass → Pearlwick (0.05 lb/s per apprentice, +1) | the tortoise pays Tinspar's fair price | Pearlwick's apprentices mend 1.3× as fast |
+| **Oddments for the reef** | the crab has sunk 6 things and Pearlwick has recycled 10 | Pearlwick's oddments → Wrack Cove (0.25 box/s) | the crab pays Pearlwick's fair price (oddments barely sell) | life grows over the reef 1.25× as fast |
+
+The later arrangements mostly give a new town an early buyer (Tinspar) or a modest boost from an
+established neighbour. They carry little money next to each business's income.
 
 - **Separate tills.** Money moves between the two businesses' own tills. Neither business owns
   anything of the other's.
@@ -126,7 +138,7 @@ optional, it can be stopped or restarted from Letters, and it pays both sides:
 
 ## Letters and the story
 
-- **Letters carry the connections:** the heron's invitation, the two proposals, and a postcard from
+- **Letters carry the connections:** each town's invitation, the five proposals, and a postcard from
   the flower after the heron's engine comes up, which asks for nothing. Some content exists for
   delight.
 - **Delivery:** they arrive at a quiet moment, never over a town's ending. They're kept under
@@ -148,8 +160,12 @@ optional, it can be stopped or restarted from Letters, and it pays both sides:
   mentions: from the flower's seminar.
 - **The Lowmarsh Kite Club** fly their kites at the hill on purpose, and capsize at Tanglewake's
   regatta.
-- **Tinspar Works' foreman** writes the bottles that wash up in Tanglewake, and the river brings
-  Tinspar's machines down to the harbour.
+- **Tinspar Works' foreman** (the mole) writes the bottles that wash up in Tanglewake, and the river
+  brings Tinspar's machines down to the harbour.
+- **The tortoise** (Pearlwick) restores antiques on the promenade.
+- **The crab** (Wrack Cove) is an estate agent who sinks things to build a reef.
+- The provisional towns' characters still speak in their prototype gimmicks (numbered steps, auction
+  lots, property listings). Their voices are due an editorial pass.
 
 ## Art direction
 
@@ -196,6 +212,10 @@ pass.
   - Still self-contained: it starts from $0 and needs nothing from Lowmarsh.
   - The early prices were halved in the previous revision, once it no longer had Lowmarsh's money.
   - Line strength now reads an optional boost (`S.boost.line`) that the string arrangement sets.
+- **Pearlwick in the background:** when its box fills with pieces too hard for the apprentices, the
+  oldest goes for oddments, so the clearances keep coming while the player is elsewhere.
+- **Tanglewake's reels** read an optional boost (`S.boost.reel`, springs); Pearlwick's apprentices and
+  the cove's growth read `S.boost.appr` and `S.boost.growth`.
 - **The arrangements** are small next to each business's income (about $6k of kelp money to the
   heron and $9k of string money to the flower over a full Tanglewake playthrough). Their value is in
   the effects. Across seeds they shift Tanglewake's time by −13 to +19 minutes, which is ordinary
@@ -208,9 +228,13 @@ pass.
 |---|---|---|
 | Lowmarsh | ~79 | $1M (the original's numbers) |
 | Tanglewake, alone | ~93–126 (seeds 11–14) | $100M |
-| both, with arrangements | ~3–3.7 h | the hill earns ~$1.4k/s in the background, the flower's own money |
+| Tinspar | ~84–91 (in the campaign, seeds 7–9) | $400k |
+| Pearlwick | ~74 | 250,000 guineas |
+| Wrack Cove | ~69–73 | 18 fathoms; ~$2.7M earned on the way |
+| the whole coast, with arrangements | ~6.9–7.6 h | |
 
-`npm run sim` plays both on the world model (`--no-links` to compare without arrangements).
+`npm run sim` plays all five towns on the world model (`--two` for the first two, `--no-links` to
+compare without arrangements). Each town also has its own sim (`node sim/<town>.mjs`).
 
 ## Code
 
@@ -224,10 +248,12 @@ pass.
   - saves.
 
   Headless.
-- **`src/links.mjs`:** the two arrangements.
+- **`src/links.mjs`:** the five arrangements.
 - **`src/text/letters.mjs`:** the letters.
 - **`src/app.mjs`:** the shell (the road, travel, letters, catalogue modal, saving, audio, the frame
   loop). `src/pages.mjs`: each town's page, music and marker. `src/ui/markers.mjs`: road markers.
+  Lowmarsh's and Tanglewake's panels are written into `index.html`; the provisional towns' pages
+  build their own (`built: true`): the shell gives each a heading, an empty body and a catalogue.
 - **`src/towns/<town>/`:** a town's economy (rules, no DOM), page, music, text and art. Towns stay
   independently testable; they share only `src/core/` and the vendored kit.
 - `docs/town-contract.md` says what a town must provide.
@@ -244,7 +270,8 @@ game, which becomes Lowmarsh (a finished hill opens the road).
 - **`npm test`:**
   - the golden Lowmarsh sim;
   - Tanglewake pacing on three seeds;
-  - both towns back to back;
+  - both towns back to back, then the whole coast (every town from $0, every arrangement trading);
+  - each provisional town's own rules and pacing;
   - the world (fresh state, the milestone letter, travel and progress, separate money, background
     and offline, both arrangements, pausing, the postcard, saves, the original game's save).
 - **`npm run check`** (browser):
@@ -255,6 +282,8 @@ game, which becomes Lowmarsh (a finished hill opens the road).
   - music sounding;
   - touch reeling and travel on a tablet;
   - phone layout;
+  - Tinspar, Pearlwick and Wrack Cove on desktop and phone: their scene, palette, catalogue, travel
+    away and back (they kept working), reload;
   - no operating-system chrome;
   - no page errors or third-party requests.
 
@@ -267,6 +296,10 @@ game, which becomes Lowmarsh (a finished hill opens the road).
 - **Arrangements.** How much money should they move? Should the player propose them or only accept
   them? Do some depend on festivals, shortages or seasons?
 - **Letters.** How many, how often? Photographs? Replies?
-- **The fifth town** and its activity: something other than "pull things out of the water".
+- **The fifth town.** Wrack Cove (the reef) is the prototype's answer: it puts things *into* the
+  water. Its name is a placeholder.
+- **Money scales.** Each town was built standalone, so the units differ ($1M, $100M, $400k, 250k
+  guineas, a reef 18 fathoms high). Is that charming or confusing?
+- **Music** for the three provisional towns.
 - **The campaign's end:** what counts as a self-sustaining network?
 - **Writing:** the editorial pass, starting with the `text.mjs` files.

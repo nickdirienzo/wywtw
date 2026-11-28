@@ -17,7 +17,7 @@ import { paint } from './ui/markers.mjs';
 const $ = id => document.getElementById(id);
 const DEBUG = new URLSearchParams(location.search).has('debug') || location.hash === '#debug';
 // Playtest links: help each business before the target reach its milestone, then go there.
-const SKIPS = { '#skip-to-tanglewake': 'tanglewake', '#skip-to-second-game': 'tanglewake', '#jump-to-tanglewake': 'tanglewake', '#skip-to-reel': 'tanglewake' };
+const SKIPS = { '#skip-to-tanglewake': 'tanglewake', '#jump-to-tanglewake': 'tanglewake', '#skip-to-tinspar': 'tinspar', '#skip-to-pearlwick': 'pearlwick', '#skip-to-cove': 'cove' };
 const JUMP = SKIPS[location.hash] || null;
 const KEY = 'wywtw:save', UI_KEY = 'wywtw:ui', OLD_KEY = 'di:15:save';
 const townName = id => TOWNS[id].name;
@@ -54,8 +54,11 @@ const chime = {   // PROVISIONAL: placeholder sounds for travel and post, pendin
 const pages = {};
 function page(id) {
   if (!pages[id] && World.isKnown(W, id)) {
+    const el = buildPanel(id);
     const app = {
       id, state: W.towns[id], A, ui, base: './', save, saveUi,
+      // built panels: where the page draws and runs its catalogue
+      root: el?.body, barRight: el?.barR, shopEls: el?.shop,
       musicUpdate: () => music?.update(),
       finished: (tid, lines) => { (W.endings ||= {})[tid] = { at: Date.now(), lines }; const o = World.tick(W, 0, W.at); for (const l of o.letters) post(l); renderRoad(); save(); },
       shopState: (tid, st) => shopState(tid, st),
@@ -65,6 +68,45 @@ function page(id) {
     pages[id].ready = pages[id].init();
   }
   return pages[id];
+}
+
+// A town whose page builds its own scene gets a panel (a heading with a status slot on its right, and
+// an empty body), a catalogue button among the controls, and a catalogue modal.
+const built = {};
+function buildPanel(id) {
+  if (!PAGES[id].built) return null;
+  if (built[id]) return built[id];
+  const T = TOWNS[id], label = PAGES[id].shopLabel || 'Catalogue';
+  const sec = document.createElement('section'); sec.dataset.for = id;
+  sec.innerHTML = `<div class="win" id="${id}-win"><div class="bar"><h2></h2><span class="bar-r" id="${id}-barR"></span></div><div class="appbody" id="${id}-body"></div></div>`;
+  sec.querySelector('h2').textContent = `${T.name} · ${T.place}`;
+  document.querySelector('#towns main').append(sec);
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'ctl shopbtn'; btn.id = `${id}-shopBtn`; btn.dataset.for = id; btn.hidden = true;
+  btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', `${id}-cwin`);
+  btn.append(label, ' '); const aff = document.createElement('span'); aff.id = `${id}-afford`; btn.append(aff);
+  $('lettersBtn').before(btn);
+  const pop = document.createElement('div');
+  pop.className = 'win pop'; pop.id = `${id}-cwin`; pop.dataset.for = id; pop.hidden = true;
+  pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-modal', 'true'); pop.setAttribute('aria-label', label);
+  pop.innerHTML = `<div class="bar"><h2></h2></div><button class="close" type="button" data-pop-close aria-label="Close">×</button><div class="popbody"><div id="${id}-shop" class="shop"></div><details id="${id}-bought" class="boughtbox" hidden><summary>Bought · <span id="${id}-boughtN">0</span></summary><div class="shelf" id="${id}-shelf"></div></details></div>`;
+  pop.querySelector('h2').textContent = label;
+  $('tip').before(pop);
+  POP[id] = { btn: btn.id, pop: pop.id };
+  wirePop(id);
+  return (built[id] = { body: $(`${id}-body`), barR: $(`${id}-barR`),
+    shop: { shopEl: $(`${id}-shop`), affordEl: aff, shelfEl: $(`${id}-bought`), shelfList: $(`${id}-shelf`), shelfCount: $(`${id}-boughtN`) } });
+}
+// Only the town on screen shows. Built pages bring their own palette.
+function showTown(id) {
+  document.body.dataset.town = id;
+  for (const el of document.querySelectorAll('[data-for]')) el.toggleAttribute('data-off', el.dataset.for !== id);
+  const pal = PAGES[id].built && pages[id]?.palette, st = document.body.style, html = document.documentElement.style;
+  for (const k of ['ink', 'paper', 'pink', 'mint', 'thistle']) { if (pal?.[k]) st.setProperty('--' + k, pal[k]); else st.removeProperty('--' + k); }
+  if (pal) {
+    st.backgroundColor = pal.thistle; html.background = pal.thistle;
+    st.backgroundImage = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='${encodeURIComponent(pal.ink)}' fill-opacity='.45'/%3E%3Crect x='2' y='2' width='1' height='1' fill='${encodeURIComponent(pal.ink)}' fill-opacity='.45'/%3E%3C/svg%3E")`;
+  } else { st.backgroundColor = ''; st.backgroundImage = ''; html.background = ''; }
 }
 
 // ---------- The coast road ----------
@@ -110,7 +152,7 @@ async function travel(id) {
     await new Promise(r => setTimeout(r, 900));
   }
   const p = page(id); await p.ready;
-  document.body.dataset.town = id;
+  showTown(id);
   p.show();
   $('travel').hidden = true; travelling = false;
   syncPops(); music?.update(); renderRoad(); save();
@@ -182,7 +224,7 @@ function renderPost() {
 }
 
 // ---------- Each business's catalogue: a modal over the scene, opened from the controls ----------
-const POP = Object.fromEntries(Object.entries(PAGES).map(([id, p]) => [id, p.shop]));
+const POP = Object.fromEntries(Object.entries(PAGES).filter(([, p]) => p.shop).map(([id, p]) => [id, p.shop]));
 const shopAvail = {};
 let popOpen = null;
 function shopState(id, { open, fresh: isNew = false }) {
@@ -203,6 +245,7 @@ function setPop(id, on) {
 }
 function syncPops() {
   for (const [id, { btn, pop }] of Object.entries(POP)) {
+    if (!$(btn)) continue;
     const show = id === W.at && shopAvail[id] && popOpen === id;
     $(pop).hidden = !show; $(btn).setAttribute('aria-expanded', String(!!show));
     $(btn).hidden = !(id === W.at && shopAvail[id]);
@@ -231,10 +274,12 @@ function placePops() {
 }
 addEventListener('scroll', placePops, { passive: true });
 addEventListener('resize', placePops);
-for (const [id, { btn, pop }] of Object.entries(POP)) {
+function wirePop(id) {
+  const { btn, pop } = POP[id];
   $(btn).addEventListener('click', () => setPop(id, popOpen !== id));
   $(pop).querySelector('[data-pop-close]').addEventListener('click', () => setPop(id, false));
 }
+for (const id of Object.keys(POP)) wirePop(id);
 $('shade').addEventListener('pointerdown', e => { e.preventDefault(); if (popOpen) setPop(popOpen, false); });
 document.addEventListener('pointerdown', e => { if (popOpen && !e.target.closest('.pop, .shopbtn, #tip, dialog, #shade')) setPop(popOpen, false); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && popOpen && !document.querySelector('dialog[open]')) setPop(popOpen, false); });
@@ -321,6 +366,7 @@ async function start() {
     for (let id = 'lowmarsh'; id && id !== JUMP; id = TOWNS[id].opens) {
       const S = W.towns[id]; S.ended = true; S.post = true; S.earned = Math.max(S.earned, TOWNS[id].E.GOAL || 0);
       if (id === 'lowmarsh') { S.tier = 4; S.wormN = Math.max(S.wormN, 20); }
+      if (id === 'tanglewake') { S.tier = 4; S.corm = Math.max(S.corm, 4); }
       World.tick(W, 0, null);
     }
     for (const l of W.letters) l.read = true;
@@ -330,7 +376,7 @@ async function start() {
   await Promise.all(Object.values(pages).map(p => p.ready));
   for (const l of World.unread(W)) post(l);
   const secs = (Date.now() - (W.lastSeen || Date.now())) / 1000;
-  document.body.dataset.town = W.at;
+  showTown(W.at);
   pages[W.at].show();
   syncPops(); renderRoad(); music?.update();
   if (imported) pages.lowmarsh?.say('Welcome back to Tumble Hill: your hill came with you.');

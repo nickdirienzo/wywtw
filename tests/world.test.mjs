@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import * as World from '../src/world.mjs';
 import { TOWNS, TOWN_IDS } from '../src/towns.mjs';
 import { LINKS, stepLinks } from '../src/links.mjs';
+import { LETTERS } from '../src/text/letters.mjs';
 import * as L from '../src/towns/lowmarsh/economy.mjs';
 import * as T from '../src/towns/tanglewake/economy.mjs';
 
@@ -20,10 +21,32 @@ test('a fresh world: the player is in Lowmarsh, the only town they know', () => 
   assert.equal(World.travel(W, 'tanglewake'), false, 'nowhere else to go yet');
 });
 
-test('the coast in this milestone: Lowmarsh, then Tanglewake', () => {
-  assert.deepEqual(TOWN_IDS, ['lowmarsh', 'tanglewake']);
-  assert.equal(TOWNS.lowmarsh.opens, 'tanglewake');
-  assert.equal(TOWNS.tanglewake.opens, null);
+test('the coast: each town’s milestone opens the next, by letter', () => {
+  assert.deepEqual(TOWN_IDS, ['lowmarsh', 'tanglewake', 'tinspar', 'pearlwick', 'cove']);
+  const chain = []; for (let id = 'lowmarsh'; id; id = TOWNS[id].opens) chain.push(id);
+  assert.deepEqual(chain, TOWN_IDS);
+  for (const id of TOWN_IDS.slice(1)) assert.equal(LETTERS['invite:' + id]?.reveals, id, `an invitation to ${id}`);
+  for (const id of Object.keys(LINKS)) assert.ok(LETTERS[LINKS[id].letter]?.offer === id, `a letter offers '${id}'`);
+});
+
+test('down the coast: every milestone brings the next town’s letter, and nothing is shared', () => {
+  const W = fresh();
+  for (const id of TOWN_IDS) {
+    const S = W.towns[id]; S.ended = true; S.post = true;
+    const o = World.tick(W, 0);
+    const next = TOWNS[id].opens;
+    if (next) {
+      assert.ok(o.letters.some(l => l.id === 'invite:' + next), `${id} → ${next}`);
+      assert.ok(World.isKnown(W, next));
+      assert.equal(W.towns[next].cash, 0, `${next} starts from nothing`);
+    }
+  }
+  assert.deepEqual(W.known, TOWN_IDS);
+  const round = World.loadWorld(World.saveWorld(W));
+  assert.deepEqual(round.known, TOWN_IDS);
+  for (const id of TOWN_IDS) assert.ok(TOWNS[id].milestone(round.towns[id]), `${id} keeps its milestone across a save`);
+  // every town runs in the background without the player
+  for (const id of TOWN_IDS) for (let i = 0; i < 50; i++) TOWNS[id].background(round.towns[id], 0.1);
 });
 
 test('the flower’s milestone brings the heron’s letter, and Tanglewake opens up (once)', () => {

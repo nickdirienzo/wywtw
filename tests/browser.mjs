@@ -197,6 +197,58 @@ async function touch() {
   await ctx.close();
 }
 
+// ---------- Further down the coast: Tinspar, Pearlwick, Wrack Cove ----------
+async function further() {
+  const ids = ['tinspar', 'pearlwick', 'cove'];
+  for (const [n, id] of ids.entries()) {
+    for (const [tag, viewport] of [['desktop', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {
+      const page = await browser.newPage({ viewport });
+      watch(page, `${id} ${tag}`);
+      await page.goto(url + `?debug#skip-to-${id}`); await ready(page); await page.waitForTimeout(400);
+      const st = await state(page);
+      if (st.town !== id || st.known.length !== 3 + n) fail(`${id}: arrived at ${st.town}, road ${st.known.join(' → ')}`);
+      if (!(await page.locator(`#${id}-stage`).isVisible())) fail(`${id}: its scene is not showing`);
+      for (const other of ['stage', 'tw-stage', ...ids.filter(x => x !== id).map(x => `${x}-stage`)]) if (await page.locator('#' + other).isVisible().catch(() => false)) fail(`${id}: #${other} shows too`);
+      if ((await page.locator('.coast .town').count()) !== 3 + n) fail(`${id}: the road should show ${3 + n} towns`);
+      // its own palette
+      const ink = await page.evaluate(() => getComputedStyle(document.body).getPropertyValue('--ink').trim());
+      const want = await page.evaluate(i => window.__game.pages[i].palette.ink, id);
+      if (ink !== want) fail(`${id}: palette ink ${ink}, want ${want}`);
+      // play a little: tap and hold around the scene
+      const b = await page.locator(`#${id}-stage`).boundingBox();
+      for (const [fx, fy] of [[0.5, 0.5], [0.3, 0.6], [0.6, 0.4], [0.2, 0.9]]) { await page.mouse.move(b.x + b.width * fx, b.y + b.height * fy); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up(); await page.waitForTimeout(150); }
+      // its catalogue opens as a modal over the scene once there's money
+      await page.evaluate(i => { const S = window.__game.W.towns[i]; S.cash += 1e5; S.earned += 1; S.seen = S.seen || {}; }, id);
+      await page.waitForTimeout(800);
+      const btn = page.locator(`#${id}-shopBtn`);
+      if (await btn.isVisible()) {
+        await btn.click(); await page.waitForTimeout(300);
+        if (!(await page.locator(`#${id}-cwin`).isVisible())) fail(`${id}: the catalogue did not open`);
+        await page.screenshot({ path: `${out}${tag}-${id}-catalogue.png` });
+        await page.keyboard.press('Escape');
+      } else fail(`${id}: no catalogue button with money in the till`);
+      await page.screenshot({ path: `${out}${tag}-${id}.png`, fullPage: tag === 'phone' });
+      if (tag === 'phone' && await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fail(`${id} phone: horizontal scroll`);
+      if (tag === 'desktop') {
+        // travel back up the coast and return: the palette goes with the town, the town kept working
+        const before = await page.evaluate(i => window.__game.W.towns[i].t, id);
+        await page.locator('.coast .town[data-id="lowmarsh"]').click();
+        await page.waitForFunction(() => document.body.dataset.town === 'lowmarsh', null, { timeout: 5000 }).catch(() => fail(`${id}: could not travel to Lowmarsh`));
+        if (await page.evaluate(() => document.body.style.getPropertyValue('--ink'))) fail(`${id}: its palette followed the player to Lowmarsh`);
+        if (!(await page.locator('#stage').isVisible())) fail(`${id}: Lowmarsh's scene isn't showing after travel`);
+        await page.waitForTimeout(1500);
+        await page.locator(`.coast .town[data-id="${id}"]`).click();
+        await page.waitForFunction(i => document.body.dataset.town === i, id, { timeout: 5000 }).catch(() => fail(`${id}: could not travel back`));
+        const after = await page.evaluate(i => window.__game.W.towns[i].t, id);
+        if (!(after > before)) fail(`${id}: didn't keep working in the background (${before} → ${after})`);
+        await page.reload(); await ready(page); await page.waitForTimeout(300);
+        if ((await state(page)).town !== id) fail(`${id}: a reload should come back to ${id}`);
+      }
+      await page.close();
+    }
+  }
+}
+
 // ---------- Phone ----------
 async function phone() {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -210,7 +262,7 @@ async function phone() {
   await page.close();
 }
 
-for (const [name, fn] of [['journey', journey], ['offline', offline], ['touch', touch], ['phone', phone]]) {
+for (const [name, fn] of [['journey', journey], ['offline', offline], ['touch', touch], ['phone', phone], ['further', further]]) {
   try { await fn(); } catch (e) { fail(`${name} threw: ` + e.message.split('\n').slice(0, 3).join(' | ')); }
 }
 await browser.close(); server.close();

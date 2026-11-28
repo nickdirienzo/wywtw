@@ -9,6 +9,12 @@ import * as E from '../src/towns/lowmarsh/economy.mjs';
 import { rng, setRandom } from '../src/core/rng.mjs';
 import { money } from '../src/core/fmt.mjs';
 import { runTanglewake, fmtT } from './tanglewake.mjs';
+import { runScrap } from './tinspar.mjs';
+import { runPolish } from './pearlwick.mjs';
+import { runSink } from './cove.mjs';
+
+// The provisional towns further along the coast, each played by its own sim's bot.
+const FURTHER = [['tinspar', runScrap], ['pearlwick', runPolish], ['cove', runSink]];
 
 export function playLowmarsh(W, rnd, { sit = 30, away = 3, log = [] } = {}) {
   const S = W.towns.lowmarsh, SIT = sit * 60, AWAY = away * 3600, DT = 0.1;
@@ -54,7 +60,7 @@ export function playLowmarsh(W, rnd, { sit = 30, away = 3, log = [] } = {}) {
   return played;
 }
 
-export function runCampaign({ seed = 7, verbose = false, links = true } = {}) {
+export function runCampaign({ seed = 7, verbose = false, links = true, towns = 2 } = {}) {
   const rnd = rng(seed); setRandom(rnd);
   const W = World.loadWorld(null);
   const log = [];
@@ -78,19 +84,46 @@ export function runCampaign({ seed = 7, verbose = false, links = true } = {}) {
     },
     onAway: secs => World.away(W, secs).tanglewake,
   });
+  for (const l of World.tick(W, 0).letters) { letters.push(l.id); World.markRead(W, l.id); }
+  const out = { W, log, tLow, tTangle: r.played, total: tLow + r.played, arrive, letters, agreed, tangle: r,
+    lowBg: (lm.earned - bgStart) / Math.max(1, bgT), samples, further: {} };
+  // Further along the coast: each milestone's letter opens the next town; the bot travels there.
+  const where = Object.fromEntries(Object.keys(agreed).map(k => [k, 'tanglewake']));
+  out.where = where;
+  let prev = 'tanglewake';
+  for (const [id, run] of FURTHER.slice(0, Math.max(0, towns - 2))) {
+    W.towns[prev].post = true;
+    for (const l of World.tick(W, 0, prev).letters) { letters.push(l.id); World.markRead(W, l.id); }
+    if (!World.isKnown(W, id)) break;
+    World.travel(W, id);
+    const S = W.towns[id], startCash = S.cash;
+    let t = 0;
+    const res = run({ S, rnd, verbose,
+      onStep: dt => {
+        const o = World.tick(W, dt, id);
+        for (const l of o.letters) { letters.push(l.id); World.markRead(W, l.id); }
+        if (links) for (const k of Object.keys(W.links)) if (W.links[k].state === 'offered') { World.setLink(W, k, true); agreed[k] = t; where[k] = id; }
+        t += dt;
+      },
+      onAway: secs => World.away(W, secs)[id],
+    });
+    out.further[id] = { ...res, startCash, ended: !!S.ended };
+    out.total += res.played;
+    prev = id;
+  }
   World.tick(W, 0);
-  return { W, log, tLow, tTangle: r.played, total: tLow + r.played, arrive, letters, agreed, tangle: r,
-    lowBg: (lm.earned - bgStart) / Math.max(1, bgT), samples };
+  return out;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const seed = Number(process.argv.slice(2).find(x => !x.startsWith('-')) || 7);
-  const c = runCampaign({ seed, verbose: process.argv.includes('-v'), links: !process.argv.includes('--no-links') });
+  const c = runCampaign({ seed, verbose: process.argv.includes('-v'), links: !process.argv.includes('--no-links'), towns: process.argv.includes('--two') ? 2 : 5 });
   console.log(`Lowmarsh: ${fmtT(c.tLow)} to the Tremendous. Letters: ${c.letters.join(', ')}. The heron starts with ${money(c.arrive.fishCash)}; the flower keeps ${money(c.arrive.lowCash)}.`);
   for (const [t, w] of c.tangle.log) if (/^(===|\*\*\*|---)/.test(w) || process.argv.includes('-v') && w.startsWith('    [')) console.log(fmtT(t).padStart(7), w);
-  for (const [id, t] of Object.entries(c.agreed)) { const st = c.W.links[id]; console.log(`  arrangement '${id}' agreed at ${fmtT(t)} in Tanglewake: ${Math.round(st.moved || 0)} moved, ${money(st.paid || 0)} paid`); }
+  for (const [id, t] of Object.entries(c.agreed)) { const st = c.W.links[id]; console.log(`  arrangement '${id}' agreed at ${fmtT(t)} in ${c.where[id]}: ${Math.round(st.moved || 0)} moved, ${money(st.paid || 0)} paid`); }
   for (const [t, e, cash] of c.samples) console.log(`  bg ${fmtT(t)}: the flower's business has earned ${money(e)} · its till ${money(cash)}`);
   console.log(`\nTanglewake: ${c.tangle.summary}`);
   console.log(`The hill in the background: ${money(c.lowBg)}/s on average (the flower's own money)`);
-  console.log(`Both towns: ${fmtT(c.total)} of play`);
+  for (const [id, f] of Object.entries(c.further)) console.log(`${id}: ${fmtT(f.played)}${f.ended ? '' : ' (not finished)'}, from ${money(f.startCash)}${f.summary ? ' · ' + f.summary : ''}`);
+  console.log(`The whole coast: ${fmtT(c.total)} of play`);
 }

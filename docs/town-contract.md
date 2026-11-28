@@ -22,7 +22,11 @@ Wire it in:
   Point the previous town's `opens` at it, and add its invitation letter to
   `src/text/letters.mjs` (`invite:<id>`, with `reveals`).
 - `src/pages.mjs`: `{ make, song, marker, stage, shop, awayQuote }`.
-- `index.html`: its panel section (`data-for="<id>"`) and its catalogue modal.
+- `index.html`: its panel section (`data-for="<id>"`) and its catalogue modal. Or, instead, set
+  `built: true` (with `shopLabel`) in `src/pages.mjs`: the shell builds the panel and catalogue and
+  passes `app.root` (the empty body), `app.barRight` (the heading's status slot) and `app.shopEls`
+  (the catalogue's elements). A built page returns its `palette` (`{ ink, paper, pink, mint,
+  thistle }`), which the shell applies while the player is in that town.
 
 ## Economy
 

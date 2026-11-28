@@ -132,7 +132,7 @@ export function newState() {
 export const pierX = S => PIER_X[S.tier];
 export const reach = S => [130, 165, 200, 225, 250][S.tier];   // how far out from the pier's end glints lie
 export const strength = S => LINES.line.strength[S.lv.line] * (S.boost?.line || 1);   // boost: from an arrangement with another town
-export const reelSpeed = S => LINES.reel.speed[S.lv.reel];
+export const reelSpeed = S => LINES.reel.speed[S.lv.reel] * (S.boost?.reel || 1);   // boost: Tinspar's gears and springs
 export const hookR = (S, item) => (S.up.rod ? 14 : 11) * (item && S.up.magnet && ITEMS[item].yield.iron ? 1.6 : 1);
 export const scatter = S => S.up.rod ? 4 : 9;
 export const scrapeCost = S => S.up.net ? 0.2 : 0.4;     // grade lost per second in the red

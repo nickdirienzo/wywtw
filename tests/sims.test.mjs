@@ -25,6 +25,19 @@ for (const seed of [11, 12, 13]) {
   });
 }
 
+test('the whole coast: five towns in turn, each from its own $0, every arrangement trades', () => {
+  const c = runCampaign({ seed: 7, towns: 5 });
+  for (const id of ['tinspar', 'pearlwick', 'cove']) {
+    const f = c.further[id];
+    assert.ok(f?.ended, `${id} reaches its milestone`);
+    assert.equal(f.startCash, 0, `${id} starts from nothing`);
+    assert.ok(f.played / 60 > 40 && f.played / 60 < 170, `${id} takes ${(f.played / 60).toFixed(0)} min`);
+  }
+  for (const id of ['invite:tinspar', 'invite:pearlwick', 'invite:cove']) assert.ok(c.letters.includes(id), id);
+  for (const [id, st] of Object.entries(c.W.links)) assert.ok(st.moved > 0 && st.paid > 0, `'${id}' moved goods and money`);
+  assert.equal(Object.keys(c.W.links).length, 5);
+});
+
 test('the coast so far: the flower’s milestone opens Tanglewake; both businesses stand on their own', () => {
   const c = runCampaign({ seed: 7 });
   const { W } = c;

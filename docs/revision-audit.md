@@ -45,16 +45,22 @@ fictional-computer direction. For each part: **keep**, **remove** or **adapt**. 
 | Cross-game spoiler guard | Removed. The world is openly connected; the tests check the relationships instead |
 | Dialogue inline in page code | The main narrative text moves to `text.mjs` files (see "Writing") |
 
-## Provisional towns (out of scope)
+## Provisional towns
 
-Tinspar (Scrap), Pearlwick (Polish) and a reef-building cove (Sink) were prototyped under the previous
-direction. They've been removed from the repository; git history has them if their ideas are wanted
-when those towns are designed again.
+Tinspar, Pearlwick and a reef-building cove were prototyped under the previous direction, shelved,
+then restored onto the coast road:
+
+- **Kept:** their mechanics, economies, art and pacing.
+- **Adapted:** each is a town opened by the previous town's milestone letter, with its own
+  arrangements; the series titles, desktop icons and spoiler guards are gone; the shell builds their
+  panels.
+- **Still provisional:** names (the cove is "Wrack Cove" for now), the characters' voices (still the
+  prototype gimmicks), text and art. They're due the editorial and art passes.
 
 ## Interconnection: the foundations
 
 The brief asks for the foundations of an interconnected world without a trading engine. That means
-two hand-written, mutually beneficial arrangements between the businesses. Each is introduced by a
+hand-written, mutually beneficial arrangements between the businesses. Each is introduced by a
 letter, is optional, and can be stopped:
 
 - **String for the line.** Tanglewake buys string from the flower: a new buyer for the flower's
@@ -62,7 +68,10 @@ letter, is optional, and can be stopped:
 - **Kelp for the worms.** Lowmarsh buys the kelp that piles up on Tanglewake's pier: money for the
   heron from something nobody wanted. The flower's worms clean faster.
 
-Money moves between the two businesses' own tills; nothing pools. This is the milestone-1 idea
+With the provisional towns, three more: springs (Tinspar → Tanglewake), brass (Tinspar → Pearlwick)
+and oddments (Pearlwick → Wrack Cove). See the design doc.
+
+Money moves between the businesses' own tills; nothing pools. This is the milestone-1 idea
 (string → line, kelp → worms), rebuilt as trade between independent businesses that the player
 arranges, not shared stock.
 

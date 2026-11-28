@@ -41,6 +41,76 @@ export const LETTERS = {
     sign: 'The flower, Tumble Hill',
     offer: 'kelp',
   },
+  // Tanglewake's milestone: the traction engine was Tinspar's. The Works writes back.
+  'invite:tinspar': {
+    from: 'Tinspar',
+    title: 'A reply from Tinspar Works',
+    body: [
+      'We have the heron’s letter, and the photograph of the engine. Yes, it is ours. We would like it back, eventually. Keep it for now: we have nowhere to put it.',
+      'The yard is full. Everything that broke in Tinspar for twenty years is stacked in it, because nobody here can take a machine apart without it falling on them.',
+      'If the heron’s friend could come upriver and show us how, we would be very glad.',
+    ],
+    sign: 'The Foreman, Tinspar Works',
+    reveals: 'tinspar',
+  },
+  // Tinspar's milestone: the Works can mend things again; a clockmaker's friend on the promenade.
+  'invite:pearlwick': {
+    from: 'Pearlwick',
+    title: 'A letter from the promenade',
+    body: [
+      'The clockmaker who buys from Tinspar says you can tell what a thing is by how it comes apart. I have been telling what things are for sixty years, and putting them back together for most of them.',
+      'The house clearances come in faster than I can mend them now. The boxes are up to the ceiling.',
+      'There is tea, and a spare stool at the bench, if you are passing.',
+    ],
+    sign: 'The tortoise, Pearlwick promenade',
+    reveals: 'pearlwick',
+  },
+  // Pearlwick's milestone: somewhere that wants the things nobody can mend.
+  'invite:cove': {
+    from: 'Wrack Cove',
+    title: 'A letter, smelling of the sea',
+    body: [
+      'The tortoise says you have helped every business on this coast that gets things out of the water, or off the hill, or out of a box.',
+      'I put things in. Bathtubs, mostly, to start with. Down in the cove they become a reef, and the reef becomes a living.',
+      'The plot is cheap. The view is wet. Come and see.',
+    ],
+    sign: 'The crab, the barge, Wrack Cove',
+    reveals: 'cove',
+  },
+  // The heron's reels; Tinspar's stores are full of springs.
+  'offer:springs': {
+    from: 'Tanglewake',
+    title: 'Springs, please',
+    body: [
+      'Tanglewake, pier head. The reels are slow and they squeak.',
+      'Tinspar sells gears and springs by the piece, I hear, more than its market wants. A good spring makes a good reel.',
+      'I would buy them, steadily, at the going rate.',
+    ],
+    sign: 'The heron',
+    offer: 'springs',
+  },
+  // The tortoise's apprentices are short of fittings.
+  'offer:brass': {
+    from: 'Pearlwick',
+    title: 'About hinges',
+    body: [
+      'My apprentices are good, but half of what they mend is waiting on a hinge, a foot or a brass bush for a clock.',
+      'The Works at Tinspar pulls brass out of every machine it opens. I should be glad to buy a little each day.',
+    ],
+    sign: 'The tortoise',
+    offer: 'brass',
+  },
+  // The oddments the tortoise can't sell are exactly what the reef wants.
+  'offer:oddments': {
+    from: 'Wrack Cove',
+    title: 'Gaps in the reef',
+    body: [
+      'The big things settle and leave gaps between them. Small broken things fill the gaps, and life takes hold quicker.',
+      'The tortoise in Pearlwick has boxes of oddments nobody will buy. I would pay for them. Not much. But more than nobody.',
+    ],
+    sign: 'The crab',
+    offer: 'oddments',
+  },
   // Just a postcard: after the traction engine is landed.
   'postcard:engine': {
     from: 'Lowmarsh',
