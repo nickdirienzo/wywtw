@@ -311,6 +311,32 @@ async function playtest() {
   await page.close();
 }
 
+// ---------- A folding phone (Viewport Segments, emulated): the scene in one half, the rest in the other ----------
+async function fold() {
+  for (const [name, w, h, orientation] of [['laptop', 430, 860, 'horizontal'], ['book', 860, 430, 'vertical']]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true });
+    const page = await ctx.newPage(); watch(page, `fold ${name}`);
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: true, displayFeature: { orientation, offset: (orientation === 'horizontal' ? h : w) / 2, maskLength: 0 } });
+    await page.goto(url + '?debug#skip-to-tanglewake'); await ready(page); await page.waitForTimeout(600);
+    const r = await page.evaluate(() => {
+      const box = el => { const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)]; };
+      return { on: matchMedia('(vertical-viewport-segments: 2), (horizontal-viewport-segments: 2)').matches, scene: box(document.getElementById('tw-stage')), rest: box(document.body), meter: box(document.getElementById('tw-meter')) };
+    });
+    if (!r.on) { console.log(`  (fold ${name}: this browser has no viewport segments; skipped)`); await ctx.close(); continue; }
+    const first = name === 'laptop' ? [0, 0, w, h / 2] : [0, 0, w / 2, h], second = name === 'laptop' ? [0, h / 2, w, h] : [w / 2, 0, w, h];
+    const inside = (b, s) => b[0] >= s[0] - 1 && b[1] >= s[1] - 1 && b[2] <= s[2] + 1 && b[3] <= s[3] + 1;
+    if (!inside(r.scene, first)) fail(`fold ${name}: the scene should fill the first half (${r.scene})`);
+    if (!inside(r.rest, second) || r.meter[0] < second[0] - 1 || r.meter[1] < second[1] - 1) fail(`fold ${name}: everything else belongs in the second half (${r.rest}; meter ${r.meter})`);
+    // the scene still takes taps where it's drawn
+    const g = await page.evaluate(() => { const gl = window.__game.W.towns.tanglewake.glints[0]; return { x: gl.x, y: gl.y }; });
+    await page.touchscreen.tap(r.scene[0] + g.x * (r.scene[2] - r.scene[0]) / 400, r.scene[1] + g.y * (r.scene[3] - r.scene[1]) / 260);
+    await page.waitForTimeout(400);
+    if (!(await page.evaluate(() => !!window.__game.W.towns.tanglewake.cast))) fail(`fold ${name}: tapping a glint in the scene should cast`);
+    await ctx.close();
+  }
+}
+
 // ---------- Phone ----------
 async function phone() {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -324,7 +350,7 @@ async function phone() {
   await page.close();
 }
 
-for (const [name, fn] of [['journey', journey], ['offline', offline], ['touch', touch], ['phone', phone], ['further', further], ['playtest', playtest]]) {
+for (const [name, fn] of [['journey', journey], ['offline', offline], ['touch', touch], ['phone', phone], ['further', further], ['playtest', playtest], ['fold', fold]]) {
   try { await fn(); } catch (e) { fail(`${name} threw: ` + e.message.split('\n').slice(0, 3).join(' | ')); }
 }
 await browser.close(); server.close();

@@ -315,6 +315,10 @@ character design and presentation.
   Its CSS is marked PROVISIONAL in `src/style.css`.
 - **Each town** keeps its palette (Blessing for Lowmarsh; navy and sea-foam for Tanglewake).
 - **All art is provisional:** the road markers, the heron, the letters' look.
+- **Folding screens** (progressive enhancement, provisional): on a phone folded part-way, the scene
+  takes one half of the screen and everything else the other (laptop posture: scene above; book
+  posture: scene on the left). It uses the Viewport Segments API where the browser has it and changes
+  nothing elsewhere. Checked in Chrome's fold emulation, not on a real device.
 - **Navigation, proposed:** an illustrated coastal map of the towns visited that shows each business
   growing. Elizabeth's call; not to be built further without her.
 

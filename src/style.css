@@ -267,3 +267,37 @@
   .arr b { font-family: var(--head); }
   .arr .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
   @media (prefers-reduced-motion: reduce) { .coast .town.new, .ctl.new { animation: none; } }
+
+  /* ================= FOLDING SCREENS (progressive enhancement; PROVISIONAL) =================
+     On a phone folded part-way, the scene takes one half of the screen and everything else (the
+     road, the market, the meter, the log, the catalogue, letters) takes the other. Uses the Viewport
+     Segments API; a browser without it never matches these queries, so nothing changes there.
+       laptop posture (a fold across the middle): the scene above, the controls below
+       book posture (a fold down the middle): the scene on the left, the controls on the right */
+  @media (vertical-viewport-segments: 2) {
+    :root { --seg-x: 0px; --seg-y: env(viewport-segment-top 0 1, 50vh); --seg-w: 100vw; --seg-h: env(viewport-segment-height 0 1, 50vh);
+            --scene-x: 0px; --scene-y: 0px; --scene-w: 100vw; --scene-h: env(viewport-segment-height 0 0, 50vh); }
+  }
+  @media (horizontal-viewport-segments: 2) {
+    :root { --seg-x: env(viewport-segment-left 1 0, 50vw); --seg-y: 0px; --seg-w: env(viewport-segment-width 1 0, 50vw); --seg-h: 100vh;
+            --scene-x: 0px; --scene-y: 0px; --scene-w: env(viewport-segment-width 0 0, 50vw); --scene-h: 100vh; }
+  }
+  @media (vertical-viewport-segments: 2), (horizontal-viewport-segments: 2) {
+    html { height: 100%; overflow: hidden; }
+    /* everything but the scene lives, and scrolls, in the second half */
+    body { position: fixed; left: var(--seg-x); top: var(--seg-y); width: var(--seg-w); height: var(--seg-h); min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+      padding: 0 8px max(12px, env(safe-area-inset-bottom, 0px)) !important; }
+    .wrap { margin-top: 8px; }
+    /* the scene fills the first half */
+    .stagewrap { position: fixed; z-index: 30; left: var(--scene-x); top: var(--scene-y); width: var(--scene-w); height: var(--scene-h);
+      display: flex; align-items: center; justify-content: center; background: var(--paper); border-bottom: 2px solid var(--ink); box-sizing: border-box; }
+    .stagewrap canvas { width: min(var(--scene-w), calc(var(--scene-h) * 400 / 260)) !important; min-width: 0 !important; height: auto !important; margin: 0 !important; }
+    /* the catalogue, its shade and dialogs keep to the second half, so the scene stays in view */
+    .pop { z-index: 91; left: calc(var(--seg-x) + 8px) !important; top: calc(var(--seg-y) + 8px) !important; right: auto !important; bottom: auto !important;
+      width: calc(var(--seg-w) - 16px) !important; max-height: calc(var(--seg-h) - 16px) !important; }
+    .shade { z-index: 90; left: var(--seg-x) !important; top: var(--seg-y) !important; width: var(--seg-w) !important; height: var(--seg-h) !important; }
+    dialog.win { position: fixed; margin: 0; left: calc(var(--seg-x) + 8px); top: calc(var(--seg-y) + 8px); width: calc(var(--seg-w) - 16px); max-width: none;
+      max-height: calc(var(--seg-h) - 16px); overflow-y: auto; box-sizing: border-box; }
+    .travel { inset: auto; left: var(--seg-x); top: var(--seg-y); width: var(--seg-w); height: var(--seg-h); }
+  }
+  @media (horizontal-viewport-segments: 2) { .stagewrap { border-bottom: 0; border-right: 2px solid var(--ink); } }
