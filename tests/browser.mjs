@@ -90,7 +90,12 @@ async function journey() {
   await page.screenshot({ path: `${out}3-letter.png` });
   await page.click('#letterBtns .def');   // Go to Tanglewake
   await page.waitForFunction(() => document.body.dataset.town === 'tanglewake', null, { timeout: 5000 });
-  await page.waitForTimeout(300);
+  // 3b. now that the tinkerer has moved on, the flower writes: it's building something for the town
+  await page.waitForSelector('#letterDlg[open]', { timeout: 6000 }).catch(() => fail('no letter from the flower about what it is building'));
+  if (!/clubhouse/.test(await page.textContent('#letterBody'))) fail('the flower’s letter should say what it is building');
+  await page.click('#letterBtns .def');
+  await page.waitForTimeout(700);
+  if (!/Lowmarsh is buying here/.test(await page.textContent('#community'))) fail('Tanglewake should show the flower’s order');
   // 4. the heron's business: its own money, from nothing
   const money0 = await page.evaluate(() => window.__game.W.towns.tanglewake.cash);
   if (money0 !== 0) fail(`the heron's business should start with nothing of the flower's (${money0})`);
@@ -98,12 +103,12 @@ async function journey() {
   if ((await page.evaluate(() => window.__game.W.towns.tanglewake.catches)) < 1) fail('could not land a catch');
   await page.screenshot({ path: `${out}4-tanglewake.png` });
   // 5. the hill kept working while the tinkerer was fishing
-  const k0 = await page.evaluate(() => { const S = window.__game.W.towns.lowmarsh; S.queue = 5; return S.kites; });
+  const k0 = await page.evaluate(() => { const S = window.__game.W.towns.lowmarsh; S.queue = 5; return S.t; });   // the hill's own clock (a finished business ticks over at a steady pace)
   await page.waitForTimeout(3000);
   // 6. travel back by the road; both businesses kept their progress
   await page.click('.coast .town[data-id="lowmarsh"]');
   await page.waitForFunction(() => document.body.dataset.town === 'lowmarsh', null, { timeout: 5000 });
-  const back = await page.evaluate(() => ({ kites: window.__game.W.towns.lowmarsh.kites, catches: window.__game.W.towns.tanglewake.catches, post: window.__game.W.towns.lowmarsh.post }));
+  const back = await page.evaluate(() => ({ kites: window.__game.W.towns.lowmarsh.t, catches: window.__game.W.towns.tanglewake.catches, post: window.__game.W.towns.lowmarsh.post }));
   if (!(back.kites > k0)) fail(`the hill did not work while away (${k0} → ${back.kites})`);
   if (back.catches < 1 || !back.post) fail(`progress lost: ${JSON.stringify(back)}`);
   await page.screenshot({ path: `${out}6-back-in-lowmarsh.png` });

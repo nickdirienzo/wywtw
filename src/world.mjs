@@ -10,6 +10,7 @@
 import { TOWNS, TOWN_IDS, FIRST } from './towns.mjs';
 import { LINKS, LINK_IDS, stepLinks } from './links.mjs';
 import { LETTERS } from './text/letters.mjs';
+import { PROJECTS, pace, settled, stepCommunity, awaySettled, sellUnattended } from './community.mjs';
 
 export const VERSION = 3;
 
@@ -21,6 +22,7 @@ export function newWorld() {
     milestones: {},            // town -> when its business reached its milestone
     letters: [],               // { id, at, read }
     links: {},                 // arrangement -> { state: 'offered' | 'on' | 'off', buf, moved, paid }
+    community: {},             // town -> its projects: { i, paid, got, spent, done: [{ id, at }] } (src/community.mjs)
     lastSeen: Date.now(),
     towns: { [FIRST]: TOWNS[FIRST].create() },
   };
@@ -60,7 +62,7 @@ export function loadWorld(raw) {
   const W = Object.assign(newWorld(), migrate(got) || {});
   W.known = (W.known || [FIRST]).filter(id => TOWNS[id]);
   if (!W.known.includes(FIRST)) W.known.unshift(FIRST);
-  W.milestones ||= {}; W.letters ||= []; W.links ||= {};
+  W.milestones ||= {}; W.letters ||= []; W.links ||= {}; W.community ||= {};
   const towns = {};
   for (const id of W.known) towns[id] = loadTown(id, W.towns?.[id]);
   W.towns = towns;
@@ -114,7 +116,7 @@ export function tick(W, dt, active = W.at) {
   const out = { letters: [] };
   for (const id of W.known) {
     const S = W.towns[id];
-    if (id !== active) out[id] = TOWNS[id].background(S, dt);
+    if (id !== active) out[id] = TOWNS[id].background(S, dt * pace(W, id));   // a finished business ticks over at a steady pace
     if (!W.milestones[id] && TOWNS[id].milestone(S)) out.letters.push(...reachMilestone(W, id));
   }
   for (const id of LINK_IDS) {
@@ -122,11 +124,28 @@ export function tick(W, dt, active = W.at) {
     if (!W.links[id] && isKnown(W, L.from) && isKnown(W, L.to) && L.ready(W)) { const l = deliver(W, L.letter); if (l) out.letters.push(l); }
   }
   out.links = stepLinks(W, dt);
+  out.community = community(W, active, out.letters, dt);
   return out;
 }
-// Time away: each business's own offline rules. Arrangements wait for the player's return.
+// A finished business puts its surplus into its town; a letter says when something starts or is built.
+function community(W, active, letters, dt = 0) {
+  // every few (settled-pace) seconds, a finished proprietor sells what's in stock
+  W.sellT = (W.sellT || 0) + dt;
+  if (W.sellT >= 4) { W.sellT = 0; for (const id of W.known) if (id !== active) sellUnattended(W, id); }
+  const c = stepCommunity(W, active);
+  for (const s of c.started) { const l = deliver(W, 'community:' + s.town); if (l) letters.push(l); }
+  for (const d of c.done) { const l = deliver(W, 'built:' + d.project); if (l) letters.push(l); }
+  return c;
+}
+// Time away: each business's own offline rules. A finished business with projects carries on as it
+// does when the player is in another town, so nothing is missed by closing the game. Arrangements
+// wait for the player's return. Letters that came while away are in the post (unread).
 export function away(W, secs) {
-  const got = {};
-  for (const id of W.known) got[id] = TOWNS[id].E.offline(W.towns[id], secs);
+  const got = {}, letters = [];
+  for (const id of W.known) {
+    if (PROJECTS[id] && settled(W, id)) got[id] = awaySettled(W, id, secs, () => community(W, null, letters));
+    else got[id] = TOWNS[id].E.offline(W.towns[id], secs);
+  }
+  community(W, null, letters);
   return got;
 }

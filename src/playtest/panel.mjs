@@ -125,7 +125,8 @@ export function mount(game) {
   // ---------- The script reader ----------
   const SOURCES = [...TOWN_IDS.map(t => ({ id: t, name: TOWNS[t].name, load: () => import(`../towns/${t}/text.mjs`) })),
     { id: 'letters', name: 'Letters', load: async () => ({ CAST: LETTER_CAST, TEXT: LETTERS }) },
-    { id: 'interface', name: 'Around the towns', load: async () => ({ CAST: UI_CAST, TEXT: UI_TEXT }) }];
+    { id: 'interface', name: 'Around the towns', load: async () => ({ CAST: UI_CAST, TEXT: UI_TEXT }) },
+    { id: 'community', name: 'Community projects', load: () => import('../text/community.mjs') }];
   let script = null;
   async function openScript(src = 'lowmarsh', view = 'chapters', who = '') {
     script?.remove();

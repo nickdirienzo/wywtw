@@ -205,6 +205,9 @@
 
   dialog.win { margin: auto; }
 
+  /* What the proprietor is building for the town: a quiet line under the meter (PROVISIONAL) */
+  .community { padding: 6px 10px 8px; border-top: 2px solid var(--ink); font-size: 13px; line-height: 1.4; }
+
   /* Towns whose page builds its own panel (Tinspar, Pearlwick, Wrack Cove) */
   [data-for][data-off] { display: none !important; }
   canvas.scene { display: block; width: min(100%, calc((100vh - var(--chrome, 360px)) * 400 / 260)); min-width: min(100%, 400px); height: auto; margin: 0 auto;

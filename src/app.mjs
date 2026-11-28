@@ -15,6 +15,8 @@ import { hideTip, reduced } from './core/ui.mjs';
 import { paint } from './ui/markers.mjs';
 import { TEXT as UI } from './text/interface.mjs';
 import { line } from './text/line.mjs';
+import * as Community from './community.mjs';
+import { TEXT as CT } from './text/community.mjs';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -94,6 +96,7 @@ function page(id) {
       id, state: W.towns[id], A, ui, base: './', save, saveUi,
       // built panels: where the page draws and runs its catalogue
       root: el?.body, barRight: el?.barR, shopEls: el?.shop,
+      built: () => Community.built(W, id),   // what this town's proprietor has built for it (src/community.mjs)
       musicUpdate: () => music?.update(),
       finished: (tid, lines) => { (W.endings ||= {})[tid] = { at: Date.now(), lines }; const o = World.tick(W, 0, W.at); for (const l of o.letters) post(l); renderRoad(); save(); },
       shopState: (tid, st) => shopState(tid, st),
@@ -144,6 +147,32 @@ function showTown(id) {
     st.backgroundColor = pal.thistle; html.background = pal.thistle;
     st.backgroundImage = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4'%3E%3Crect width='1' height='1' fill='${encodeURIComponent(pal.ink)}' fill-opacity='.45'/%3E%3Crect x='2' y='2' width='1' height='1' fill='${encodeURIComponent(pal.ink)}' fill-opacity='.45'/%3E%3C/svg%3E")`;
   } else { st.backgroundColor = ''; st.backgroundImage = ''; html.background = ''; }
+}
+
+// ---------- What the proprietors are building (src/community.mjs): a line under the town's meter ----------
+const communityEl = Object.assign(document.createElement('div'), { className: 'community', id: 'community', hidden: true });
+communityEl.setAttribute('aria-live', 'polite');
+function renderCommunity() {
+  const id = W.at, S_ = CT.status, parts = [], n = v => fmt(Math.floor(v + 1e-6));
+  const mat = (town, m) => { const M = TOWNS[town].E.MATS[m]; return [M.unit, M.name.toLowerCase()]; };
+  const p = Community.current(W, id);
+  if (p) {
+    let t = line(S_.building, TOWNS[id].proprietor[0].toUpperCase() + TOWNS[id].proprietor.slice(1), line(CT.projects[p.id].name), Math.floor(100 * p.paid / p.build));
+    const short = p.needs.map((need, k) => ({ ...need, left: need.q - p.got[k] })).filter(x => x.left > 0.5);
+    for (const from of new Set(short.map(x => x.from))) t += line(S_.waiting, townName(from), short.filter(x => x.from === from).map(x => line(S_.goods, n(x.left), ...mat(from, x.mat))).join(', '));
+    parts.push(t + line(S_.paused));
+  }
+  const orders = Community.ordersFrom(W, id);
+  for (const town of new Set(orders.map(o => o.town))) {
+    const mine = orders.filter(o => o.town === town);
+    parts.push(line(S_.selling, townName(town), line(CT.projects[mine[0].project].name), mine.map(o => line(S_.progress, n(o.got), n(o.q), ...mat(id, o.mat))).join(', ')));
+  }
+  const done = Community.built(W, id);
+  if (done.length) parts.push(line(S_.built, done.map(d => line(CT.projects[d].built)).join(', ')));
+  communityEl.hidden = !parts.length;
+  if (communityEl.textContent !== parts.join(' ')) communityEl.textContent = parts.join(' ');
+  const meter = document.querySelector(`section[data-for="${id}"] .meter`);
+  if (meter && communityEl.previousElementSibling !== meter) meter.after(communityEl);
 }
 
 // ---------- The coast road ----------
@@ -399,7 +428,7 @@ function frame(now) {
   }
   if (p) p.draw(now / 1000, dt);
   saveT += dt; if (saveT > 4) { saveT = 0; save(); }
-  slowT += dt; if (slowT > 0.5) { slowT = 0; placePops(); maybeDeliver(); renderRoad(); }
+  slowT += dt; if (slowT > 0.5) { slowT = 0; placePops(); maybeDeliver(); renderRoad(); renderCommunity(); }
   requestAnimationFrame(frame);
 }
 // A hidden tab gets no frames: catch every town up when it comes back (as time away).
@@ -411,6 +440,7 @@ document.addEventListener('visibilitychange', () => {
 addEventListener('pagehide', save);
 
 async function welcomeBack(got, secs) {
+  for (const l of World.unread(W)) post(l);   // letters that came while away
   const notes = [];
   for (const id of Object.keys(got)) { const p = page(id); await p.ready; const n = p.awayNote(got[id]); if (n) notes.push(n); }
   if (!notes.length) return;

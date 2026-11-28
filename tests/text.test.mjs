@@ -7,11 +7,13 @@ import { beats } from '../src/text/script.mjs';
 import { TOWN_IDS } from '../src/towns.mjs';
 import * as Letters from '../src/text/letters.mjs';
 import * as UI from '../src/text/interface.mjs';
+import * as Comm from '../src/text/community.mjs';
 
 const files = [
   ...await Promise.all(TOWN_IDS.map(async id => [id, await import(`../src/towns/${id}/text.mjs`)])),
   ['letters', { CAST: Letters.CAST, TEXT: Letters.LETTERS }],
   ['interface', UI],
+  ['community', Comm],
 ];
 
 for (const [name, { CAST, TEXT }] of files) {
@@ -28,7 +30,7 @@ for (const [name, { CAST, TEXT }] of files) {
 }
 
 test('the content files import no gameplay code', () => {
-  for (const f of TOWN_IDS.map(id => `src/towns/${id}/text.mjs`).concat(['src/text/letters.mjs', 'src/text/interface.mjs'])) {
+  for (const f of TOWN_IDS.map(id => `src/towns/${id}/text.mjs`).concat(['src/text/letters.mjs', 'src/text/interface.mjs', 'src/text/community.mjs'])) {
     const src = fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
     assert.ok(!/^\s*import\s/m.test(src), `${f} imports nothing`);
   }

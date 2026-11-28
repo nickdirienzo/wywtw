@@ -131,6 +131,40 @@ export const LETTERS = {
     sign: 'The crab',
     offer: 'oddments',
   },
+  // ---- Community projects (src/community.mjs). PLACEHOLDERS: the projects themselves, and these
+  // letters, are for the editorial pass. ----
+  // The flower has its seven figures and starts spending them on the town.
+  'community:lowmarsh': {
+    who: 'flower', when: "once the flower's business has settled, after 'Same again next year?': its first project begins",
+    from: 'Lowmarsh',
+    title: 'What I’m doing with it',
+    body: [
+      'I have my seven figures. I counted them twice, and then I wondered what they were for.',
+      'The Kite Club meets on the hill in all weathers, so I am building them a clubhouse. It wants glass for the windows and iron for the stove, and the heron lands both. I’ll pay the heron properly for them.',
+      'You needn’t do anything. I only thought you’d like to know.',
+    ],
+    sign: 'The flower, Tumble Hill',
+  },
+  'built:clubhouse': {
+    who: 'flower', when: 'the clubhouse is paid for and its glass and iron have come from Tanglewake',
+    from: 'Lowmarsh',
+    title: 'The clubhouse is up',
+    body: [
+      'The Kite Club has a roof. They have hung their worst kites from the rafters and put the kettle on the heron’s stove.',
+      'Next I am digging a garden on the lee side of the hill, for anyone who wants a row. It needs boots, and pipe for the water.',
+    ],
+    sign: 'The flower',
+  },
+  'built:garden': {
+    who: 'flower', when: 'the garden is paid for and its boots and copper have come from Tanglewake',
+    from: 'Lowmarsh',
+    title: 'Come and see the garden',
+    body: [
+      'The garden is planted. Half the town has a row. Somebody has grown a marrow already and will not say how.',
+      'None of it is for sale. It turns out I like that.',
+    ],
+    sign: 'The flower',
+  },
   // Just a postcard: after the traction engine is landed.
   'postcard:engine': {
     who: 'flower', when: "after the heron's ending, with the Tinspar letter",

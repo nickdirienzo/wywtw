@@ -19,9 +19,24 @@ The engineering is no longer the main constraint; the game needs authorship. Nex
    is rewritten.
 4. **Economic balancing** from real play: pacing, automation, trade between towns.
 
-**A moratorium on new gameplay systems.** There's enough game; the priority is finding which parts
-deserve to survive. The two engineering tasks that support that are done: every player-facing word
-is in content files (see "Writing"), and there are playtesting tools (see "Playtesting").
+**A moratorium on new gameplay systems,** with one exception made on purpose: community development
+(below), because it's the game's identity, not a feature. Otherwise there's enough game; the priority
+is finding which parts deserve to survive. Every player-facing word is in content files (see
+"Writing"), and there are playtesting tools (see "Playtesting").
+
+**What grows, stage by stage:**
+
+| Stage | What grows |
+|---|---|
+| Active play | the value of individual objects |
+| Incremental play | the local business |
+| After its milestone | the community |
+| Trade between towns | the regional economy |
+| The finale | something the communities make together |
+
+The business is the incremental game. The town is the payoff. The coastline is the endgame. Wrack
+Cove is kept as a possible culmination of the whole coast's prosperity: the earlier towns recover
+economic value from what's discarded; the last makes ecological value from what remains.
 
 | Topic | Status | Direction |
 |---|---|---|
@@ -190,6 +205,43 @@ established neighbour. They carry little money next to each business's income.
 - **Direction, after playtesting:** make arrangements a real source of demand, not only a bonus,
   with enough money to change decisions; festivals and shortages eventually; perhaps the player
   proposes some. Not before the current five have been played.
+
+## Community development (prototype: Lowmarsh)
+
+Once a business has reached its milestone, its proprietor has what they wanted. The business
+settles, and its surplus goes back into the town. This is where the anti-tycoon premise becomes a
+mechanic. `src/community.mjs` has the rules; `src/text/community.mjs` and three letters have the
+words.
+
+- **The proprietor decides.** A few projects, one at a time, in an order they chose. The player
+  doesn't choose, manage or pay: they come back and find the town changed, and get a letter. There's
+  no new screen: one line under the town's meter, and the scene itself.
+- **A settled business earns a believable amount.** A finished business the player isn't in runs at
+  8% of its full automation, where before it grew without limit (a finished Tanglewake left alone
+  earned about $16.8M an hour against a $3M milestone; now about $1.7M; the flower about $415k).
+  Project costs are in keeping with the business: none costs more than its milestone. A settled
+  proprietor also sells its own stock, with or without a broker.
+- **Projects create real demand for neighbours.** Each needs goods from another business, bought
+  from the proprietor's till at the neighbour's fair price, as the neighbour produces them, with no
+  price sag. Nothing is multiplied. The project waits for its goods.
+- **Nothing is missed by closing the game.** A settled town with projects carries on for up to a
+  day of closed time exactly as it does when the player is in another town; letters wait in the post.
+- **It waits while the player is working in that town** (the till is theirs to work with), and
+  starts once they've moved on.
+
+**The Lowmarsh prototype** (placeholder projects, letters and drawings, reserved for the editorial
+and art passes):
+
+| Project | The building | From Tanglewake | In the sim |
+|---|---|---|---|
+| a clubhouse for the Kite Club | $150,000 | 1,200 jars of sea glass, 200 bars of iron (about $3,900) | done about 30 minutes into Tanglewake; about 7% of what the heron has earned by then |
+| a garden on the lee side of the hill | $450,000 | 2,000 boots of rubber, 1,500 coils of copper (about $28,000) | follows it; about a quarter of the heron's income at that point |
+
+Whole-coast pacing is unchanged (seeds 7–9: 6.9–7.5 h).
+
+**Not yet:** the other towns' projects; what a town does when its projects are done (the flower's
+till fills again, more slowly); projects that buy from more than one neighbour; the finale. To be
+playtested in Lowmarsh before it's extended.
 
 ## Letters and the story
 
@@ -369,7 +421,8 @@ The `#skip-to-<town>` links still work; they now open a playtest save too.
   - saves.
 
   Headless.
-- **`src/links.mjs`:** the five arrangements.
+- **`src/links.mjs`:** the five arrangements. **`src/community.mjs`:** what finished businesses
+  build for their towns.
 - **`src/text/letters.mjs`:** the letters.
 - **`src/app.mjs`:** the shell (the road, travel, letters, catalogue modal, saving, audio, the frame
   loop). `src/pages.mjs`: each town's page, music and marker. `src/ui/markers.mjs`: road markers.

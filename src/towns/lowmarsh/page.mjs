@@ -936,6 +936,32 @@ function tick(dt) {
   if (E.ready(S) && !$('faceBtn').dataset.said) { $('faceBtn').dataset.said = '1'; sfx.alert(); say(words(F0.readySay)); hud(); }
   const mk = musicKey(); if (mk !== lastKey) { lastKey = mk; if (music) music.update(); }
 }
+// PLACEHOLDER ART for what the flower has built for the town (src/community.mjs): a clubhouse and a
+// garden on the lee side of the hill. Simple shapes, awaiting the art director.
+function drawBuilt(g, t) {
+  const done = app.built ? app.built() : [];
+  if (done.includes('clubhouse')) {
+    const x = 12, y = Math.round(hillY(30)) - 24;
+    g.fillStyle = PAPER; g.fillRect(x, y + 10, 34, 15);                      // walls
+    g.fillStyle = INK; g.fillRect(x, y + 10, 34, 1); g.fillRect(x, y + 10, 1, 15); g.fillRect(x + 33, y + 10, 1, 15); g.fillRect(x, y + 24, 34, 1);
+    for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? PINK : INK; g.fillRect(x - 2 + i * 2, y + 9 - i, 38 - i * 4, 1); }   // roof
+    g.fillStyle = INK; g.fillRect(x + 26, y - 2, 3, 8);                       // the stove's chimney (the heron's iron)
+    if (!reduced && Math.floor(t * 2) % 2) g.fillRect(x + 27, y - 5, 1, 2);
+    g.fillStyle = MINT; g.fillRect(x + 5, y + 14, 7, 5); g.fillRect(x + 22, y + 14, 7, 5);   // windows (the heron's glass)
+    g.fillStyle = INK; g.fillRect(x + 8, y + 14, 1, 5); g.fillRect(x + 25, y + 14, 1, 5); g.fillRect(x + 15, y + 16, 5, 8);
+    g.fillStyle = PINK; g.fillRect(x + 2, y - 6, 5, 4); g.fillStyle = INK; g.fillRect(x + 1, y - 7, 1, 9);   // the Club's pennant
+  }
+  if (done.includes('garden')) {
+    for (let i = 0; i < 9; i++) {
+      const x = 56 + i * 6, y = Math.round(hillY(x));
+      g.fillStyle = INK; g.fillRect(x, y - 4, 1, 4);
+      g.fillStyle = MINT; g.fillRect(x - 1, y - 3, 1, 1); g.fillRect(x + 1, y - 2, 1, 1);
+      g.fillStyle = i % 3 ? PINK : PAPER; g.fillRect(x - 1, y - 6 - (i % 2), 3, 2);
+    }
+    g.fillStyle = INK; for (const x of [53, 110]) g.fillRect(x, Math.round(hillY(x)) - 6, 1, 6);   // fence posts
+    g.fillRect(53, Math.round(hillY(80)) - 9, 58, 1);
+  }
+}
 function draw(t, dt) {
   ctx.imageSmoothingEnabled = false;
   if (over()) { drawEnding(ctx, t); drawFloaters(dt); return; }
@@ -948,6 +974,7 @@ function draw(t, dt) {
     else { const x = 20 + u * 360, y = 16 + u * 50; ctx.drawImage(FIRE_ICON, Math.round(x) - 14, Math.round(y) - 2); for (let i = 1; i < 8; i++) { ctx.fillStyle = i % 2 ? PINK : INK; ctx.fillRect(Math.round(x - 14 - i * 6), Math.round(y + 8 - i * 0.8), 3, 2); } }
   }
   if (!S.show) drawQueue(ctx, t);
+  drawBuilt(ctx, t);
   if (S.up.magpie && ICONS.magpie) ctx.drawImage(ICONS.magpie, FX + 6, Math.round(hillY(FX)) - STALK_H[S.tier] - 22);
   if (S.up.vane && ICONS.rooster) ctx.drawImage(ICONS.rooster, FX + 18, Math.round(hillY(FX)) - STALK_H[S.tier] - 10);
   if (S.up.snail && ICONS.snail) ctx.drawImage(ICONS.snail, 356 + Math.round((S.t * 0.4) % 30), Math.round(hillY(370)) - 12);

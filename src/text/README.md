@@ -13,6 +13,7 @@ work, waiting for the editorial pass.
 | `src/towns/cove/text.mjs` | Wrack Cove: the crab and the reef |
 | `src/text/letters.mjs` | the letters between towns |
 | `src/text/interface.mjs` | the game around the towns: the road, travel, the post, saving, sound, about |
+| `src/text/community.mjs` | what finished businesses build for their towns (placeholder projects; their letters are in `letters.mjs`) |
 
 To read a town's text as a script (by chapter, or one character's lines in order), open the game with
 `?playtest` and choose **Script**.
