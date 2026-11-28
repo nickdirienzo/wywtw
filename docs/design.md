@@ -6,6 +6,38 @@ This document follows the creative direction revision (the travelling tinkerer).
 supersedes the fictional-computer direction. `docs/revision-audit.md` records what was kept, removed
 and adapted.
 
+## Direction: decided, and left open
+
+**The principle for every remaining decision: the player facilitates prosperity; they don't
+accumulate it.**
+
+The engineering is no longer the main constraint; the game needs authorship. Next, in order:
+
+1. **Art direction** (Elizabeth): visual language, character designs, navigation, interface.
+2. **Human playtesting** of all five towns: which mechanics are enjoyable, which merely work.
+3. **Characters and narrative:** each proprietor's ambition and relationships, before any dialogue
+   is rewritten.
+4. **Economic balancing** from real play: pacing, automation, trade between towns.
+
+No further substantial features from the coding agent for now. Useful in the meantime: extracting
+all player-facing text into content files, and better playtesting tools.
+
+| Topic | Status | Direction |
+|---|---|---|
+| Interface and navigation | for Elizabeth | An illustrated coastal map of the towns visited (not an open world) that shows each business growing: the flower taller, the harbour bigger, the reef emerging. Near-instant travel on repeat visits; a first arrival is a moment. Not to be developed further without her. |
+| The tinkerer | decided | No visible character, personal currency, experience or skill tree. They grow through relationships with proprietors, access to new towns, opportunities their earlier work created, and what the player themselves learns. No RPG progression unless playtesting shows a real need. |
+| Trade arrangements | playtest first | Keep the five; later make them economically consequential, a new source of demand rather than only a bonus (the flower might find supplying neighbours pays better than the Exchange). Proposed by characters, perhaps by the player later. Enough money to affect decisions without trivialising progression. Optional. Festivals and shortages eventually. They should run offline, within inventory, payment and offline limits: self-sustaining communities trade without the tinkerer. Not implemented until the current ones have been played. |
+| Letters | decided | Animal Crossing is the reference. Three purposes: progression (invitations), opportunities (proposals, shortages, requests, discoveries) and relationships (thank-you notes, photographs, festival invitations, ordinary correspondence). Not every letter carries a reward or an action. Fewer, memorable, human-written; no procedural letters. Photographs and illustrated postcards are a place for Elizabeth's art. No replies unless a compelling reason appears. |
+| The fifth town | keep the concept | The crab builds a reef from what nobody can restore: a new purpose for unusable things, distinct from fishing, and a fitting last town. Reconsider the estate-agent character and the millions in rent; there may be a more charming motive. Name, character, economy and mechanics stay provisional. |
+| Ambitions | decided | Each proprietor has their own reason to grow; only the flower simply wants to be rich. Money stays as the satisfying progression; the ambition gives it its meaning. Proposed directions, not final stories: see "Characters". |
+| Tinspar's scale | keep | $400k stands: towns aren't meant to climb in wealth. Revisit only if play or the shared values show a real imbalance. |
+| Music | direction set | One musical identity for the coast: each town has its own instruments and arrangement, with recurring motifs (a fragment of Lowmarsh's melody in Tanglewake's), brought together in the last town. |
+| The ending | emotion decided; mechanics open | You've succeeded when the communities thrive without you. The finale shows the businesses with relationships of their own: perhaps they organise something together, on their own initiative, and invite the player to join in rather than solve one more problem. Credits; the world goes on. Not an arbitrary threshold ($10M each, every upgrade). The event and its conditions are for a session with Elizabeth. |
+| Writing | process decided | A human editorial exercise. First, all player-facing text moves into content files (upgrade descriptions, endings, one-off lines, tooltips, interface copy). Then decide who each character is, what they want, how they speak, how they relate to the others, and what makes their town memorable. Retire the speech gimmicks: the flower's rhyming is eccentricity enough; no shipping-forecast heron, numbered-steps mole, auction-lot tortoise or property-listing crab. |
+
+These come from a design review and discussion, not from playtesting; where they go beyond earlier
+decisions they're proposals for Nick and Elizabeth to confirm.
+
 ## The idea
 
 A cozy incremental game about finding value in forgotten things and helping small communities
@@ -26,11 +58,11 @@ prosper.
 A travelling tinkerer: someone who likes working with their hands, solving problems and helping
 people. Not an investor, owner, consultant or tycoon.
 
-- **Undecided:** their appearance, identity, backstory and personal finances. The game refers to
-  them as "you" and shows nothing more.
-- **What grows:** their progress comes through experience, relationships, tools, knowledge and
-  access to new places. For now, that's the towns on the road and the letters they've received. What
-  the tinkerer carries between towns is an open question.
+- **Deliberately undefined and approachable.** The game calls them "you" and shows nothing more: no
+  visible character, no personal currency, no experience points, no skill tree.
+- **What grows:** relationships with proprietors, access to new towns, the opportunities their
+  earlier work created, and the knowledge the player gains. The relationships between businesses are
+  the persistent progression.
 
 ## One world, one coast
 
@@ -123,9 +155,10 @@ comparable, which is what lets them trade.
   - and so on down the coast: the heron's engine was Tinspar's (the Works writes back), Tinspar's
     clockmaker friend is on Pearlwick's promenade, and the tortoise knows a crab who wants the things
     nobody can mend.
-- **Benefits from earlier accomplishments** come through relationships, not multipliers. For now
-  that means the arrangements below. What else the tinkerer carries (tools, know-how, a reputation)
-  is left to deliberate design.
+- **Benefits from earlier accomplishments** come through relationships, not multipliers: the
+  arrangements below, and the letters.
+- **Travel:** near-instant on repeat visits; arriving somewhere for the first time should be a
+  moment (for the art direction).
 
 ## Interconnection: the foundations
 
@@ -152,41 +185,62 @@ established neighbour. They carry little money next to each business's income.
 - **Supply and payment.** A business that runs out of goods, or can't pay, pauses the arrangement.
   Its effect lasts while up to a minute of supply is in hand.
 - **Time away.** Arrangements wait while the player is away (only each town's own offline rules
-  run).
-- **Where this could go later,** within the world rather than as computer applications: a regional
-  exchange, consolidated correspondence, contracts, trade automation, festivals and shortages that
-  create demand.
+  run). **Direction:** they should run offline too, within inventory, payment and offline limits.
+- **Direction, after playtesting:** make arrangements a real source of demand, not only a bonus,
+  with enough money to change decisions; festivals and shortages eventually; perhaps the player
+  proposes some. Not before the current five have been played.
 
 ## Letters and the story
 
-- **Letters carry the connections:** each town's invitation, the five proposals, and a postcard from
-  the flower after the heron's engine comes up, which asks for nothing. Some content exists for
-  delight.
+- **Three purposes** (Animal Crossing is the reference): progression (invitations), opportunities
+  (proposals, shortages, requests, discoveries) and relationships (thank-you notes, photographs,
+  festival invitations, ordinary letters). Not every letter asks for anything.
+- **Fewer, memorable, human-written.** No procedural letters. Photographs and illustrated postcards
+  are a place for the art. No replies unless there's a compelling reason.
+- **Today:** each town's invitation, the five proposals, and a postcard from the flower after the
+  heron's engine comes up.
 - **Delivery:** they arrive at a quiet moment, never over a town's ending. They're kept under
   Letters, which also lists the arrangements.
 - **Text:** `src/text/letters.mjs`.
 - **The theme is interconnectedness:** one business's discard is another's resource, and one
   business's success creates another's opportunity.
-- **The ending is still undecided.** Tentatively: a thriving network of independent businesses that
-  sustain themselves without the tinkerer. After the credits, the world goes on.
+- **The ending:** you've succeeded when the communities thrive without you. The finale shows the
+  businesses' own relationships (perhaps they organise something together and invite the player to
+  join in). Then the credits, and the world goes on. Not an arbitrary threshold. The event and its
+  conditions are still to be designed with Elizabeth.
 
 ## Characters
 
 - **Who lives here:** anthropomorphic plants, animals and other fantastical characters, each with
   their own ambitions, abilities, shortcomings, businesses and relationships. They are participants,
   not people waiting to be rescued.
+- **Ambitions, not just wealth** (proposed directions, not final stories). Money stays the
+  satisfying progression; the ambition gives it meaning:
+
+  | Proprietor | Ambition |
+  |---|---|
+  | the flower | become a millionaire and host a successful seminar (the one who sincerely wants wealth) |
+  | the heron | build a thriving salvage operation and recover something extraordinary |
+  | the mole | bring the old Works back into operation |
+  | the tortoise | restore a treasured piece of the community's history |
+  | the crab | build a flourishing reef |
+
+  Each town's finale already points this way: the Tremendous kite, the traction engine, the Great
+  Engine, the Hall's mirror, the reef breaking the surface.
 - **The flower** (Lowmarsh) runs a seminar called Wilt Your Way to Wealth and speaks in rhyming
-  couplets.
-- **The heron** (Tanglewake) speaks like a shipping forecast. It wears a pink lanyard it never
-  mentions: from the flower's seminar.
+  couplets: the one eccentricity of speech the game keeps.
+- **The heron** (Tanglewake) currently speaks like a shipping forecast (to be retired). It wears a
+  pink lanyard it never mentions: from the flower's seminar.
 - **The Lowmarsh Kite Club** fly their kites at the hill on purpose, and capsize at Tanglewake's
   regatta.
 - **Tinspar Works' foreman** (the mole) writes the bottles that wash up in Tanglewake, and the river
   brings Tinspar's machines down to the harbour.
 - **The tortoise** (Pearlwick) restores antiques on the promenade.
-- **The crab** (Wrack Cove) is an estate agent who sinks things to build a reef.
+- **The crab** (Wrack Cove) sinks things to build a reef. Currently an estate agent earning rent;
+  to be reconsidered for a more charming motive.
 - The provisional towns' characters still speak in their prototype gimmicks (numbered steps, auction
-  lots, property listings). Their voices are due an editorial pass.
+  lots, property listings). All the gimmicks except the flower's rhymes are to be retired in the
+  editorial pass.
 
 ## Art direction
 
@@ -208,6 +262,8 @@ character design and presentation.
   Its CSS is marked PROVISIONAL in `src/style.css`.
 - **Each town** keeps its palette (Blessing for Lowmarsh; navy and sea-foam for Tanglewake).
 - **All art is provisional:** the road markers, the heron, the letters' look.
+- **Navigation, proposed:** an illustrated coastal map of the towns visited that shows each business
+  growing. Elizabeth's call; not to be built further without her.
 
 ## Writing
 
@@ -216,6 +272,9 @@ pass.
 
 - **Principles:** natural, concise language; distinct voices without giving everyone a gimmick; few
   puns; humour from characters and situations; room for understatement.
+- **Process:** first extract every player-facing string into content files; then establish each
+  character (who they are, what they want, how they speak, how they relate to the others, what makes
+  their town memorable); then rewrite.
 - **Where the text lives:**
   - `src/towns/lowmarsh/text.mjs` and `src/towns/tanglewake/text.mjs`: log lines, purchase lines,
     event texts, growth lines;
@@ -250,7 +309,7 @@ pass.
   heron and $9k of string money to the flower over a full Tanglewake playthrough). Their value is in
   the effects. Across seeds they shift Tanglewake's time by −13 to +19 minutes, which is ordinary
   seed variation. The sim's bot never snaps a line, so stronger line doesn't help it; people will
-  feel it more. **Open question:** should arrangements carry more money, or stay about the effects?
+  feel it more. Direction: more money later, after playtesting (see "Interconnection").
 
 ## Pacing (seeded sims, an efficient bot; people take longer)
 
@@ -318,24 +377,15 @@ game, which becomes Lowmarsh (a finished hill opens the road).
   - no operating-system chrome;
   - no page errors or third-party requests.
 
-## Open questions
+## Left open
 
-- **The interface's final look** (the art director's call). How should the coast road look: a strip,
-  a map, a journey line? Should travel be instant or a moment?
-- **The tinkerer.** Do they appear in scenes? What do they carry between towns (tools, know-how,
-  reputation)? How does that show without becoming a multiplier?
-- **Arrangements.** How much money should they move? Should the player propose them or only accept
-  them? Do some depend on festivals, shortages or seasons?
-- **Letters.** How many, how often? Photographs? Replies?
-- **The fifth town.** Wrack Cove (the reef) is the prototype's answer: it puts things *into* the
-  water. Its name is a placeholder.
-- **Ambitions, not just wealth.** Every proprietor already has a physical finale behind the money:
-  the Tremendous kite cleaned, the traction engine landed, the Great Engine stripped, the Hall's
-  mirror restored, the reef an island. Only the crab's goal is the physical thing itself. Should
-  the others' be too, with money as a step towards it (the flower's seminar, the heron's engine
-  returned to Tinspar, the mole's Works open for business, the tortoise's…)? A writing and design
-  question more than a systems one.
-- **Tinspar's scale.** $400k for an industrial works, smaller than a kite recycler. Kept for now.
-- **Music** for the three provisional towns.
-- **The campaign's end:** what counts as a self-sustaining network?
-- **Writing:** the editorial pass, starting with the `text.mjs` files.
+For playtesting, art direction and writing, not for more code now:
+
+- **The look of everything,** the map and the first-arrival moment included (Elizabeth).
+- **Which mechanics are fun,** and the balance of pacing, automation and trade (playtesting).
+- **Arrangements as real demand:** how much money, which proposals, festivals and shortages, running
+  offline (after the current five are played).
+- **Each proprietor's character,** relationships and ambition in detail; the crab's motive; Wrack
+  Cove's name.
+- **The finale:** what the businesses organise together, and what triggers it (with Elizabeth).
+- **Music** for the three provisional towns, as part of one score for the coast with shared motifs.
