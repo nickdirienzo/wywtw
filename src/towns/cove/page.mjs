@@ -6,11 +6,13 @@
 import * as E from './economy.mjs';
 import { PAL, objSprite, word, CRAB, HARDHAT, CLIP, FISH, FISH_L, DINGHY, BASKET, DIVEBOAT, CREWBARGE, BUOY, WHALE, ALERT_ICON, SIGN_ICON } from './art.mjs';
 import * as Sprites from '../../../vendor/kit/sprites.mjs';
-import { createDraw, line, textSprite } from '../../core/draw.mjs';
+import { createDraw, line as drawLine, textSprite } from '../../core/draw.mjs';
 import { createParticles, createShake } from '../../core/anim.mjs';
 import { tipWire, showTip, hideTip, tipOpenFor, createShop, createLog, createAlert, drawSpark, reduced, pick } from '../../core/ui.mjs';
 import { createExchange } from '../../core/exchange.mjs';
 import { fmt, money, secs, clock } from '../../core/fmt.mjs';
+import { TEXT } from './text.mjs';
+import { line, nth, all } from '../../text/line.mjs';
 
 const { INK, PAPER, PINK, MINT, THISTLE } = PAL;
 const { W, H, CELL, COLS, ROWS, BED_Y, SURF_Y } = E;
@@ -20,6 +22,8 @@ const cap = s => s[0].toUpperCase() + s.slice(1);
 const short = k => E.KINDS[k].short || E.KINDS[k].name;
 const dollars = n => n < 1000 ? '$' + Math.round(n) : money(n);   // object prices are whole dollars
 const fm = rows => { const f = rows / E.FATHOM; return (f % 1 ? f.toFixed(1) : String(f)); };
+// The words: src/towns/cove/text.mjs.
+const T = TEXT, UI = T.interface, ST = UI.status, TIP = UI.tips, AIM = UI.aim, FIN = T.finale, MK = T.market, GRO = T.growing, CAT = T.catalogue;
 
 export function createSink(app) {
 const S = app.state, ID = app.id;
@@ -56,42 +60,43 @@ app.root.innerHTML = `
   #${ID}-ending .sail { background: repeating-linear-gradient(45deg, var(--paper) 0 6px, var(--mint) 6px 8px); }
 </style>
 <div class="stagewrap">
-  <canvas class="scene" id="${ID}-stage" width="${W}" height="${H}" tabindex="0" aria-label="The cove. Pick something on the dock, then tap or drag along the water to aim the barge and let go to sink it. Keyboard: arrow keys move the barge, Space sinks, up and down change what's loaded."></canvas>
+  <canvas class="scene" id="${ID}-stage" width="${W}" height="${H}" tabindex="0" aria-label="${line(UI.scene)}"></canvas>
   <div class="alert" id="${ID}-alert" role="status" hidden></div>
 </div>
 <div class="status" id="${ID}-status">
-  <span class="tipped" id="${ID}-loadBox" tabindex="0" aria-describedby="tip">⚓ <b id="${ID}-loadName">bathtub</b> · <span id="${ID}-loadCost">free</span></span>
-  <span class="tipped" id="${ID}-reefBox" tabindex="0" aria-describedby="tip">⛰ <b id="${ID}-height">0</b> fm · <span id="${ID}-nooks">0</span> nooks · <span id="${ID}-kinds">1</span> kinds<em id="${ID}-delta"></em></span>
-  <span class="tipped gauge cove" id="${ID}-gauge" tabindex="0" aria-describedby="tip"><span>life</span><i><b id="${ID}-gaugeFill"></b></i><em id="${ID}-gaugeWord">bare</em></span>
-  <span class="tipped" id="${ID}-fishBox" tabindex="0" aria-describedby="tip">🐟 <b id="${ID}-fish">0</b> fish</span>
-  <span class="tipped" id="${ID}-curBox" tabindex="0" aria-describedby="tip">current <b id="${ID}-cur">→</b></span>
-  <span class="tipped" id="${ID}-crewBox" tabindex="0" aria-describedby="tip" hidden>⛴ <b id="${ID}-crews">0</b> crew barges</span>
+  <span class="tipped" id="${ID}-loadBox" tabindex="0" aria-describedby="tip">⚓ <b id="${ID}-loadName">${line(CAT.things.bathtub)}</b> · <span id="${ID}-loadCost">${line(ST.free)}</span></span>
+  <span class="tipped" id="${ID}-reefBox" tabindex="0" aria-describedby="tip">⛰ <b id="${ID}-height">0</b> ${line(ST.fm)} · <span id="${ID}-nooks">0</span> ${line(ST.nooks)} · <span id="${ID}-kinds">1</span> ${line(ST.kinds)}<em id="${ID}-delta"></em></span>
+  <span class="tipped gauge cove" id="${ID}-gauge" tabindex="0" aria-describedby="tip"><span>${line(ST.life)}</span><i><b id="${ID}-gaugeFill"></b></i><em id="${ID}-gaugeWord">${nth(ST.lifeWords, 0)}</em></span>
+  <span class="tipped" id="${ID}-fishBox" tabindex="0" aria-describedby="tip">🐟 <b id="${ID}-fish">0</b> ${line(ST.fish)}</span>
+  <span class="tipped" id="${ID}-curBox" tabindex="0" aria-describedby="tip">${line(ST.current)} <b id="${ID}-cur">→</b></span>
+  <span class="tipped" id="${ID}-crewBox" tabindex="0" aria-describedby="tip" hidden>⛴ <b id="${ID}-crews">0</b> ${line(ST.crews)}</span>
 </div>
 <div class="market" id="${ID}-market">
-  <div class="mhead"><b>Fish Market · <span id="${ID}-cash">$0</span></b><span class="xnote" id="${ID}-xnote"></span></div>
-  <div id="${ID}-dock" role="group" aria-label="On the dock"></div>
+  <div class="mhead"><b>${line(MK.name)} · <span id="${ID}-cash">$0</span></b><span class="xnote" id="${ID}-xnote"></span></div>
+  <div id="${ID}-dock" role="group" aria-label="${line(UI.dock.aria)}"></div>
   <div class="xrows" id="${ID}-xrows"></div>
   <div class="stock" id="${ID}-stock"></div>
 </div>
 <div class="meter" id="${ID}-meter" tabindex="0" aria-describedby="tip">
-  <div class="lbl"><span>The top: reef at <b id="${ID}-top">0</b> of ${E.ROWS / E.FATHOM} fathoms</span><span id="${ID}-incRate"></span></div>
+  <div class="lbl"><span>${line(UI.meter, `<b id="${ID}-top">0</b>`, E.ROWS / E.FATHOM)}</span><span id="${ID}-incRate"></span></div>
   <div class="track"><b id="${ID}-meterFill"></b></div>
   <div class="goalnote" id="${ID}-goalNote" hidden></div>
-  <button type="button" class="mac def facebtn" id="${ID}-faceBtn" hidden>Wait for the spring low tide</button>
+  <button type="button" class="mac def facebtn" id="${ID}-faceBtn" hidden>${line(FIN.button)}</button>
 </div>
 <div class="log" id="${ID}-log" aria-live="polite"></div>`;
 const section = app.root.closest('section');
 const ending = document.createElement('section');
 ending.id = `${ID}-ending`; ending.className = 'win ending'; ending.hidden = true;
-ending.innerHTML = `<div class="bar"><h2>Wrack Cove</h2></div>
+const END = T.ending;
+ending.innerHTML = `<div class="bar"><h2>${line(END.heading)}</h2></div>
 <div class="body">
-  <p>At the bottom of the spring tide the last granite block settles with its top in the air. Water pours off it. For a minute it is only a wet stone. Then a gull lands on it, and it is an island.</p>
-  <p>By the next low tide there is sand on it, and by the summer there are picnics: people row out from the beach with rugs and sandwiches and sit on top of a reef they have spent a year looking down into. Under them, in a tram and a bathtub and a lighthouse lamp, the fish carry on.</p>
-  <p>The crab has put up a board.</p>
-  <p class="sail">ISLAND · NEVER BEEN LIVED ON · MOTIVATED SELLER</p>
-  <p class="rhyme">🦀 “Rare opportunity. Detached. Sea views on all sides. Own reef. Viewing by boat.”</p>
+  <p>${line(END.island)}</p>
+  <p>${line(END.picnics)}</p>
+  <p>${line(END.board)}</p>
+  <p class="sail">${line(END.sign)}</p>
+  <p class="rhyme">🦀 “${line(END.quote)}”</p>
   <p class="stats" id="${ID}-endStats"></p>
-  <div class="btns"><button id="${ID}-againBtn" class="endbtn" type="button">Keep sinking</button></div>
+  <div class="btns"><button id="${ID}-againBtn" class="endbtn" type="button">${line(END.again)}</button></div>
 </div>`;
 (section || app.root).append(ending);
 const barLbl = document.createElement('span'); app.barRight?.append(barLbl);
@@ -100,7 +105,7 @@ const barLbl = document.createElement('span'); app.barRight?.append(barLbl);
 const stage = $('stage'), ctx = stage.getContext('2d');
 const draw = createDraw(ctx);
 const dither = (lv, c = INK, bg = null) => draw.dither(lv, c, bg);
-const ln = (g, a, b, c, d, col = INK, w = 1) => line(g, a, b, c, d, col, w);
+const ln = (g, a, b, c, d, col = INK, w = 1) => drawLine(g, a, b, c, d, col, w);
 const txt = (s, size, col = INK) => textSprite(s, size, col);
 const parts = createParticles(), shake = createShake();
 const hash = (a, b = 0) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -295,20 +300,20 @@ function drawPreview(g, t) {
     }
   }
   // what it would do
-  const label = p.ok || p.why === 'cash' ? previewWords(p, true) : p.why === 'clearance' ? 'over the permit' : p.why === 'island' ? 'that’s the island' : '';
+  const label = p.ok || p.why === 'cash' ? previewWords(p, true) : p.why === 'clearance' ? line(AIM.overPermit) : p.why === 'island' ? line(AIM.island) : '';
   if (label) {
     const spr = txt(label, 10, p.ok ? INK : PINK), lx = Math.max(2, Math.min(W - spr.width - 2, cx(p.c) + sh.w * CELL / 2 - spr.width / 2)), lyy = Math.max(surfY() + 3, ry(p.r + sh.h) - 13);
     g.fillStyle = PAPER; g.fillRect(lx, lyy + 1, spr.width, spr.height - 2); g.drawImage(spr, lx, lyy);
   }
 }
 function previewWords(p, shortForm = false) {
-  if (S.show) return p.top > E.ROWS - E.TIDE ? 'breaks the surface!' : 'not quite the surface';
+  if (S.show) return p.top > E.ROWS - E.TIDE ? line(FIN.breaks) : line(FIN.notQuite);
   const bits = [];
-  if (p.dTop > 0) bits.push(`+${fm(p.dTop)} fm`);
-  if (p.dNooks) bits.push(`${p.dNooks > 0 ? '+' : ''}${p.dNooks} nooks`);
-  if (p.newKind) bits.push('new kind');
-  if (!shortForm || bits.length < 2) bits.push(`+${money(p.gain * 60)}/min rent`);
-  if (p.why === 'cash') bits.push(`need ${dollars(p.cost)}`);
+  if (p.dTop > 0) bits.push(line(AIM.higher, fm(p.dTop)));
+  if (p.dNooks) bits.push(line(AIM.nooks, `${p.dNooks > 0 ? '+' : ''}${p.dNooks}`));
+  if (p.newKind) bits.push(line(AIM.newKind));
+  if (!shortForm || bits.length < 2) bits.push(line(AIM.rent, money(p.gain * 60)));
+  if (p.why === 'cash') bits.push(line(AIM.need, dollars(p.cost)));
   return bits.join(' · ');
 }
 
@@ -364,10 +369,11 @@ function tryDrop() {
   const r = E.drop(S, k, S.aim);
   if (!r.ok) {
     sfx.deny();
-    if (r.why === 'cash') say(`Not enough in the till for the ${short(k)}: ${dollars(E.costOf(S, k))}${E.duty(S) ? `, with ${money(E.duty(S))} stamp duty` : ''}. Sell some of the rent at the fish market.`);
-    else if (r.why === 'clearance') say(`The ${E.LINES.permit.levels[S.lv.permit]} lets the reef rise to ${fm(E.clearance(S))} fathoms and no closer to the surface. Build outwards, or buy the next permit.`);
-    else if (r.why === 'island') say('That’s the island. Build round it.');
-    else if (r.why === 'room') say('No room there. Try further along.');
+    const NO = T.playing.cantSink;
+    if (r.why === 'cash') say(line(NO.cash, short(k), dollars(E.costOf(S, k)), E.duty(S) ? money(E.duty(S)) : ''));
+    else if (r.why === 'clearance') say(line(NO.clearance, E.LINES.permit.levels[S.lv.permit], fm(E.clearance(S))));
+    else if (r.why === 'island') say(line(NO.island));
+    else if (r.why === 'room') say(line(NO.room));
     return;
   }
   sfx.drop(); sfx.splash();
@@ -377,24 +383,24 @@ function tryDrop() {
   afterDrop(k, r);
 }
 function afterDrop(k, r) {
-  if (S.drops === 2) say('Bijou residence. Inverted bath. Sea views throughout. Needs work. Viewing recommended.', true);
+  if (S.drops === 2) say(line(T.arrival.secondDrop), true);
   else if (r.newKind && DROP_LINES[k]) say(DROP_LINES[k], true);
   else if (r.slid && Math.random() < 0.5) say(pick(SLID_LINES), true);
   else if (log.since > 12 && Math.random() < 0.35 && DROP_LINES[k]) say(DROP_LINES[k], true);
-  $('xnote').textContent = `Sank ${an(k)} ${short(k)}${r.cost ? ` · ${dollars(r.cost)}${E.duty(S) ? ` (with ${money(E.duty(S))} duty)` : ''}` : ' · free'}${r.slid ? ' · it slid' : ''}`;
+  const SANK = T.playing.sank;
+  $('xnote').textContent = `${line(SANK, short(k))}${r.cost ? ` · ${dollars(r.cost)}${E.duty(S) ? ` ${line(SANK.withDuty, money(E.duty(S)))}` : ''}` : ` · ${line(SANK.free)}`}${r.slid ? ` · ${line(SANK.slid)}` : ''}`;
   save(); renderDock(); renderShop(); hud();
 }
-const an = k => /^[aeiou]/.test(short(k)) ? 'an' : 'a';
 
 // ---------- The dock: what's loaded next ----------
 let dockSig = '';
 function select(k) { if (S.sel === k) return; S.sel = k; sfx.load(); pvKey = ''; renderDock(); hud(); save(); }
 function cycleSel(d) { const list = E.kindsOpen(S); const i = list.indexOf(S.sel); select(list[(i + d + list.length) % list.length]); }
-const WEIGHT = ['', 'light: the current carries it', 'middling', 'heavy: sinks nearly straight', 'very heavy: sinks straight'];
+const KT = CAT.thingTip;
 function kindTip(k) {
   const K = E.KINDS[k], d = E.duty(S);
   return { id: 'k:' + k, group: 'dock', name: cap(K.name), desc: K.desc,
-    foot: `${E.costOf(S, k) === 0 ? 'free (one of three bathtubs on the dock)' : `${dollars(E.priceOf(S, k))}${d ? ` + ${money(d)} stamp duty` : ''}`}\ncharm ×${K.ch} · ${WEIGHT[K.wt]}\nsunk so far: ${S.n[k] || 0} · each one costs a tenth more` };
+    foot: `${E.costOf(S, k) === 0 ? line(KT.freeBathtub) : `${dollars(E.priceOf(S, k))}${d ? ` ${line(KT.plusDuty, money(d))}` : ''}`}\n${line(KT.charm, K.ch)} · ${nth(KT.weight, K.wt - 1)}\n${line(KT.sunkSoFar, S.n[k] || 0)} · ${line(KT.dearer)}` };
 }
 function renderDock() {
   const el = $('dock');
@@ -414,11 +420,11 @@ function renderDock() {
       el.append(b);
     }
   }
-  el.querySelector('.lbl').textContent = !S.show && E.duty(S) ? `On the dock (+${money(E.duty(S))} duty each):` : 'On the dock:';
+  el.querySelector('.lbl').textContent = !S.show && E.duty(S) ? line(UI.dock.labelDuty, money(E.duty(S))) : line(UI.dock.label);
   for (const b of el.querySelectorAll('button')) {
     const k = b.dataset.k, c = k === 'keystone' ? 0 : E.costOf(S, k), pr = k === 'keystone' ? 0 : E.priceOf(S, k);
     b.querySelector('span').textContent = cap(short(k));
-    b.querySelector('small').textContent = k === 'keystone' ? `${S.show ? S.show.keys : 0} sunk · free` : c === 0 ? 'free' : dollars(pr);
+    b.querySelector('small').textContent = k === 'keystone' ? line(FIN.keystonesSunk, S.show ? S.show.keys : 0) : c === 0 ? line(ST.free) : dollars(pr);
     b.setAttribute('aria-pressed', String(k === loaded()));
     b.setAttribute('aria-disabled', String(k !== 'keystone' && c > S.cash));
   }
@@ -429,82 +435,44 @@ function renderDock() {
 let sellN = 0;
 const exchange = createExchange({
   rowsEl: $('xrows'), noteEl: $('xnote'), cashEl: $('cash'), market: E.market, S, mats: () => E.unlockedMats(S),
-  charts: () => !!S.up.slate, palette: { INK, PAPER }, draw, buyer: 'the fish market', verb: 'Sold',
+  charts: () => !!S.up.slate, palette: { INK, PAPER }, draw, buyer: line(MK.buyer), verb: line(MK.verb),
   canSell: () => !over(), onDeny: () => sfx.deny(),
-  onSell: () => { sfx.sell(); sellN++; if (sellN === 1) say('Rent collected, in kind. Sold at the quay. Landlord: delighted.', true); else if (log.since > 14 && Math.random() < 0.3) say(pick(SELL_LINES), true); save(); renderShop(); hud(); },
-  evLabel: m => S.ev?.mat === m ? { text: S.ev.id === 'rumour' ? '▲ critic' : '▼ trawler', rise: S.ev.id === 'rumour' } : null,
+  onSell: () => { sfx.sell(); sellN++; if (sellN === 1) say(line(MK.firstSale), true); else if (log.since > 14 && Math.random() < 0.3) say(pick(SELL_LINES), true); save(); renderShop(); hud(); },
+  evLabel: m => S.ev?.mat === m ? { text: S.ev.id === 'rumour' ? line(MK.critic) : line(MK.trawler), rise: S.ev.id === 'rumour' } : null,
   money, fmt, ui: { tipWire, showTip, tipOpenFor, drawSpark },
 });
 function renderMarket(full) {
   if (over()) return;
   exchange.render(full);
   const per = E.yields(S), rent = E.rentValue(per);
-  $('stock').textContent = rent > 0.005 ? `Rent roll: ${E.unlockedMats(S).filter(m => per[m] > 0.0005).map(m => `${fmt(per[m] * 60)} ${E.MATS[m].unit}`).join(', ')} a minute (about ${money(rent * 60)} at usual prices)` : 'Rent roll: nothing yet. Sink something; life will move in.';
+  $('stock').textContent = rent > 0.005 ? line(MK.rentRoll, E.unlockedMats(S).filter(m => per[m] > 0.0005).map(m => `${fmt(per[m] * 60)} ${E.MATS[m].unit}`).join(', '), money(rent * 60)) : line(MK.noRent);
 }
 
 // ---------- Words: the crab speaks only in property listings ----------
 const log = createLog($('log'), '🦀');
 const say = (t, q) => log.say(t, q);
-const DROP_LINES = {
-  bathtub: 'Charming bathroom suite. Inverted. Viewing recommended.',
-  tyres: 'Compact starter home. Round. Ideal first-time buyer (lobster).',
-  piano: 'Characterful property. Musical heritage. Some keys missing.',
-  phonebox: 'Tall, narrow, period. Original features. No dialling tone.',
-  car: 'Detached. Off-road parking. Four wheels, no engine.',
-  rowboat: 'Open-plan living. Vaulted ceiling. Generous crawlspace.',
-  shelter: 'Covered outdoor space. Timetable sadly out of date.',
-  boiler: 'Solid construction. Excellent foundations. Warm, historically.',
-  frame: 'Light and airy. Unusual frame. Previous owner very thorough.',
-  bell: 'Bronze period feature. Strikingly quiet.',
-  tram: 'Terraced. Twenty windows. Excellent transport links (former).',
-  lamp: 'Unique glass residence. Enviable light. Lighthouse provenance.',
-  carousel: 'Entertaining space. Original horses. Goes round.',
-  hull: 'Cathedral ceiling. Keel exposed. Must be seen.',
-  steamer: 'Substantial. Ocean-going heritage. Storage throughout.',
-};
-const SELL_LINES = ['Rent: in shellfish. Payable weekly. Collected.', 'Income property. Yield: steady. Smell: considerable.', 'Under offer. Sold. Next.', 'Tenants paid in full. In lobsters.'];
-const SLID_LINES = ['Sloping site. Some settlement. Priced accordingly.', 'Split-level. Not by design. Character abounds.', 'Settled where it liked. Flexible layout.'];
-const FISH_LINES = [[5, 'Now let. Tenants: five small fish. References: excellent.'], [25, 'Fully occupied. Waiting list (wrasse).'], [100, 'Thriving community. A hundred residents. Low turnover.'],
-  [250, 'Sought-after address. Two hundred and fifty residents. Gated (by an eel).'], [500, 'Five hundred residents. Lively neighbourhood. Schools nearby (of fish).']];
-const IDLE_LINES = ['Sea views. Needs work. Viewing recommended.', 'Waterfront. Very waterfront. Underwater, in fact.', 'Ripe for development. Bring your own bathtub.', 'Quiet location. Fish neighbours. No chain.', 'Must be seen. By boat. Through glass.'];
-const BUY_LINES = {
-  hardhat: 'Agent on site. Hard hat: compulsory. Small. Very small.',
-  shotline: 'Guided descent. Arrives where expected. Mostly.',
-  slate: 'Market report. Chalked hourly. Prices: displayed.',
-  otter: 'Sales agent appointed. Commission: one mussel per sack. Apron: striped.',
-  sold: 'SOLD. Buyer undisclosed. Buyer, between us, the sea.',
-  spat: 'Established planting. Matures quickly. Oysters included.',
-  diveshop: 'Ground-floor retail. Tanks on site. Lobster collection by appointment.',
-  echo: 'Survey complete. Every nook measured. Tenants notified.',
-  brochure: 'Glossy brochure. Waterproof. Take one. Take two.',
-  seagrass: 'Mature gardens. Nursery on site. Lawn needs no mowing.',
-  guide: 'Fully illustrated. Every resident named. Some mis-spelled.',
-  doormat: 'WELCOME. Front entrance. Wipe your fins.',
-  lanterns: 'Mood lighting throughout. Night harvests welcome.',
-  doorbell: 'Period doorbell. Rings silently. Nobody answers.',
-};
-const PERMIT_LINES = ['Planning granted. Larger plot. Higher ambitions.', 'Extension approved. Room to grow. Upwards, mostly.', 'Shallows permitted. Penthouse potential. Sea level within reach.', 'Island permit. Surface rights. Waiting on the tide.'];
-const BUYER_LINES = ['Chalkboard up. FRESH FROM THE REEF. Enquiries welcome.', 'Restaurant round. Chefs interested. Daily viewings.', 'Fish van. Wider market. Refrigerated.', 'Ferry freight. Buyers overseas. Highly motivated.'];
-const CRANE_LINES = ['Derrick on site. Heavier lots accepted. Cars, boilers, the odd shelter.', 'Steam crane. Serious lifting. Contracts invited.', 'Floating sheerlegs. Nothing too large. Hulls considered.'];
-const CON_LINES = {
-  fair: 'Fairground lots. Carousel included. Other items: as seen.',
-  tram: 'Tramways surplus. Terraced. Twenty windows apiece.',
-  light: 'Lighthouse fittings. Brass, bronze, glass. Exceptional light.',
-  ships: 'Ship sections. Substantial. Previous owners: the sea, briefly.',
-};
+// Lists the page picks from itself (with pick(), as before), built from the text.
+const DROP_LINES = Object.fromEntries(Object.entries(CAT.things).filter(([, b]) => b && b.sunk).map(([k, b]) => [k, line(b.sunk)]));
+const SELL_LINES = all(MK.sold);
+const SLID_LINES = all(T.playing.slid);
+const FISH_AT = [5, 25, 100, 250, 500];   // fish in residence for each milestone line, in order
+const FISH_LINES = FISH_AT.map((n, i) => [n, nth(T.playing.fish, i)]);
+const IDLE_LINES = all(T.playing.idle);
+const BUY_LINES = Object.fromEntries(E.UP_IDS.map(id => [id, line(CAT.upgrades[id].bought)]));
+const levels = b => Object.values(b.levels);
+const PERMIT_LINES = levels(GRO.permit).slice(1).map(b => line(b.bought));
+const BUYER_LINES = levels(GRO.buyers).map(b => line(b.bought));
+const CRANE_LINES = levels(GRO.crane).slice(1).map(b => line(b.bought));
+const CON_LINES = Object.fromEntries(E.CON_IDS.map(id => [id, line(CAT.contracts[id].signed)]));
 
 // ---------- Alerts: weather and the market ----------
 const alert = createAlert($('alert'), { mark: '🦀', now: () => S.t });
-const EV_TEXT = {
-  storm: n => ['Storm', `A storm churns the cove: a hard current for 30 seconds, and anything loose shifts${n ? ` (${n} thing${n > 1 ? 's' : ''} moved)` : ''}. Half the harvest, till it passes.`, 'Exposed position. Dramatic weather. Some movement in the structure.'],
-  whale: () => ['A whale', 'A whale is passing the mouth of the cove, and a coach party up from Tinspar has stopped on the quay to look. The fish market is mobbed: every price is back to full.', 'Sea views. Occasional whale. Price reflects this.'],
-  rumour: m => ['A restaurant critic', `A restaurant critic is in town and has written about the cove's ${E.MATS[m].name.toLowerCase()}. 1.8 times the price for 45 seconds.`, 'Highly recommended. Book early. Sell now.'],
-  glut: m => ['A trawler glut', `A trawler has landed a hold full of ${E.MATS[m].name.toLowerCase()}. Prices are down to about half for 45 seconds. Hold yours.`, 'Buyer’s market. Temporarily. Patience advised.'],
-  spawn: () => ['Spawning night', 'Under a full moon the reef spawns. For 40 seconds life grows four times as fast, and fish move in quickly.', 'Growing family. Room to expand. Nursery on site.'],
-  bloom: () => ['Plankton bloom', 'The water clouds green. The pickers find half as much, but life grows twice as fast, for 40 seconds.', 'Lush grounds. Views temporarily obscured.'],
-};
+const EV_TEXT = Object.fromEntries(Object.keys(E.EVENTS).map(id => {
+  const b = T.events[id];
+  return [id, arg => [line(b.title), line(b, arg), line(b.crab)]];
+}));
 function eventStarted(moved) {
-  const ev = S.ev, [title, text, q] = EV_TEXT[ev.id](ev.mat ?? ev.moved);
+  const ev = S.ev, [title, text, q] = EV_TEXT[ev.id](ev.mat != null ? E.MATS[ev.mat].name.toLowerCase() : ev.moved);
   sfx.alert(); sfx[ev.id]?.();
   alert.show(title, text, q, { icon: ALERT_ICON, until: ev.until });
   if (moved?.length) for (const m of moved) { const o = S.objs.find(x => x.id === m.id); if (o) animate(o, [m.from, m.to], { speed: reduced ? 40 : 5, from: 'storm' }); }
@@ -516,69 +484,62 @@ let whale = null;
 
 // ---------- Status tips ----------
 const STATUS_TIPS = {
-  loadBox: () => { const k = loaded(); if (S.show) return { id: `${ID}-loadBox`, name: 'On the barge', desc: 'A granite keystone. Sink it on the highest part of the reef to break the surface while the tide is out.', foot: `tide ${S.show.tide >= E.TIDE ? 'out' : 'going out…'}` };
-    const p = currentPreview(); return { id: `${ID}-loadBox`, name: 'On the barge', desc: 'What goes over the side next. Choose on the dock below. Aim by tapping or dragging along the water, or with the arrow keys; let go (or press Space) to sink it. The dotted outline shows where it will settle.', foot: `${cap(E.KINDS[k].name)} · ${E.costOf(S, k) ? money(E.costOf(S, k)) : 'free'}${p?.ok || p?.why === 'cash' ? `\nthere: ${previewWords(p)}` : ''}` }; },
-  reefBox: () => { const q = E.grid(S); return { id: `${ID}-reefBox`, name: 'The reef', desc: 'Height: how far the reef rises from the seabed. Nooks: open water with something close over it, where fish move in. Kinds: variety, which multiplies what the reef yields. Overhangs and hollow things make nooks; open surfaces grow life.', foot: `${fm(q.top)} of ${fm(E.ROWS)} fathoms · ${q.nookN} nooks · ${q.kinds} kinds\nvariety: yields ×${E.vmult(S).toFixed(2)}` }; },
-  gauge: () => ({ id: `${ID}-gauge`, name: 'Life', desc: 'How far weed, coral and oysters have grown over the reef. A new thing starts bare and takes a few minutes to grow over; the more grown, the more rent it pays (and the more tenants its nooks hold). Old, fully grown things make pearls.', foot: `${Math.round(E.lifeAvg(S) * 100)}% grown over · ×${E.growthRate(S).toFixed(1)} growth now` }),
-  fishBox: () => ({ id: `${ID}-fishBox`, name: 'Fish', desc: 'Tenants: fish, crabs and lobsters move into the nooks as the reef around them grows over. They pay rent in lobsters.', foot: `${Math.round(S.fish)} fish · room for about ${Math.round(E.grid(S).nookN * E.fishPerNook(S))} when it's all grown\n${E.fishPerNook(S).toFixed(2)} a nook` }),
-  curBox: () => ({ id: `${ID}-curBox`, name: 'The current', desc: 'It turns every half a minute or so and carries things sideways as they sink: light things a long way, heavy things hardly at all. The dotted line shows the way down. Wait for a better current, or aim upstream.', foot: S.cur ? `${Math.abs(S.cur)} ${S.cur < 0 ? 'westward (left)' : 'eastward (right)'}${S.up.shotline ? ' · halved by the shot line' : ''}` : 'slack: things sink straight' }),
-  crewBox: () => ({ id: `${ID}-crewBox`, name: 'Crew barges', desc: 'Each has a deckhand who sinks the cheapest thing going, now and then, wherever it lands lowest. They pay for the thing but never the stamp duty, and only when there’s plenty in the till. Sensible. Not clever.', foot: `${S.crews} crew barges · about one drop every ${secs(1 / E.crewRate(S))}` }),
-  meter: () => ({ id: `${ID}-meter`, name: 'The top', desc: 'The reef’s highest point, in fathoms up from the seabed. The surface is eighteen. The Harbour Board’s permits say how close it may come; the last one allows an island, at a spring low tide.', foot: `${fm(E.reefTop(S))} of ${fm(E.ROWS)} fathoms · permit to ${fm(E.clearance(S))}` }),
+  loadBox: () => { const k = loaded(), KS = FIN.keystoneTip; if (S.show) return { id: `${ID}-loadBox`, name: line(TIP.barge), desc: line(KS), foot: S.show.tide >= E.TIDE ? line(KS.tideOut) : line(KS.tideGoing) };
+    const p = currentPreview(); return { id: `${ID}-loadBox`, name: line(TIP.barge), desc: line(TIP.barge.desc), foot: `${cap(E.KINDS[k].name)} · ${E.costOf(S, k) ? money(E.costOf(S, k)) : line(ST.free)}${p?.ok || p?.why === 'cash' ? `\n${line(TIP.barge.there, previewWords(p))}` : ''}` }; },
+  reefBox: () => { const q = E.grid(S); return { id: `${ID}-reefBox`, name: line(TIP.reef), desc: line(TIP.reef.desc), foot: line(TIP.reef.foot, fm(q.top), fm(E.ROWS), q.nookN, q.kinds, E.vmult(S).toFixed(2)) }; },
+  gauge: () => ({ id: `${ID}-gauge`, name: line(TIP.life), desc: line(TIP.life.desc), foot: line(TIP.life.foot, Math.round(E.lifeAvg(S) * 100), E.growthRate(S).toFixed(1)) }),
+  fishBox: () => ({ id: `${ID}-fishBox`, name: line(TIP.fish), desc: line(TIP.fish.desc), foot: line(TIP.fish.foot, Math.round(S.fish), Math.round(E.grid(S).nookN * E.fishPerNook(S)), E.fishPerNook(S).toFixed(2)) }),
+  curBox: () => ({ id: `${ID}-curBox`, name: line(TIP.current), desc: line(TIP.current.desc), foot: S.cur ? `${Math.abs(S.cur)} ${S.cur < 0 ? line(TIP.current.west) : line(TIP.current.east)}${S.up.shotline ? ` · ${line(TIP.current.halved)}` : ''}` : line(TIP.current.slack) }),
+  crewBox: () => ({ id: `${ID}-crewBox`, name: line(TIP.crews), desc: line(TIP.crews.desc), foot: line(TIP.crews.foot, S.crews, secs(1 / E.crewRate(S))) }),
+  meter: () => ({ id: `${ID}-meter`, name: line(TIP.top), desc: line(TIP.top.desc), foot: line(TIP.top.foot, fm(E.reefTop(S)), fm(E.ROWS), fm(E.clearance(S))) }),
 };
 for (const [k, f] of Object.entries(STATUS_TIPS)) tipWire($(k), f, null);
 
 // ---------- The site office: the catalogue ----------
 const with_ = patch => { const s = { ...S, lv: { ...S.lv }, up: { ...S.up }, con: { ...S.con }, ev: null }; patch(s); return s; };
-const PERMIT_DESC = [
-  'From the Harbour Board: a wider plot, and the reef may come closer to the surface. Stamp duty rises with it.',
-  'A wider plot again, and the reef may rise further. Duty rises with it.',
-  'The shallows: the whole cove, and the reef within a few fathoms of the surface.',
-  'Permission for the reef to break the surface. It needs a spring low tide, and a keystone.',
-];
+const PERMIT_DESC = levels(GRO.permit).slice(1).map(b => line(b.desc));
 function permitTip() {
   const lv = S.lv.permit, s2 = with_(s => { s.lv.permit++; }), [a, b] = E.plot(S), [c, d] = E.plot(s2);
   return { id: 'l:permit', name: E.LINES.permit.levels[lv + 1], desc: PERMIT_DESC[lv],
-    foot: `plot ${b - a + 1} → ${d - c + 1} columns · reef up to ${fm(E.clearance(S))} → ${fm(E.clearance(s2))} fathoms\nstamp duty ${money(E.DUTY[lv])} → ${money(E.DUTY[lv + 1])} a thing\n${money(E.lineCostOf(S, 'permit'))} · permit ${lv + 1} of 4` };
+    foot: line(GRO.permit.foot, b - a + 1, d - c + 1, fm(E.clearance(S)), fm(E.clearance(s2)), money(E.DUTY[lv]), money(E.DUTY[lv + 1]), money(E.lineCostOf(S, 'permit')), lv + 1) };
 }
 function craneTip() {
   const lv = S.lv.crane, s2 = with_(s => { s.lv.crane++; });
   const fresh = E.SINKABLE.filter(k => E.unlocked(s2, k) && !E.unlocked(S, k));
   const needs = E.CON_IDS.filter(c => E.CONTRACTS[c].need === lv + 1).map(c => E.CONTRACTS[c].name);
-  return { id: 'l:crane', name: E.LINES.crane.levels[lv + 1], desc: ['A proper derrick on the barge: it can take cars, boats, shelters and boilers.', 'A steam crane: heavy enough for anything a salvage contract can send.', 'Floating sheerlegs: hulls, and the bows of ships.'][lv],
-    foot: `${fresh.length ? 'new on the dock: ' + fresh.map(k => E.KINDS[k].plural).join(', ') : ''}${needs.length ? `${fresh.length ? '\n' : ''}lets you sign: ${needs.join(', ')}` : ''}\n${money(E.lineCostOf(S, 'crane'))} · crane ${lv + 1} of 3` };
+  const CR = GRO.crane;
+  return { id: 'l:crane', name: E.LINES.crane.levels[lv + 1], desc: levels(CR).slice(1).map(b => line(b.desc))[lv],
+    foot: `${fresh.length ? line(CR.newOnDock, fresh.map(k => E.KINDS[k].plural).join(', ')) : ''}${needs.length ? `${fresh.length ? '\n' : ''}${line(CR.letsYouSign, needs.join(', '))}` : ''}\n${line(CR.foot, money(E.lineCostOf(S, 'crane')), lv + 1)}` };
 }
 function conTip(cid) {
   const C = E.CONTRACTS[cid], ks = E.SINKABLE.filter(k => E.KINDS[k].con === cid);
-  return { id: 'c:' + cid, name: C.name, desc: C.desc, foot: `${ks.map(k => `${E.KINDS[k].plural} (${money(E.KINDS[k].cost)})`).join(', ')}${E.conOpen(S, cid) ? '' : `\nneeds the ${E.LINES.crane.levels[C.need]}`}\n${money(C.cost)}` };
+  return { id: 'c:' + cid, name: C.name, desc: C.desc, foot: `${ks.map(k => `${E.KINDS[k].plural} (${money(E.KINDS[k].cost)})`).join(', ')}${E.conOpen(S, cid) ? '' : `\n${line(CAT.contracts.needs, E.LINES.crane.levels[C.need])}`}\n${money(C.cost)}` };
 }
 function upEffect(uid) {
   const s2 = with_(s => { s.up[uid] = 1; }), v1 = E.rentValue(E.yields(S, true)), v2 = E.rentValue(E.yields(s2, true));
-  const rent = `rent roll ${money(v1 * 60)} → ${money(v2 * 60)} a minute at usual prices`;
-  if (uid === 'shotline') return `the current moves things: ×1 → ×0.5`;
-  if (uid === 'slate') return 'price charts: none → two minutes of every material';
-  if (uid === 'otter') return 'selling while you sink (and while you’re away, at three quarters, not half): no → yes';
-  if (uid === 'spat') return `life grows ×1 → ×1.6 as fast · pearls ×2${E.unlockedMats(S).includes('pearls') ? '\n' + rent : ''}`;
-  if (uid === 'diveshop') return `${rent}\nand dive boats can run from it`;
-  if (uid === 'echo' || uid === 'seagrass') return `tenants a nook ${E.fishPerNook(S).toFixed(2)} → ${E.fishPerNook(s2).toFixed(2)}${uid === 'echo' ? '\nand every nook shown on the scene' : ''}`;
-  if (uid === 'guide') return `variety: each kind adds ${Math.round(E.varietyK(S) * 100)}% → ${Math.round(E.varietyK(s2) * 100)}%\n${rent}`;
+  const rent = line(GRO.rentChange, money(v1 * 60), money(v2 * 60)), U = CAT.upgrades, fx = U[uid]?.effect;
+  if (uid === 'shotline') return line(fx);
+  if (uid === 'slate') return line(fx);
+  if (uid === 'otter') return line(fx);
+  if (uid === 'spat') return `${line(fx)}${E.unlockedMats(S).includes('pearls') ? '\n' + rent : ''}`;
+  if (uid === 'diveshop') return `${rent}\n${line(fx)}`;
+  if (uid === 'echo' || uid === 'seagrass') return `${line(fx, E.fishPerNook(S).toFixed(2), E.fishPerNook(s2).toFixed(2))}${uid === 'echo' ? '\n' + line(U.echo.shown) : ''}`;
+  if (uid === 'guide') return `${line(fx, Math.round(E.varietyK(S) * 100), Math.round(E.varietyK(s2) * 100))}\n${rent}`;
   if (uid === 'lanterns') return rent;
   return '';
 }
-const upTip = u => { const fx = upEffect(u.id); return { id: u.id, name: u.name, desc: u.desc, foot: (fx ? fx + '\n' : '') + money(u.cost) + (u.kind === 'odd' ? ' · does very little' : '') }; };
-const REP_DESC = {
-  crews: 'A barge and a deckhand. Sinks the cheapest thing going, now and then, where it lands lowest. Pays for the thing, never the duty. Keeps going while you’re elsewhere, and while you’re away.',
-  boats: 'A dinghy and a picker, working the reef’s surfaces: more mussels, sponges and coral. Each adds a little less than the last.',
-  divers: 'A dive boat from the dive shop, working the nooks and the shallows: more lobsters and urchins. Each adds a little less than the last.',
-};
+const upTip = u => { const fx = upEffect(u.id); return { id: u.id, name: u.name, desc: u.desc, foot: (fx ? fx + '\n' : '') + money(u.cost) + (u.kind === 'odd' ? ` · ${line(CAT.upgrades.doesLittle)}` : '') }; };
+const HELP = GRO.helpers;
+const REP_DESC = Object.fromEntries(Object.keys(E.REPS).map(id => [id, line(HELP[id].desc)]));
 function repTip(rid) {
   const s2 = with_(s => { s[rid]++; }), v1 = E.rentValue(E.yields(S, true)), v2 = E.rentValue(E.yields(s2, true));
-  const fx = rid === 'crews' ? `a drop every ${S.crews ? secs(1 / E.crewRate(S)) : 'never'} → ${secs(1 / E.crewRate(s2))}` : `rent roll ${money(v1 * 60)} → ${money(v2 * 60)} a minute at usual prices`;
-  return { id: 'r:' + rid, name: E.REPS[rid].name, desc: REP_DESC[rid], foot: `${fx}\nyou have ${S[rid]} · ${money(E.repCost(S, rid))}` };
+  const fx = rid === 'crews' ? line(HELP.dropEvery, S.crews ? secs(1 / E.crewRate(S)) : line(HELP.never), secs(1 / E.crewRate(s2))) : line(GRO.rentChange, money(v1 * 60), money(v2 * 60));
+  return { id: 'r:' + rid, name: E.REPS[rid].name, desc: REP_DESC[rid], foot: `${fx}\n${line(HELP.youHave, S[rid], money(E.repCost(S, rid)))}` };
 }
-const LINE_DESC = { buyers: ['A chalkboard on the quay: FRESH FROM THE REEF. More buyers for everything.', 'The restaurants along the front take a share of everything, every morning.', 'A refrigerated van to the inland towns.', 'Freight on the ferry. Buyers across the water.'] };
+const LINE_DESC = { buyers: levels(GRO.buyers).map(b => line(b.desc)) };
 function buyersTip() {
   const lv = S.lv.buyers, s2 = with_(s => { s.lv.buyers++; });
-  return { id: 'l:buyers', name: E.LINES.buyers.levels[lv], desc: LINE_DESC.buyers[lv], foot: `the price halves after ${fmt(E.depth(S, 'mussels') * Math.LN2)} → ${fmt(E.depth(s2, 'mussels') * Math.LN2)} sacks of mussels (every material ×${(E.LINES.buyers.depth[lv + 1] / E.LINES.buyers.depth[lv]).toFixed(1)})\n${money(E.lineCostOf(S, 'buyers'))} · level ${lv + 1} of 4` };
+  return { id: 'l:buyers', name: E.LINES.buyers.levels[lv], desc: LINE_DESC.buyers[lv], foot: line(GRO.buyers.foot, fmt(E.depth(S, 'mussels') * Math.LN2), fmt(E.depth(s2, 'mussels') * Math.LN2), (E.LINES.buyers.depth[lv + 1] / E.LINES.buyers.depth[lv]).toFixed(1), money(E.lineCostOf(S, 'buyers')), lv + 1) };
 }
 const near = c => S.earned >= c * 0.3 || S.cash >= c * 0.5;
 function cells() {
@@ -588,7 +549,7 @@ function cells() {
   if (!E.lineMax(S, 'permit') && vis('l:permit', E.lineCostOf(S, 'permit'))) out.push({ id: 'l:permit', big: true, name: E.LINES.permit.levels[S.lv.permit + 1], cost: () => E.lineCostOf(S, 'permit'), tip: permitTip, go: () => buyLine('permit') });
   if (!E.lineMax(S, 'buyers') && vis('l:buyers', E.lineCostOf(S, 'buyers'))) out.push({ id: 'l:buyers', name: E.LINES.buyers.levels[S.lv.buyers], count: () => S.lv.buyers, cost: () => E.lineCostOf(S, 'buyers'), tip: buyersTip, go: () => buyLine('buyers') });
   if (!E.lineMax(S, 'crane') && vis('l:crane', E.lineCostOf(S, 'crane'))) out.push({ id: 'l:crane', name: E.LINES.crane.levels[S.lv.crane + 1], cost: () => E.lineCostOf(S, 'crane'), tip: craneTip, go: () => buyLine('crane') });
-  for (const rid of ['crews', 'boats', 'divers']) if (E.repOpen(S, rid) && vis('r:' + rid, E.repCost(S, rid))) out.push({ id: 'r:' + rid, name: E.REPS[rid].name + 's', count: () => S[rid], cost: () => E.repCost(S, rid), tip: () => repTip(rid), go: () => buyRep(rid) });
+  for (const rid of ['crews', 'boats', 'divers']) if (E.repOpen(S, rid) && vis('r:' + rid, E.repCost(S, rid))) out.push({ id: 'r:' + rid, name: line(HELP[rid].plural), count: () => S[rid], cost: () => E.repCost(S, rid), tip: () => repTip(rid), go: () => buyRep(rid) });
   for (const cid of E.CON_IDS) if (E.conShown(S, cid) && vis('c:' + cid, E.CONTRACTS[cid].cost)) out.push({ id: 'c:' + cid, name: E.CONTRACTS[cid].name, cost: () => E.CONTRACTS[cid].cost, can: () => E.conOpen(S, cid), tip: () => conTip(cid), go: () => buyCon(cid) });
   for (const u of E.items(S).sort((a, b) => a.cost - b.cost)) if (vis(u.id, u.cost)) out.push({ id: u.id, odd: u.kind === 'odd', name: u.name, cost: () => u.cost, tip: () => upTip(u), go: () => doBuy(u.id) });
   return out;
@@ -597,8 +558,8 @@ const canBuy = c => !over() && !S.show && (!c.can || c.can()) && S.cash >= c.cos
 const shop = createShop({
   ...app.shopEls, cells, canBuy, seen: () => S.seen, t: () => S.t, sfx, money,
   boughtList: () => over() ? [] : E.bought(S),
-  boughtTip: u => ({ id: 'bought:' + u.id, name: u.name, desc: u.desc, joke: BUY_LINES[u.id] ? `🦀 “${BUY_LINES[u.id]}”` : u.kind === 'contract' ? `🦀 “${CON_LINES[u.id.slice(4)]}”` : '', foot: u.kind === 'odd' ? 'Bought · did very little' : 'Bought', inline: true }),
-  ui: app.ui, uiKey: 'coveBought', emptyText: () => S.drops > 0 ? 'Nothing yet. Let the reef grow, and sell the rent.' : '',
+  boughtTip: u => ({ id: 'bought:' + u.id, name: u.name, desc: u.desc, joke: BUY_LINES[u.id] ? `🦀 “${BUY_LINES[u.id]}”` : u.kind === 'contract' ? `🦀 “${CON_LINES[u.id.slice(4)]}”` : '', foot: u.kind === 'odd' ? line(CAT.office.boughtOdd) : line(CAT.office.bought), inline: true }),
+  ui: app.ui, uiKey: 'coveBought', emptyText: () => S.drops > 0 ? line(CAT.office.empty) : '',
 });
 function renderShop() { const n = shop.render(); app.shopState(ID, { open: !over() && !S.show && (cells().length > 0 || S.drops > 0), fresh: shop.hasNew(), n }); return n; }
 function bought(fn) { hideTip(); save(); renderShop(); renderDock(); hud(); app.refresh?.(); return fn; }
@@ -613,9 +574,9 @@ function buyCon(cid) { if (!E.buyCon(S, cid)) { sfx.deny(); return; } sfx.contra
 function buyRep(rid) {
   if (!E.buyRep(S, rid)) { sfx.deny(); return; }
   sfx.buy();
-  if (rid === 'crews' && S.crews === 1) say('Crew engaged. Deckhand: reliable. Judgement: adequate. Will sink cheap things where they land lowest.');
-  else if (rid === 'boats' && S.boats === 1) say('Property management. Picker engaged. Rent collected promptly, in mussels.', true);
-  else if (rid === 'divers' && S.divers === 1) say('Full survey of the lower floors. Lobsters collected. Fins provided.', true);
+  if (rid === 'crews' && S.crews === 1) say(line(HELP.crews.first));
+  else if (rid === 'boats' && S.boats === 1) say(line(HELP.boats.first), true);
+  else if (rid === 'divers' && S.divers === 1) say(line(HELP.divers.first), true);
   bought();
 }
 function doBuy(uid) { if (!E.buy(S, uid)) { sfx.deny(); return; } sfx.buy(); say(BUY_LINES[uid], true); reefRev = -1; bought(); }
@@ -626,20 +587,20 @@ function startShowdown() {
   if (S.show || S.ended || !E.ready(S)) return;
   E.startShowdown(S);
   $('faceBtn').hidden = true; sfx.tide(); sfx.alert();
-  say('Spring low tide. Surface rights granted. Keystone on the barge. One careful owner.', true);
-  alert.show('The spring low tide', 'The tide is going out further than it has all year. The barge has a granite keystone from the old harbour steps. Sink it on the highest part of the reef, and break the surface. (Another follows, free, until one does.)', '', { ok: 'Ready', icon: SIGN_ICON });
+  say(line(FIN.tide), true);
+  alert.show(line(FIN.tide.alert.title), line(FIN.tide.alert), '', { ok: line(FIN.tide.alert.ok), icon: SIGN_ICON });
   pvKey = ''; save(); renderShop(); renderDock(); hud();
 }
 $('faceBtn').addEventListener('click', startShowdown);
 function dropKeystone() {
-  if (S.show.tide < E.TIDE) { say('Wait for the tide. It’s still going out.'); sfx.deny(); return; }
+  if (S.show.tide < E.TIDE) { say(line(FIN.goingOut.wait)); sfx.deny(); return; }
   if (S.show.broke) return;
   const r = E.dropKeystone(S, S.aim);
   if (!r.ok) { sfx.deny(); return; }
   sfx.keystone(); reload = reduced ? 0.2 : 1.4;
   animate(r.obj, r.path, { speed: reduced ? 80 : 11 });
-  if (S.show.broke) { breakT = reduced ? 1 : 4.5; say('Above the waterline. Freehold. Detached. Dry, briefly.', true); }
-  else say('Close. Very close. Foundations laid. Another keystone on its way.', true);
+  if (S.show.broke) { breakT = reduced ? 1 : 4.5; say(line(FIN.broke), true); }
+  else say(line(FIN.close), true);
   save(); renderDock(); hud();
 }
 function showTick(dt) {
@@ -655,19 +616,19 @@ function finishShowdown() { E.finish(S); bgCache = null; reefRev = -1; end(false
 function end(resumed) {
   S.show = null; save();
   ending.hidden = false; app.shopState(ID, { open: false }); alert.hide();
-  const stats = `${clock(S.t || 0)} in the cove · ${fmt(S.drops)} things sunk · ${fmt(Math.round(S.fish))} fish in residence · ${money(S.earned)} at the fish market`;
+  const stats = line(END.stats, clock(S.t || 0), fmt(S.drops), fmt(Math.round(S.fish)), money(S.earned));
   $('endStats').textContent = stats;
   if (!resumed) {
     sfx.finale();
-    say('Island. Never been lived on. Motivated seller.', true);
-    app.finished(ID, [`⏱ ${clock(S.t || 0)}`, `⚓ ${fmt(S.drops)} things sunk`, `🐟 ${fmt(Math.round(S.fish))} fish`, '🏝 one island']);
+    say(line(END.said), true);
+    app.finished(ID, [line(END.badges.time, clock(S.t || 0)), line(END.badges.sunk, fmt(S.drops)), line(END.badges.fish, fmt(Math.round(S.fish))), line(END.badges.island)]);
     setTimeout(() => ending.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }), 600);
-  } else say('Island. Never been lived on. Motivated seller.', true);
+  } else say(line(END.said), true);
   renderDock(); hud();
 }
 $('againBtn').addEventListener('click', () => {
   ending.hidden = true; S.post = true;
-  say('Back on the market. Island, reef, fish, the lot. The sea is still very large. Room for improvement.', true);
+  say(line(T.after.back), true);
   save(); dockSig = ''; renderDock(); renderShop(); hud(); app.refresh?.();
   scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
 });
@@ -676,20 +637,20 @@ $('againBtn').addEventListener('click', () => {
 let incRate = 0; const incWin = [];
 function hud() {
   const q = E.grid(S), k = loaded();
-  barLbl.textContent = `the cove · ${S.ended ? 'an island' : E.LINES.permit.levels[S.lv.permit]}`;
+  barLbl.textContent = line(UI.bar, S.ended ? line(UI.barIsland) : E.LINES.permit.levels[S.lv.permit]);
   $('status').hidden = over();
   $('market').hidden = over();
-  $('loadName').textContent = S.show ? 'granite keystone' : k ? short(k) : '—';
-  $('loadCost').textContent = S.show ? (S.show.tide < E.TIDE ? 'tide going out…' : 'free') : k ? (E.costOf(S, k) ? dollars(E.costOf(S, k)) : 'free') : '';
+  $('loadName').textContent = S.show ? short('keystone') : k ? short(k) : '—';
+  $('loadCost').textContent = S.show ? (S.show.tide < E.TIDE ? line(FIN.goingOut.load) : line(ST.free)) : k ? (E.costOf(S, k) ? dollars(E.costOf(S, k)) : line(ST.free)) : '';
   $('height').textContent = fm(q.top); $('nooks').textContent = q.nookN; $('kinds').textContent = q.kinds;
   const p = currentPreview();
-  $('delta').textContent = p && (p.ok || p.why === 'cash') && !S.show && (ptr.inside || ptr.down || keyHeld) ? `(${[p.dTop ? `+${fm(p.dTop)}` : '', p.dNooks ? `${p.dNooks > 0 ? '+' : ''}${p.dNooks}` : '', p.newKind ? '+1' : ''].filter(Boolean).join(' ') || 'same'})` : '';
+  $('delta').textContent = p && (p.ok || p.why === 'cash') && !S.show && (ptr.inside || ptr.down || keyHeld) ? `(${[p.dTop ? `+${fm(p.dTop)}` : '', p.dNooks ? `${p.dNooks > 0 ? '+' : ''}${p.dNooks}` : '', p.newKind ? '+1' : ''].filter(Boolean).join(' ') || line(ST.same)})` : '';
   const lf = E.lifeAvg(S);
   $('gaugeFill').style.width = `${Math.round(lf * 100)}%`;
-  $('gaugeWord').textContent = lf < 0.15 ? 'bare' : lf < 0.45 ? 'settling' : lf < 0.8 ? 'growing' : 'thriving';
+  $('gaugeWord').textContent = nth(ST.lifeWords, lf < 0.15 ? 0 : lf < 0.45 ? 1 : lf < 0.8 ? 2 : 3);
   $('gauge').classList.toggle('hot', S.ev?.id === 'spawn' || S.ev?.id === 'bloom');
   $('fish').textContent = fmt(Math.round(S.fish));
-  $('cur').textContent = S.cur ? (S.cur < 0 ? '←' : '→').repeat(Math.min(3, Math.abs(S.cur))) : 'slack';
+  $('cur').textContent = S.cur ? (S.cur < 0 ? '←' : '→').repeat(Math.min(3, Math.abs(S.cur))) : line(ST.slack);
   $('crewBox').hidden = !S.crews; $('crews').textContent = S.crews;
   const shown = S.ended ? E.ROWS : q.top;
   $('top').textContent = fm(shown);
@@ -698,8 +659,8 @@ function hud() {
   $('faceBtn').hidden = !ready;
   const nearTop = S.lv.permit >= 4 && !S.ended && !S.show;
   $('goalNote').hidden = !(nearTop || S.show);
-  $('goalNote').textContent = S.show ? (S.show.tide < E.TIDE ? 'The tide is going out…' : 'Low water. Sink the keystone on the highest part of the reef.') : ready ? 'The reef is nearly at the surface. A spring low tide is due: when you’re ready, wait for it.' : `The Island Permit is in. Build the reef to ${fm(E.READY_TOP)} fathoms, then wait for a spring low tide.`;
-  $('incRate').textContent = incRate > 0.005 ? `${money(incRate * 60)} a minute` : '';
+  $('goalNote').textContent = S.show ? (S.show.tide < E.TIDE ? line(FIN.goingOut) : line(FIN.lowWater)) : ready ? line(FIN.readyNote) : line(FIN.islandPermitIn, fm(E.READY_TOP));
+  $('incRate').textContent = incRate > 0.005 ? line(UI.meter.rate, money(incRate * 60)) : '';
 }
 
 // ---------- Pickers, boats and crews on the scene ----------
@@ -750,7 +711,7 @@ function drawFurniture(g, t) {
     for (const [i, c] of [[0, lo - 4], [1, hi + 4]]) g.drawImage(BUOY, Math.max(2, Math.min(W - 7, cx(c))), sy - 4 + bob(i));
     // the permit's limit: a dotted line across the plot
     const cl = E.clearance(S);
-    if (!S.show && cl < E.ROWS) { const y = ry(cl); for (let x = cx(lo - 4); x < cx(hi + 5); x += 3) { g.fillStyle = PINK; g.fillRect(x, y, 2, 1); } const lb = txt(`permit: ${fm(cl)} fm`, 10, INK), lx = Math.max(2, cx(lo - 4)); g.fillStyle = PAPER; g.fillRect(lx, y - 11, lb.width, lb.height - 2); g.drawImage(lb, lx, y - 12); }
+    if (!S.show && cl < E.ROWS) { const y = ry(cl); for (let x = cx(lo - 4); x < cx(hi + 5); x += 3) { g.fillStyle = PINK; g.fillRect(x, y, 2, 1); } const lb = txt(line(AIM.permitLine, fm(cl)), 10, INK), lx = Math.max(2, cx(lo - 4)); g.fillStyle = PAPER; g.fillRect(lx, y - 11, lb.width, lb.height - 2); g.drawImage(lb, lx, y - 12); }
   }
   // beach and quay furniture: the price slate, the otter's counter, the dive shop, the brochure stand
   if (S.up.slate) { g.fillStyle = INK; g.fillRect(346, 38, 12, 8); g.fillStyle = PAPER; for (let i = 0; i < 3; i++) g.fillRect(348, 40 + i * 2, 4 + ((i * 3) % 5), 1); }
@@ -758,7 +719,7 @@ function drawFurniture(g, t) {
   if (S.up.diveshop) { g.fillStyle = PAPER; g.fillRect(14, 40, 14, 10); g.fillStyle = INK; g.fillRect(14, 40, 14, 1); g.fillRect(14, 40, 1, 10); g.fillRect(27, 40, 1, 10); g.fillStyle = PINK; g.fillRect(16, 42, 10, 3); g.fillStyle = PAPER; g.fillRect(16, 43, 10, 1); }
   if (S.up.guide) { g.fillStyle = INK; g.fillRect(39, 51, 1, 6); g.fillRect(45, 51, 1, 6); g.fillStyle = PAPER; g.fillRect(37, 45, 11, 7); g.fillStyle = INK; g.fillRect(37, 45, 11, 1); g.fillRect(37, 51, 11, 1); g.fillRect(37, 45, 1, 7); g.fillRect(47, 45, 1, 7); g.drawImage(FISH[1], 40, 47); }
   if (S.up.brochure) { g.fillStyle = INK; g.fillRect(32, 50, 1, 8); g.fillStyle = MINT; g.fillRect(29, 46, 7, 5); g.fillStyle = INK; g.fillRect(29, 46, 7, 1); g.fillRect(30, 48, 5, 1); }
-  if (S.up.sold && !S.ended) { const x = Math.round((cx(lo) + cx(hi)) / 2) + 40, y = sy - 4 + bob(3); g.drawImage(BUOY, x, y); g.fillStyle = PAPER; g.fillRect(x - 4, y - 9, 13, 6); g.fillStyle = INK; g.fillRect(x - 4, y - 9, 13, 1); g.fillRect(x + 2, y - 3, 1, 3); word(g, 'SOLD', x - 3, y - 8, PINK); }
+  if (S.up.sold && !S.ended) { const x = Math.round((cx(lo) + cx(hi)) / 2) + 40, y = sy - 4 + bob(3); g.drawImage(BUOY, x, y); g.fillStyle = PAPER; g.fillRect(x - 4, y - 9, 13, 6); g.fillStyle = INK; g.fillRect(x - 4, y - 9, 13, 1); g.fillRect(x + 2, y - 3, 1, 3); word(g, line(UI.signs.sold), x - 3, y - 8, PINK); }
   // on the reef
   const wreck = S.objs.find(o => o.k === 'wreck');
   if (S.up.doormat && wreck) { const x = cx(wreck.c) - 12, y = ry(1) - 2; g.fillStyle = MINT; g.fillRect(x, y, 11, 2); g.fillStyle = INK; g.fillRect(x, y + 2, 11, 1); }
@@ -836,7 +797,7 @@ function drawIsland(g, t) {
   for (const [dx, col] of [[22, THISTLE], [29, PINK]]) { g.fillStyle = col; g.fillRect(x0 + dx, yTop - 7, 3, 5); g.fillStyle = INK; g.fillRect(x0 + dx, yTop - 9, 3, 2); }
   g.drawImage(CRAB, x0 + 40, yTop - CRAB.height);
   if (S.up.hardhat) g.drawImage(HARDHAT, x0 + 41, yTop - CRAB.height - 2);
-  g.drawImage(SIGN_ICON, x0 + 48, yTop - 16); word(g, 'SALE', x0 + 50, yTop - 14, PINK);
+  g.drawImage(SIGN_ICON, x0 + 48, yTop - 16); word(g, line(UI.signs.sale), x0 + 50, yTop - 14, PINK);
   const gx = x0 + 4 + (reduced ? 0 : Math.round(Math.sin(t) * 2)); g.fillStyle = PAPER; g.fillRect(gx, yTop - 22, 5, 2); g.fillStyle = INK; g.fillRect(gx, yTop - 23, 1, 1); g.fillRect(gx + 4, yTop - 23, 1, 1);
 }
 
@@ -847,7 +808,7 @@ function tick(dt) {
   log.step(dt);
   if (o.ev === 'start') eventStarted(o.moved);
   if (o.ev === 'end') renderMarket(true);
-  if (o.broker) { sfx.broker(); const [m, q] = o.broker[0]; $('xnote').textContent = `🦦 The otter sold ${fmt(q)} ${E.MATS[m].unit} of ${E.MATS[m].name.toLowerCase()} · ${money(o.broker.reduce((a, x) => a + x[2], 0))}`; }
+  if (o.broker) { sfx.broker(); const [m, q] = o.broker[0]; $('xnote').textContent = line(MK.otterSold, fmt(q), E.MATS[m].unit, E.MATS[m].name.toLowerCase(), money(o.broker.reduce((a, x) => a + x[2], 0))); }
   for (const d of o.crew) launchCrew(d);
   if (o.cur) pvKey = '';
   if (S.show) showTick(dt);
@@ -862,7 +823,7 @@ function tick(dt) {
   rateT += dt; incWin.push([S.t, S.earned]); while (incWin.length && S.t - incWin[0][0] > 20) incWin.shift();
   if (rateT > 0.5) { rateT = 0; incRate = incWin.length > 1 ? (S.earned - incWin[0][1]) / Math.max(1, S.t - incWin[0][0]) : 0; renderMarket(S.histT < 0.5); renderDock(); renderShop(); hud(); }
   alert.step(() => S.ev == null);
-  if (E.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say('Nearly at the surface. A spring low tide is due. Press “Wait for the spring low tide” when you’re ready.'); hud(); }
+  if (E.ready(S) && !S.saidReady) { S.saidReady = 1; sfx.alert(); say(line(FIN.nearly)); hud(); }
   if (S.rev !== lastRev) { lastRev = S.rev; hud(); }
 }
 function drawFrame(t, dt) {
@@ -885,7 +846,7 @@ function drawFrame(t, dt) {
   drawSurface(ctx, t);
   drawVisitors(ctx, t);
   if (!over()) { drawPreview(ctx, t); drawBarge(ctx, t); }
-  if (S.show && S.show.tide < E.TIDE) ctx.drawImage(txt('the tide is going out…', 12), 140, 6);
+  if (S.show && S.show.tide < E.TIDE) ctx.drawImage(txt(line(FIN.goingOut.canvas), 12), 140, 6);
   ctx.restore();
 }
 
@@ -895,14 +856,14 @@ async function init() {
   fishSaid = S.fishSaid || 0;
   clampAim(); bargeX = cx(S.aim);
   if (S.ended && !S.post) end(true);
-  else if (S.drops === 0) say('The cove. Pick something on the dock, then tap or drag along the water to aim the barge, and let go to sink it. Life moves in slowly, and the tenants pay rent in kind: sell it at the fish market below. (Keys: arrows aim, Space sinks.)');
+  else if (S.drops === 0) say(line(T.arrival.welcome));
   else say(pick(IDLE_LINES), true);
   renderDock(); renderMarket(true); renderShop(); hud();
 }
 function show() { bgCache = null; reefRev = -1; anims.length = 0; hidden.clear(); dockSig = ''; shop.reset(); exchange.reset(); renderDock(); renderMarket(true); renderShop(); hud(); }
 function awayNote(got) {
   if (!got || !(got.cash > 0.5 || got.drops)) return null;
-  return `The cove: the tenants paid rent in kind, and the fish market bought it${S.up.otter ? ' through the otter' : ''}: ${money(got.cash)}${got.drops ? `. The crews sank ${got.drops} thing${got.drops > 1 ? 's' : ''}` : ''}.`;
+  return line(T.away.note, money(got.cash), !!S.up.otter, got.drops);
 }
 const affordable = () => over() ? 0 : cells().filter(canBuy).length;
 return {

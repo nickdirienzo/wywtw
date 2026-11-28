@@ -30,6 +30,8 @@ import { createMarket } from '../../core/market.mjs';
 import { mat } from '../../goods.mjs';
 import { autoSell, priceEvent, endPriceEvent, awaySales } from '../../core/exchange.mjs';
 import * as Reef from './reef.mjs';
+import { TEXT } from './text.mjs';
+import { line } from '../../text/line.mjs';
 
 export const { CELL, COLS, ROWS, GR, BED_Y, SURF_Y, ZL, ZR, ROCK } = Reef;
 export { Reef };
@@ -43,49 +45,35 @@ export const TAU = 260;                       // seconds for life to cover most 
 // mask: rows top-down ('.' is open water). wt: weight class (the crane it needs, and how little the
 // current moves it). ch: charm, what visitors make of each bit of it once it's grown over (a tram is
 // more of a draw than a bathtub). con: the salvage contract it comes through.
+// The words (name, plural, short name, description) come from text.mjs.
+const T = TEXT;
+const thing = k => { const b = T.catalogue.things[k]; return { name: line(b), plural: line(b.plural), ...(b.short ? { short: line(b.short) } : {}), desc: line(b.desc) }; };
 export const KINDS = {
-  wreck:    { name: 'old wreck', plural: 'old wrecks', cost: 0, ch: 4, wt: 3, hidden: true,
-              mask: ['..########..', '.#..#..#..#.', '############'],
-              desc: 'A fishing boat that sank here before anyone can remember. The listing calls it “a period property”.' },
-  bathtub:  { name: 'bathtub', plural: 'bathtubs', cost: 6, ch: 1, wt: 1, mask: ['######', '#....#'],
-              desc: 'Cast iron, claw feet, upside down. Small fish like the dark under it.' },
-  tyres:    { name: 'stack of tyres', plural: 'stacks of tyres', cost: 9, ch: 1, wt: 1, mask: ['###', '#.#', '###'],
-              desc: 'Bolted together. A hollow middle, a lobster’s idea of a starter home.' },
-  piano:    { name: 'upright piano', plural: 'upright pianos', cost: 16, ch: 1.2, wt: 1, mask: ['#####', '#####', '#...#'],
-              desc: 'From a pub that got a jukebox. Room underneath, between the legs.' },
-  phonebox: { name: 'phone box', plural: 'phone boxes', cost: 26, ch: 1.5, wt: 1, mask: ['###', '#.#', '#.#', '###'],
-              desc: 'Tall and narrow, glass long gone. A tall nook, lovely for an eel.' },
-  car:      { name: 'old saloon car', plural: 'old saloon cars', cost: 120, ch: 2, wt: 2, mask: ['.####.', '######', '.#..#.'],
-              desc: 'Engine out, oil drained, doors off. Wheels at the corners, shelter underneath.' },
-  rowboat:  { name: 'rowing boat', plural: 'rowing boats', cost: 160, ch: 2.2, wt: 2, mask: ['.######.', '##....##'],
-              desc: 'Upturned. A long low roof over open water: a whole street of nooks.' },
-  shelter:  { name: 'bus shelter', plural: 'bus shelters', cost: 220, ch: 2.5, wt: 2, mask: ['#######', '#.....#', '#.....#'],
-              desc: 'The route was cancelled. The shelter is still waiting for something.' },
-  boiler:   { name: 'boiler', plural: 'boilers', cost: 320, ch: 2.5, wt: 2, mask: ['.####.', '######', '######', '.####.'],
-              desc: 'A big riveted drum, cleaned out. Solid, heavy, and a fine thing to build on.' },
-  frame:    { name: 'large festival kite frame, very well cleaned', plural: 'festival frames', short: 'festival frame', cost: 900, ch: 4, wt: 1, con: 'fair',
-              mask: ['...#...', '..#.#..', '.#.#.#.', '#.#.#.#', '.#.#.#.', '..#.#..', '...#...'],
-              desc: 'A lattice of spars, bound at every joint. Very light: the current takes it a long way.' },
-  bell:     { name: 'fog bell', plural: 'fog bells', cost: 1600, ch: 5, wt: 3, con: 'light', mask: ['.##.', '####', '####', '#..#'],
-              desc: 'Bronze, heavy, from a lighthouse that went electric. Sinks dead straight.' },
-  tram:     { name: 'tramcar', plural: 'tramcars', cost: 5000, ch: 6, wt: 3, con: 'tram',
-              mask: ['##########', '#.#.##.#.#', '##########', '.#......#.'],
-              desc: 'Double windows down both sides. Every window a nook, and a long dark space under the bogies.' },
-  lamp:     { name: 'lighthouse lamp', plural: 'lighthouse lamps', cost: 6000, ch: 8, wt: 3, con: 'light',
-              mask: ['.####.', '##..##', '#....#', '##..##', '.####.'],
-              desc: 'A great glass lens in a brass cage. Hollow in the middle: a room with a view.' },
-  carousel: { name: 'carousel', plural: 'carousels', cost: 11000, ch: 8, wt: 3, con: 'fair',
-              mask: ['...###...', '.#######.', '#.#.#.#.#', '#.#.#.#.#', '#########'],
-              desc: 'Wooden horses on brass poles, canopy and all. Somebody will love it.' },
-  hull:     { name: 'fishing smack hull', plural: 'fishing smack hulls', cost: 24000, ch: 12, wt: 4, con: 'ships',
-              mask: ['..########..', '.##......##.', '##........##'],
-              desc: 'Upturned, keel to the sky. A cathedral of shelter.' },
-  steamer:  { name: 'coaster’s bow', plural: 'coasters’ bows', cost: 60000, ch: 14, wt: 4, con: 'ships',
-              mask: ['################', '#..#..#..#..#..#', '##............##'],
-              desc: 'The front third of a little cargo ship, cut at the bulkhead, laid down flat. Enormous.' },
-  keystone: { name: 'granite keystone', plural: 'granite keystones', cost: 0, ch: 3, wt: 4, hidden: true,
-              mask: ['########', '########', '########'],
-              desc: 'A block from the old harbour steps, kept for this.' },
+  wreck:    { ...thing('wreck'), cost: 0, ch: 4, wt: 3, hidden: true,
+              mask: ['..########..', '.#..#..#..#.', '############'] },
+  bathtub:  { ...thing('bathtub'), cost: 6, ch: 1, wt: 1, mask: ['######', '#....#'] },
+  tyres:    { ...thing('tyres'), cost: 9, ch: 1, wt: 1, mask: ['###', '#.#', '###'] },
+  piano:    { ...thing('piano'), cost: 16, ch: 1.2, wt: 1, mask: ['#####', '#####', '#...#'] },
+  phonebox: { ...thing('phonebox'), cost: 26, ch: 1.5, wt: 1, mask: ['###', '#.#', '#.#', '###'] },
+  car:      { ...thing('car'), cost: 120, ch: 2, wt: 2, mask: ['.####.', '######', '.#..#.'] },
+  rowboat:  { ...thing('rowboat'), cost: 160, ch: 2.2, wt: 2, mask: ['.######.', '##....##'] },
+  shelter:  { ...thing('shelter'), cost: 220, ch: 2.5, wt: 2, mask: ['#######', '#.....#', '#.....#'] },
+  boiler:   { ...thing('boiler'), cost: 320, ch: 2.5, wt: 2, mask: ['.####.', '######', '######', '.####.'] },
+  frame:    { ...thing('frame'), cost: 900, ch: 4, wt: 1, con: 'fair',
+              mask: ['...#...', '..#.#..', '.#.#.#.', '#.#.#.#', '.#.#.#.', '..#.#..', '...#...'] },
+  bell:     { ...thing('bell'), cost: 1600, ch: 5, wt: 3, con: 'light', mask: ['.##.', '####', '####', '#..#'] },
+  tram:     { ...thing('tram'), cost: 5000, ch: 6, wt: 3, con: 'tram',
+              mask: ['##########', '#.#.##.#.#', '##########', '.#......#.'] },
+  lamp:     { ...thing('lamp'), cost: 6000, ch: 8, wt: 3, con: 'light',
+              mask: ['.####.', '##..##', '#....#', '##..##', '.####.'] },
+  carousel: { ...thing('carousel'), cost: 11000, ch: 8, wt: 3, con: 'fair',
+              mask: ['...###...', '.#######.', '#.#.#.#.#', '#.#.#.#.#', '#########'] },
+  hull:     { ...thing('hull'), cost: 24000, ch: 12, wt: 4, con: 'ships',
+              mask: ['..########..', '.##......##.', '##........##'] },
+  steamer:  { ...thing('steamer'), cost: 60000, ch: 14, wt: 4, con: 'ships',
+              mask: ['################', '#..#..#..#..#..#', '##............##'] },
+  keystone: { ...thing('keystone'), cost: 0, ch: 3, wt: 4, hidden: true,
+              mask: ['########', '########', '########'] },
 };
 export const KIND_IDS = Object.keys(KINDS);
 export const SINKABLE = KIND_IDS.filter(k => !KINDS[k].hidden);
@@ -93,20 +81,22 @@ export const shapeOf = k => Reef.shape(KINDS[k].mask);
 
 // Permits: the plot (how far either side of the middle the barge may drop) and how close to the
 // surface the reef may come (the top row it may reach). Cranes: how heavy a thing the barge can take.
+const level = b => Object.values(b.levels).map(line);
 export const LINES = {
-  buyers: { name: 'More Buyers', costs: [350, 6000, 50000, 200000], depth: [1, 2.5, 6, 15, 40],
-            levels: ['Chalkboard on the Quay', 'Restaurant Round', 'Fish Van', 'Ferry Freight'] },
-  permit: { name: 'Permit', costs: [260, 9000, 130000, 520000], clear: [12, 18, 24, 29, ROWS - TIDE], plot: [14, 19, 25, 31, 31],
-            levels: ['Seabed Licence', 'Reef Permit', 'Extended Reef Permit', 'Shallows Permit', 'Island Permit'] },
-  crane:  { name: 'Crane', costs: [150, 2500, 20000], levels: ['Barge Winch', 'Derrick', 'Steam Crane', 'Floating Sheerlegs'] },
+  buyers: { name: line(T.growing.buyers), costs: [350, 6000, 50000, 200000], depth: [1, 2.5, 6, 15, 40],
+            levels: level(T.growing.buyers) },
+  permit: { name: line(T.growing.permit), costs: [260, 9000, 130000, 520000], clear: [12, 18, 24, 29, ROWS - TIDE], plot: [14, 19, 25, 31, 31],
+            levels: level(T.growing.permit) },
+  crane:  { name: line(T.growing.crane), costs: [150, 2500, 20000], levels: level(T.growing.crane) },
 };
 
 // Salvage contracts: bigger and stranger things. need: crane level.
+const contract = id => { const b = T.catalogue.contracts[id]; return { name: line(b), desc: line(b.desc) }; };
 export const CONTRACTS = {
-  fair:  { name: 'Fairground Contract', cost: 2000, need: 2, desc: 'The travelling fair’s winter clear-out: a carousel, and some things nobody can account for.' },
-  tram:  { name: 'Tramways Contract', cost: 4000, need: 2, desc: 'The Corporation is scrapping its last tramcars. It will deliver.' },
-  light: { name: 'Lighthouse Board Contract', cost: 8000, need: 2, desc: 'The lighthouses are going electric. The Board has lamps and fog bells to dispose of.' },
-  ships: { name: 'Shipbreakers’ Contract', cost: 30000, need: 3, desc: 'Hulls and bows, cleaned and stripped, from the breakers’ yard up the coast.' },
+  fair:  { ...contract('fair'), cost: 2000, need: 2 },
+  tram:  { ...contract('tram'), cost: 4000, need: 2 },
+  light: { ...contract('light'), cost: 8000, need: 2 },
+  ships: { ...contract('ships'), cost: 30000, need: 3 },
 };
 export const CON_IDS = Object.keys(CONTRACTS);
 
@@ -114,55 +104,42 @@ export const CON_IDS = Object.keys(CONTRACTS);
 // tier: the permit that opens it to the market. from: the reef feature it comes from.
 export const RECOVER = 25;
 export const MATS = {
-  mussels:  mat('mussels',  { name: 'Mussels',        unit: 'sacks',    depth: 150, tier: 0, from: 'surfaces' }),
-  lobsters: mat('lobsters', { name: 'Lobsters',       unit: 'lobsters', depth: 60,  tier: 0, from: 'nooks' }),
-  sponges:  mat('sponges',  { name: 'Sponges',        unit: 'sponges',  depth: 80,  tier: 1, from: 'charming surfaces' }),
-  urchins:  mat('urchins',  { name: 'Sea urchins',    unit: 'trays',    depth: 40,  tier: 2, from: 'the sunlit shallows' }),
-  coral:    mat('coral',    { name: 'Coral cuttings', unit: 'cuttings', depth: 15,  tier: 2, from: 'variety' }),
-  pearls:   mat('pearl',    { name: 'Pearls',         unit: 'pearls',   depth: 3,   tier: 3, from: 'age' }),
+  mussels:  mat('mussels',  { name: line(T.market.materials.mussels), unit: 'sacks',    depth: 150, tier: 0, from: 'surfaces' }),
+  lobsters: mat('lobsters', { name: line(T.market.materials.lobsters), unit: 'lobsters', depth: 60,  tier: 0, from: 'nooks' }),
+  sponges:  mat('sponges',  { name: line(T.market.materials.sponges), unit: 'sponges',  depth: 80,  tier: 1, from: 'charming surfaces' }),
+  urchins:  mat('urchins',  { name: line(T.market.materials.urchins), unit: 'trays',    depth: 40,  tier: 2, from: 'the sunlit shallows' }),
+  coral:    mat('coral',    { name: line(T.market.materials.coral), unit: 'cuttings', depth: 15,  tier: 2, from: 'variety' }),
+  pearls:   mat('pearl',    { name: line(T.market.materials.pearls), unit: 'pearls',   depth: 3,   tier: 3, from: 'age' }),
 };
 export const MAT_IDS = Object.keys(MATS);
 
 // One-time upgrades. kind: 'odd' does very little. need: permit level to show.
+const upgrade = id => { const b = T.catalogue.upgrades[id]; return { name: line(b), desc: line(b.desc) }; };
 export const UP = {
-  hardhat:   { name: 'Hard Hat (Crab Size)', cost: 6, kind: 'odd', need: 0,
-               desc: 'Yellow, with a tiny brim. Site safety is very important to the agent. Does nothing.' },
-  shotline:  { name: 'Shot Line', cost: 45, need: 0,
-               desc: 'A weighted line hung from the barge to the seabed. Things follow it down: the current moves them half as far.' },
-  slate:     { name: 'Quayside Slate', cost: 90, need: 0,
-               desc: 'A slate on the fish market wall, chalked up every few minutes. Every material gets a two-minute price chart, so you can sell at the top.' },
-  otter:     { name: 'Otter Fishmonger', cost: 1800, need: 1,
-               desc: 'An otter in a striped apron, behind the fish market counter. Every few seconds it sells the easy part of anything trading at or above its usual price, and keeps going while you are away.' },
-  sold:      { name: '“SOLD” Sign', cost: 420, kind: 'odd', need: 1,
-               desc: 'On a buoy over the reef. Sold to whom is not stated. Does nothing.' },
-  spat:      { name: 'Oyster Spat', cost: 900, need: 1,
-               desc: 'Baby oysters by the bucket, sprinkled over the reef. Life covers new surfaces 60% faster, and the old oysters make twice the pearls.' },
-  diveshop:  { name: 'Dive Shop', cost: 2500, need: 1,
-               desc: 'A hut on the beach with tanks and wetsuits. The divers bring up half as many lobsters and urchins again, and dive boats can run from it.' },
-  echo:      { name: 'Echo Sounder', cost: 4000, need: 1,
-               desc: 'Pings the reef and shows every nook on the scene. Tenants feel noticed: each nook holds 30% more of them.' },
-  brochure:  { name: '“View Home” Brochure Stand', cost: 6000, kind: 'odd', need: 2,
-               desc: 'On the beach, full of glossy brochures of the reef, printed on waterproof card. Does nothing.' },
-  seagrass:  { name: 'Seagrass Meadow', cost: 12000, need: 2,
-               desc: 'Planted on the sand around the reef: a nursery for little creatures. 30% more tenants in every nook.' },
-  guide:     { name: 'Field Guide', cost: 20000, need: 2,
-               desc: 'A slim book of everything on the reef, with pictures. Every kind of thing sunk adds twice as much to what the reef yields.' },
-  doormat:   { name: 'Welcome Mat', cost: 25000, kind: 'odd', need: 2,
-               desc: 'Coir, weighted, on the seabed in front of the wreck. WELCOME, it says, to the fish. Does nothing.' },
-  lanterns:  { name: 'Reef Lanterns', cost: 70000, need: 3,
-               desc: 'Sealed lamps among the nooks for night harvests. Lobsters and urchins half as many again.' },
-  doorbell:  { name: 'Brass Doorbell', cost: 90000, kind: 'odd', need: 3,
-               desc: 'Screwed to the old wreck. Underwater, it makes no sound at all. Does nothing.' },
+  hardhat:   { ...upgrade('hardhat'), cost: 6, kind: 'odd', need: 0 },
+  shotline:  { ...upgrade('shotline'), cost: 45, need: 0 },
+  slate:     { ...upgrade('slate'), cost: 90, need: 0 },
+  otter:     { ...upgrade('otter'), cost: 1800, need: 1 },
+  sold:      { ...upgrade('sold'), cost: 420, kind: 'odd', need: 1 },
+  spat:      { ...upgrade('spat'), cost: 900, need: 1 },
+  diveshop:  { ...upgrade('diveshop'), cost: 2500, need: 1 },
+  echo:      { ...upgrade('echo'), cost: 4000, need: 1 },
+  brochure:  { ...upgrade('brochure'), cost: 6000, kind: 'odd', need: 2 },
+  seagrass:  { ...upgrade('seagrass'), cost: 12000, need: 2 },
+  guide:     { ...upgrade('guide'), cost: 20000, need: 2 },
+  doormat:   { ...upgrade('doormat'), cost: 25000, kind: 'odd', need: 2 },
+  lanterns:  { ...upgrade('lanterns'), cost: 70000, need: 3 },
+  doorbell:  { ...upgrade('doorbell'), cost: 90000, kind: 'odd', need: 3 },
 };
 export const UP_IDS = Object.keys(UP);
 
 export const EVENTS = {
-  storm:  { name: 'Storm', secs: 30 },          // a hard current; unstable things shift; half the harvest
-  whale:  { name: 'Whale', secs: 40 },          // the whole town comes to the quay to look: every price recovers
-  spawn:  { name: 'Spawning Night', secs: 40 }, // life grows four times as fast; tenants move in fast
-  bloom:  { name: 'Plankton Bloom', secs: 40 }, // murky water: half the harvest; life grows twice as fast
-  rumour: { name: 'Restaurant Critic', secs: 45 }, // one material ×1.8
-  glut:   { name: 'Trawler Glut', secs: 45 },   // one material ×0.55
+  storm:  { name: line(T.events.storm.name), secs: 30 },          // a hard current; unstable things shift; half the harvest
+  whale:  { name: line(T.events.whale.name), secs: 40 },          // the whole town comes to the quay to look: every price recovers
+  spawn:  { name: line(T.events.spawn.name), secs: 40 }, // life grows four times as fast; tenants move in fast
+  bloom:  { name: line(T.events.bloom.name), secs: 40 }, // murky water: half the harvest; life grows twice as fast
+  rumour: { name: line(T.events.rumour.name), secs: 45 }, // one material ×1.8
+  glut:   { name: line(T.events.glut.name), secs: 45 },   // one material ×0.55
 };
 
 // ---------- State ----------
@@ -464,9 +441,9 @@ export function buyCon(S, id) {
 // Repeatables: crew barges (they drop the cheap things for you), harvest dinghies (they pick the
 // surfaces: mussels, sponges, coral), dive boats (nooks and shallows: lobsters, urchins).
 export const REPS = {
-  crews:  { name: 'Crew Barge', base: 300, grow: 1.7 },
-  boats:  { name: 'Harvest Dinghy', base: 280, grow: 1.45 },
-  divers: { name: 'Dive Boat', base: 3000, grow: 1.35 },
+  crews:  { name: line(T.growing.helpers.crews), base: 300, grow: 1.7 },
+  boats:  { name: line(T.growing.helpers.boats), base: 280, grow: 1.45 },
+  divers: { name: line(T.growing.helpers.divers), base: 3000, grow: 1.35 },
 };
 export const repCost = (S, id) => Math.round(REPS[id].base * Math.pow(REPS[id].grow, S[id]));
 export const repOpen = (S, id) => id === 'divers' ? !!S.up.diveshop : id === 'crews' ? S.lv.permit >= 1 || S.crews > 0 : S.drops >= 8 || S.boats > 0;
