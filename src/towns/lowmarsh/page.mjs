@@ -33,7 +33,7 @@ function fillPage() {
   p[3].innerHTML = words(END.coming);
   p[4].textContent = words(END.rhyme);
   p[5].textContent = words(END.waders);
-  $('againBtn').textContent = words(END.again);
+  $('againBtn').textContent = words(END.again); $('endMore').textContent = words(END.more);
   $('cwinTitle').textContent = words(UI.catalogue.title);
   $('cwin').querySelector('.close').setAttribute('aria-label', words(UI.catalogue.close));
   $('bought').querySelector('summary').innerHTML = words(C.shelf.summary);

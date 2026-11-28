@@ -555,7 +555,8 @@ export const TEXT = {
       kites: { text: kites => `🪁 ${kites} kites` },
       grade: { text: grade => `🌬 Tremendous at ${grade}%` },
     },
-    again: { who: 'ui', when: 'the button at the end of the ending page', text: 'Same again next year?' },
+    again: { who: 'ui', when: 'the button at the end of the ending page: it has to say plainly that the game goes on', text: 'Keep playing' },
+    more: { who: 'ui', when: 'under that button, so nobody takes the ending for the end of the game', text: 'The hill carries on, and there’s more of the coast to see.' },
     resumed: {
       who: 'narrator', when: 'coming back to the hill while the ending is showing',
       text: 'The Lowmarsh Kite Club, all of them, in the folding chairs. The seminar is going very well.',
@@ -566,7 +567,7 @@ export const TEXT = {
   // ======================= Season two =======================
   after: {
     again: {
-      who: 'flower', when: 'the player presses “Same again next year?”',
+      who: 'flower', when: 'the player presses “Keep playing” (answering the Kite Club’s banner)',
       text: 'Same again next year? Of course. / The hill keeps on turning. So does the course.',
     },
     height: { who: 'ui', when: 'beside the town’s name in season two', text: 'cloud-high · season two' },

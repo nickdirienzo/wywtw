@@ -487,7 +487,7 @@ export const TEXT = {
         who: 'ui', when: 'the ending page’s numbers (time, machines, whether just one, money, how sound the Engine’s parts were)',
         text: (time, n, one, earned, g) => `${time} at the Works · ${n} machine${one ? '' : 's'} taken apart · ${earned} earned · the Great Engine’s parts at ${g}%`,
       },
-      again: { who: 'ui', when: 'the button at the bottom of the ending page', text: 'Next machine, please' },
+      again: { who: 'ui', when: 'the button at the bottom of the ending page: it has to say plainly that the game goes on', text: 'Keep dismantling' },
     },
     card: {
       who: 'ui',
@@ -498,7 +498,7 @@ export const TEXT = {
       engine: g => `🔩 the Great Engine at ${g}%`,
     },
     resumed: {
-      who: 'mole', when: 'coming back to the Works after the ending, before pressing “Next machine, please”',
+      who: 'mole', when: 'coming back to the Works after the ending, before pressing “Keep dismantling”',
       text: 'Step 1. The Great Engine is in rows across the yard. Step 2. Tomorrow it goes back together. Step 3. Tonight, tea.',
     },
   },
@@ -506,7 +506,7 @@ export const TEXT = {
   // ---------- After the ending ----------
   after: {
     again: {
-      who: 'mole', when: 'the player presses “Next machine, please” and the Works opens again',
+      who: 'mole', when: 'the player presses “Keep dismantling” and the Works opens again',
       text: 'Step 1. Next machine, please. Step 2. The market is open. Step 3. The kettle is on.',
     },
   },

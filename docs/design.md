@@ -166,7 +166,7 @@ comparable, which is what lets them trade.
 - **Nothing resets:**
   - previously visited towns stay on the road;
   - established businesses keep running on their automation while the player is elsewhere;
-  - the flower's hill goes on after "Same again next year?";
+  - the flower's hill goes on after its ending ("Keep playing");
   - the heron's harbour goes on after "Keep fishing";
   - and so on down the coast: the heron's engine was Tinspar's (the Works writes back), Tinspar's
     clockmaker friend is on Pearlwick's promenade, and the tortoise knows a crab who wants the things

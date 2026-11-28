@@ -18,7 +18,7 @@ export const CAST = {
 export const LETTERS = {
   // Lowmarsh's milestone: the road to Tanglewake opens.
   'invite:tanglewake': {
-    who: 'heron', when: "after the flower's ending, once 'Same again next year?' is read",
+    who: 'heron', when: "after the flower's ending, once the player has chosen to keep playing",
     from: 'Tanglewake',
     title: 'A letter from Tanglewake',
     body: [
@@ -135,7 +135,7 @@ export const LETTERS = {
   // letters, are for the editorial pass. ----
   // The flower has its seven figures and starts spending them on the town.
   'community:lowmarsh': {
-    who: 'flower', when: "once the flower's business has settled, after 'Same again next year?': its first project begins",
+    who: 'flower', when: "once the flower's business has settled, after its ending, once the player has moved on: its first project begins",
     from: 'Lowmarsh',
     title: 'What I’m doing with it',
     body: [
