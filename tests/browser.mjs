@@ -321,13 +321,19 @@ async function fold() {
     await page.goto(url + '?debug#skip-to-tanglewake'); await ready(page); await page.waitForTimeout(600);
     const r = await page.evaluate(() => {
       const box = el => { const b = el.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)]; };
-      return { on: matchMedia('(vertical-viewport-segments: 2), (horizontal-viewport-segments: 2)').matches, scene: box(document.getElementById('tw-stage')), rest: box(document.body), meter: box(document.getElementById('tw-meter')) };
+      return { on: matchMedia('(vertical-viewport-segments: 2), (horizontal-viewport-segments: 2)').matches, scene: box(document.getElementById('tw-stage')), rest: box(document.getElementById('road')), meter: box(document.getElementById('tw-meter')), pinned: getComputedStyle(document.body).overflowY };
     });
     if (!r.on) { console.log(`  (fold ${name}: this browser has no viewport segments; skipped)`); await ctx.close(); continue; }
     const first = name === 'laptop' ? [0, 0, w, h / 2] : [0, 0, w / 2, h], second = name === 'laptop' ? [0, h / 2, w, h] : [w / 2, 0, w, h];
     const inside = (b, s) => b[0] >= s[0] - 1 && b[1] >= s[1] - 1 && b[2] <= s[2] + 1 && b[3] <= s[3] + 1;
     if (!inside(r.scene, first)) fail(`fold ${name}: the scene should fill the first half (${r.scene})`);
     if (!inside(r.rest, second) || r.meter[0] < second[0] - 1 || r.meter[1] < second[1] - 1) fail(`fold ${name}: everything else belongs in the second half (${r.rest}; meter ${r.meter})`);
+    if (r.pinned !== 'visible') fail(`fold ${name}: the page itself should scroll (Safari clips a pinned scene inside a scrolling box)`);
+    // scrolled to the bottom, the scene stays where it is
+    await page.evaluate(() => scrollTo(0, 1e6)); await page.waitForTimeout(200);
+    const after = await page.evaluate(() => { const b = document.getElementById('tw-stage').getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)]; });
+    if (after[0] !== r.scene[0] || after[1] !== r.scene[1]) fail(`fold ${name}: the scene moved when the page scrolled`);
+    await page.evaluate(() => scrollTo(0, 0));
     // the scene still takes taps where it's drawn
     const g = await page.evaluate(() => { const gl = window.__game.W.towns.tanglewake.glints[0]; return { x: gl.x, y: gl.y }; });
     await page.touchscreen.tap(r.scene[0] + g.x * (r.scene[2] - r.scene[0]) / 400, r.scene[1] + g.y * (r.scene[3] - r.scene[1]) / 260);

@@ -283,10 +283,12 @@
             --scene-x: 0px; --scene-y: 0px; --scene-w: env(viewport-segment-width 0 0, 50vw); --scene-h: 100vh; }
   }
   @media (vertical-viewport-segments: 2), (horizontal-viewport-segments: 2) {
-    html { height: 100%; overflow: hidden; }
-    /* everything but the scene lives, and scrolls, in the second half */
-    body { position: fixed; left: var(--seg-x); top: var(--seg-y); width: var(--seg-w); height: var(--seg-h); min-height: 0; overflow-y: auto; overscroll-behavior: contain;
-      padding: 0 8px max(12px, env(safe-area-inset-bottom, 0px)) !important; }
+    /* Everything but the scene sits in the second half. The page itself scrolls (no scrolling box:
+       Safari clips a pinned element to a scrolling ancestor), and slides under the pinned scene. */
+    html { overflow-x: hidden; }
+    body { margin-left: var(--seg-x); width: var(--seg-w); box-sizing: border-box; min-height: 100vh;
+      padding: var(--seg-y) 8px max(12px, env(safe-area-inset-bottom, 0px)) !important; }
+    .road { top: var(--seg-y); margin: 0 -8px 8px; padding-left: 8px; padding-right: 8px; padding-top: 0; }
     .wrap { margin-top: 8px; }
     /* the scene fills the first half */
     .stagewrap { position: fixed; z-index: 30; left: var(--scene-x); top: var(--scene-y); width: var(--scene-w); height: var(--scene-h);
